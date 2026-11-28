@@ -2,9 +2,9 @@ import { createHttpClientTransport } from "@anvia/client";
 import type { UIMessage } from "@anvia/client";
 import { useChat } from "@anvia/react";
 import { Alert, AlertDescription, Button, Textarea } from "@leren/ui";
-import { ArrowUpIcon, SparklesIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent, UIEvent } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 
@@ -17,6 +17,9 @@ const STARTERS = [
 
 const TITLE_LENGTH = 60;
 const MAX_MESSAGE_LENGTH = 4000;
+
+/** How far from the bottom, in pixels, the conversation still counts as scrolled to the end. */
+const BOTTOM_THRESHOLD = 32;
 
 function titleFrom(text: string): string {
   const line = text.replaceAll(/\s+/g, " ").trim();
@@ -84,6 +87,7 @@ export function Conversation({
   );
 
   const [draft, setDraft] = useState("");
+  const [following, setFollowing] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
   const chat = useChat({
@@ -104,12 +108,27 @@ export function Conversation({
   const answering = last?.role === "assistant" && lastPart?.type === "text" && lastPart.text !== "";
 
   useEffect(() => {
-    if (chat.messages.length === 0) {
+    if (chat.messages.length === 0 || !following) {
       return;
     }
 
     endRef.current?.scrollIntoView?.({ block: "end" });
-  }, [chat.messages]);
+  }, [chat.messages, following]);
+
+  /**
+   * Follows the end of the conversation only while the user is at the bottom, so that scrolling up
+   * during a reply is not undone by the next streamed chunk.
+   */
+  function handleScroll(event: UIEvent<HTMLDivElement>) {
+    const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+
+    setFollowing(scrollHeight - scrollTop - clientHeight <= BOTTOM_THRESHOLD);
+  }
+
+  function jumpToBottom() {
+    setFollowing(true);
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }
 
   async function submit(message: string) {
     const text = message.trim();
@@ -121,6 +140,7 @@ export function Conversation({
     const first = chat.messages.find((item) => item.role === "user");
 
     setDraft("");
+    setFollowing(true);
     await chat.sendMessage({
       text,
       metadata: { title: title ?? titleFrom(first ? textOf(first) : text) },
@@ -213,7 +233,7 @@ export function Conversation({
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto" onScroll={handleScroll}>
         <div className="mx-auto w-full max-w-chat-reading space-y-6 px-6 py-6">
           {chat.messages.map((message) => (
             <Message key={message.id} message={message} />
@@ -234,7 +254,19 @@ export function Conversation({
           <div ref={endRef} />
         </div>
       </div>
-      <div className="flex-none px-6 pb-4">
+      <div className="relative flex-none px-6 pb-4">
+        {!following && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Scroll to the latest message"
+            onClick={jumpToBottom}
+            className="absolute -top-12 left-1/2 -translate-x-1/2 rounded-full bg-surface shadow-md"
+          >
+            <ArrowDownIcon strokeWidth={2} />
+          </Button>
+        )}
         <div className="mx-auto w-full max-w-chat-reading">{composer}</div>
       </div>
     </>
