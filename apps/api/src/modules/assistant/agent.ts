@@ -19,6 +19,8 @@ import type { Observer } from "@leren/observability";
 export type AgentRunInput = {
   userId: string;
   messages: readonly Message[];
+  /** The IANA timezone of the user's browser, when it is known. */
+  timezone?: string | undefined;
   memory: { store: MemoryStore; session: MemoryScope };
   abortSignal: AbortSignal;
 };
@@ -65,6 +67,7 @@ export function createAgent(options: AgentOptions): Agent {
         controls: options.controls,
         observer: options.observer,
         messages: input.messages,
+        timezone: input.timezone,
         memory: input.memory,
         abortSignal: input.abortSignal,
         mcp: { url: new URL(options.mcpUrl), token: minted.token },

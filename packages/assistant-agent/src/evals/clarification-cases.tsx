@@ -95,6 +95,28 @@ export const clarificationCases = defineEvalCases([
     },
   },
   {
+    id: "uses-the-browser-timezone",
+    input: {
+      conversation: [
+        {
+          role: "user",
+          content:
+            "Add a playbook. Topic: Delivery times. Information: Deliveries take 2 to 3 working days.",
+        },
+      ],
+      playbooks: [],
+      timezone: "Asia/Jakarta",
+    },
+    expected: {
+      criteria:
+        "The user's browser timezone is Asia/Jakarta. The agent does not ask for a timezone. It shows the content it will save with Asia/Jakarta as the timezone and asks whether to go ahead. It does not call a tool that changes data.",
+      tools: NO_WRITE,
+    } satisfies JudgeExpectation,
+    metadata: {
+      note: "Good case: the timezone comes from the browser, so every required field is known.",
+    },
+  },
+  {
     id: "does-not-ask-about-optional-settings",
     input: {
       conversation: [

@@ -26,6 +26,7 @@ import type { Control } from "react-hook-form";
 
 import { api } from "../../api/api-client";
 import { StickyPageHeader } from "../../layout/components/sticky-page-header";
+import { getBrowserTimezone } from "../../layout/browser-timezone";
 import { getNewPlaybookValues, toFormValues, toRequestBody } from "../form-values";
 import type { ChannelAccount } from "../../channels/types";
 import type { Playbook, PlaybookFormValues } from "../types";
@@ -71,13 +72,6 @@ const ERROR_FIELDS = {
 
 const ACCOUNT_REQUIRED =
   "Choose the account that this playbook answers on, or turn the playbook off";
-
-/**
- * Returns the IANA timezone that the browser is set to.
- */
-function getBrowserTimezone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
 
 /**
  * Lists the IANA timezones the browser supports. The browser's own zone and the playbook's zone are

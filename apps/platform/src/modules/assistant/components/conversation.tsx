@@ -8,6 +8,8 @@ import type { FormEvent, KeyboardEvent, UIEvent } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 
+import { getBrowserTimezone } from "../../layout/browser-timezone";
+
 const STARTERS = [
   { label: "How do I start?", prompt: "What can you do? How do I get started?" },
   { label: "Add a playbook", prompt: "Help me add a playbook" },
@@ -143,7 +145,10 @@ export function Conversation({
     setFollowing(true);
     await chat.sendMessage({
       text,
-      metadata: { title: title ?? titleFrom(first ? textOf(first) : text) },
+      metadata: {
+        title: title ?? titleFrom(first ? textOf(first) : text),
+        timezone: getBrowserTimezone(),
+      },
     });
   }
 

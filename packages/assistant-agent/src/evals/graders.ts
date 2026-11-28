@@ -5,12 +5,20 @@ export type Verdict = { pass: true } | { pass: false; comment: string };
 
 /**
  * Which tools a run must and must not call. Each entry is a regular expression that is matched
- * against the whole tool name, so `"get_playbook|list_playbooks"` accepts either tool.
+ * against the whole tool name, so `"get_playbook|list_playbooks"` accepts either tool. A call that
+ * loads a skill also matches as `tool:skill`, so `".*:structure-knowledge"` names one skill.
  */
 export type ToolExpectation = {
   mustCall?: readonly string[];
   mustNotCall?: readonly string[];
 };
+
+/** The names that a tool call matches: its tool name, and `tool:skill` when it loads a skill. */
+function labelsOf(call: ToolCall): string[] {
+  const skill = call.input.skillName;
+
+  return typeof skill === "string" ? [call.name, `${call.name}:${skill}`] : [call.name];
+}
 
 /**
  * Passes when every required tool was called at least once and no forbidden tool was called. A
@@ -20,7 +28,7 @@ export function gradeToolCalls(
   toolCalls: readonly ToolCall[],
   expected: ToolExpectation | undefined,
 ): Verdict {
-  const names = toolCalls.map((call) => call.name);
+  const names = toolCalls.flatMap(labelsOf);
 
   const matches = (pattern: string) =>
     names.some((name) => new RegExp(`^(${pattern})$`).test(name));

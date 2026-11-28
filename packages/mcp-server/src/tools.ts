@@ -304,7 +304,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
       "list_playbooks",
       {
         description:
-          "List the user's playbooks with their conditions, optionally only the enabled or only the disabled ones, or only the playbooks that are usable now. Without a filter it lists every playbook, which is how to find a playbook by its topic.",
+          "Use it to see which playbooks the user has: to answer a question about them, to find a playbook and its id by its topic, or to check for a duplicate before creating one. Without a filter it lists every playbook, also the disabled and expired ones. `usable` says whether a playbook can be used in a reply now.",
         inputSchema: listPlaybooksArgs,
       },
       (args) =>
@@ -360,7 +360,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
       "get_playbook",
       {
         description:
-          "Get one playbook of the user by its id. The id comes from a tool result, such as list_playbooks or search_playbooks. A topic is not an id.",
+          "Use it to read one playbook in full when you already have its id, such as before you change it. The id comes from a tool result or a playbook link. A topic is not an id, so use list_playbooks to find a playbook by its topic.",
         inputSchema: playbookIdArgs,
       },
       ({ playbookId }) =>
@@ -391,7 +391,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
         "describe_playbook_fields",
         {
           description:
-            "Describe every field of a playbook: its type, whether it is required, its default and what it means. Use it to learn which fields to ask the user for, and to answer a question about how to create a playbook.",
+            "Use it before you add a playbook, to learn which fields are required and which have defaults, and when the user asks how to create a playbook or what a field means. It is the only source for the fields, so never describe them from memory.",
         },
         () =>
           run("describe_playbook_fields", async () => ({
@@ -406,7 +406,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
       "search_playbooks",
       {
         description:
-          "Find the enabled playbooks that are valid now and match a text. Returns no matches when nothing is reliably close. It tests whether a text is covered. It is not a lookup by topic, because it leaves out disabled and expired playbooks.",
+          "Use it to find the playbooks that answer an incoming message, or to test whether the playbooks cover a message. It searches only the enabled playbooks that are valid now, and returns no matches when nothing is reliably close. Do not use it to find a playbook by its topic. Use list_playbooks for that.",
         inputSchema: searchPlaybooksArgs,
       },
       ({ query }) =>

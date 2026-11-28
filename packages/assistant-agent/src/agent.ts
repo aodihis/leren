@@ -24,12 +24,28 @@ const SKILLS_DIR = fileURLToPath(new URL("../skills", import.meta.url));
  */
 export const ASSISTANT_REASONING_EFFORT: ReasoningEffort = "minimal";
 
+/** Adds the user's timezone to the instructions, when it is known. */
+function withTimezone(instructions: string, timezone: string | undefined): string {
+  return timezone
+    ? `${instructions}
+
+<user_timezone>
+The user's timezone is ${timezone}.
+</user_timezone>`
+    : instructions;
+}
+
 /** Everything needed to build the Assistant Agent. */
 export interface AssistantAgentOptions extends Pick<
   CreateAgentOptions,
   "model" | "observer" | "tools" | "memory" | "controls"
 > {
   readonly instructions: string;
+  /**
+   * The IANA timezone of the user's browser. When it is given, the agent uses it as the timezone of
+   * a new playbook unless the user names another one.
+   */
+  readonly timezone?: string | undefined;
   readonly mcp?: McpOptions | undefined;
   /**
    * The external MCP servers that the user has connected. A server that is not listed is never
@@ -81,7 +97,7 @@ export async function createAssistantAgent(
       maxTurns: MAX_TURNS,
       model: options.model,
       controls: options.controls,
-      instructions: options.instructions,
+      instructions: withTimezone(options.instructions, options.timezone),
       observer: options.observer,
       mcpServers: [...(connection?.servers ?? []), ...(external?.servers ?? [])],
       tools: [...tools, ...(options.tools ?? [])],

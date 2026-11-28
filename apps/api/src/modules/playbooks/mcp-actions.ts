@@ -87,7 +87,14 @@ const playbookFields = z.object({
 });
 
 const createPlaybookArgs = playbookFields;
-const updatePlaybookArgs = playbookFields.partial().extend({ playbookId: z.uuid() });
+
+const updatePlaybookArgs = playbookFields.partial().extend({
+  playbookId: z
+    .uuid()
+    .describe(
+      "The id of the playbook to change, copied from a tool result or a playbook link. A topic is not an id. Look it up with list_playbooks when you do not have it.",
+    ),
+});
 
 type ConditionsPatch = Partial<ReplyConditionsInput> & { channel: ReplyConditionsInput["channel"] };
 
@@ -313,7 +320,7 @@ export function createPlaybookMcpActions(
   return {
     createPlaybook: {
       description:
-        "Create a playbook for the user. Call it only after the user has confirmed the exact content.",
+        "Use it to save a new playbook, and only after the user has confirmed the exact content that you will save. Check list_playbooks first so that you do not create a duplicate. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
       inputSchema: createPlaybookArgs,
       async run(userId, input: z.infer<typeof createPlaybookArgs>) {
         const { conditions, ...fields } = input;
@@ -358,7 +365,7 @@ export function createPlaybookMcpActions(
     },
     updatePlaybook: {
       description:
-        "Change an existing playbook of the user. Name only the fields to change. Call it only after the user has confirmed the exact content.",
+        "Use it to change an existing playbook, and only after the user has confirmed the exact change. Name only the fields to change. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
       inputSchema: updatePlaybookArgs,
       async run(userId, input: z.infer<typeof updatePlaybookArgs>) {
         const { playbookId, ...changes } = input;

@@ -24,13 +24,9 @@ The user keeps facts in a connected tool, such as a holiday list in Notion. This
   - Without a date, the playbook has no period. Say that it is always active.
 - **Several items:** Make one draft for each subject, as the skill `structure-knowledge` describes. Several dates of the same kind, such as a list of holidays, are one playbook per date when the user wants separate periods, and one playbook when they want a single list. Ask which if it is not clear.
 
-## Ask about the information
-
-After you show the draft, ask whether the user wants to refine the information or keep it as it is. If they want to refine it, apply their changes and show it again.
-
 ## Ask for what is missing
 
-Call `describe_playbook_fields` and ask only for the required fields that the user has not given and that you cannot take from the source or from a tool, such as the timezone. Do not ask for a field that is not required, because it has a default.
+Call `describe_playbook_fields` and ask only for the required fields that the user has not given and that you cannot take from the source, from a tool or from the user's timezone in your instructions. Do not ask for a field that is not required, because it has a default.
 
 When two or more fields are missing, write them as a bulleted list with one field in each bullet and a short hint, not as a sentence. For example:
 
@@ -41,4 +37,4 @@ When only one field is missing, ask for it in one short sentence. Do not guess a
 
 ## Present and confirm
 
-Start with the source that you read, for example "From your Notion page Holiday list 2026:". Show each draft with its topic, information and period, and one line with the defaults that apply. Say how many playbooks you made. Do not call `create_playbook` until the user clearly confirms the exact content.
+Start with the source that you read, for example "From your Notion page Holiday list 2026:". Show each draft with its topic, information and period, and one line with the defaults that apply. Say how many playbooks you made. End with one question that asks whether to save the drafts as shown or to change them. If the user wants changes, apply them and show the drafts again. Do not call `create_playbook` until the user clearly confirms the exact content.

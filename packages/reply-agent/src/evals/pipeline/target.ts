@@ -63,7 +63,7 @@ function createFakePlaybookTools(
     search_playbooks: createTool({
       name: "search_playbooks",
       description:
-        "Find the enabled playbooks that are valid now and match a text. Returns no matches when nothing is reliably close. It tests whether a text is covered. It is not a lookup by topic, because it leaves out disabled and expired playbooks.",
+        "Use it to find the playbooks that answer an incoming message, or to test whether the playbooks cover a message. It searches only the enabled playbooks that are valid now, and returns no matches when nothing is reliably close. Do not use it to find a playbook by its topic. Use list_playbooks for that.",
       inputSchema: z.object({ query: z.string().min(1).max(2000) }),
       handler: () =>
         playbooks.length === 0
@@ -76,7 +76,7 @@ function createFakePlaybookTools(
     get_playbook: createTool({
       name: "get_playbook",
       description:
-        "Get one playbook of the user by its id. The id comes from a tool result, such as list_playbooks or search_playbooks. A topic is not an id.",
+        "Use it to read one playbook in full when you already have its id, such as before you change it. The id comes from a tool result or a playbook link. A topic is not an id, so use list_playbooks to find a playbook by its topic.",
       inputSchema: z.object({
         playbookId: z
           .string()
