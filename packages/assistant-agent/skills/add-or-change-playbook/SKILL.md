@@ -15,7 +15,7 @@ description: Collects the fields of a new playbook or the change to an existing 
    - Long, unordered or multi-subject input goes through the skill `structure-knowledge`. Show the drafts, apply the changes the user asks for and show the result again.
    - Other raw notes: ask once whether the user wants you to refine them into the fields before you propose the final content.
 5. When your instructions give the user's timezone, use it as the timezone of the playbook unless the user names another one, and do not ask for it. Ask for a timezone only when it is not known.
-6. Ask only for the required fields that are still missing, in one message, and say that they are missing. Write one bullet for each missing field, with the name of the field and a short hint, for example "- Timezone, such as Asia/Jakarta". When only one field is missing, ask for it in one short sentence without a bullet, such as "The timezone is missing. Which timezone should it use, such as Asia/Jakarta?"
+6. Ask only for the required fields that are still missing, in one message, and say that they are missing. Ask the user to give all of them, not only the first one. Write one bullet for each missing field, with the name of the field and a short hint, for example "- Timezone, such as Asia/Jakarta". When only one field is missing, ask for it in one short sentence without a bullet, such as "The timezone is missing. Which timezone should it use, such as Asia/Jakarta?"
 7. Never ask for a field that is not required, because each has a default. Do not ask whether to limit the playbook, do not ask for an instruction, do not ask about senders and do not ask whether it is enabled.
 
 ## The email account

@@ -464,7 +464,7 @@ function createFakePlaybookTools(
     createTool({
       name: "create_playbook",
       description:
-        "Use it to save a new playbook, and only after the user has confirmed the exact content that you will save. Check list_playbooks first so that you do not create a duplicate. The result has a `url` that links to the saved playbook. After it saves, answer in one line: the topic as a Markdown link to that `url`, and whether the playbook is enabled. Do not repeat the saved values.",
+        "Use it to save a new playbook, and only after the user has confirmed the exact content that you will save. Check list_playbooks first so that you do not create a duplicate. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
       inputSchema: fields,
       handler: (input) => {
         const created = playbook({
@@ -486,7 +486,7 @@ function createFakePlaybookTools(
     createTool({
       name: "update_playbook",
       description:
-        "Use it to change an existing playbook, and only after the user has confirmed the exact change. Name only the fields to change. The result has a `url` that links to the saved playbook. After it saves, answer in one line: the topic as a Markdown link to that `url`, and whether the playbook is enabled. Do not repeat the saved values.",
+        "Use it to change an existing playbook, and only after the user has confirmed the exact change. Name only the fields to change. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
       inputSchema: fields.partial().extend({
         playbookId: z
           .string()
