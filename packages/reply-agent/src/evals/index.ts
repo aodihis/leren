@@ -9,6 +9,7 @@ await runSuites({
     "drafter-quality": () => import("./drafter/quality"),
     "pipeline-deterministic": () => import("./pipeline/deterministic"),
     "pipeline-quality": () => import("./pipeline/quality"),
+    "pipeline-recall": () => import("./pipeline/recall"),
   },
   requested: process.argv.slice(2),
   close: closeObserver,
