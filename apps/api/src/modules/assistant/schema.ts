@@ -1,3 +1,4 @@
+import { isTimezone } from "@leren/auto-reply";
 import { z } from "zod";
 
 /** The longest message that the assistant accepts, in characters. */
@@ -8,15 +9,6 @@ export const MAX_TITLE_LENGTH = 80;
 export const sessionParamsSchema = z.object({ sessionId: z.uuid() });
 
 export const chatQuerySchema = z.object({ sessionId: z.uuid() });
-
-/** Whether a text is an IANA timezone name that this runtime knows. */
-function isTimezone(value: string): boolean {
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone !== "";
-  } catch {
-    return false;
-  }
-}
 
 /**
  * The metadata of the newest message of a chat request. The client sends the conversation's title

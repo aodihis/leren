@@ -1,22 +1,10 @@
+import { isTimezone } from "@leren/auto-reply";
 import { z } from "zod";
 
 import type { PlaybookView } from "./service";
 
 const MAX_LIST_ITEMS = 100;
 const SENDER_ENTRY_PATTERN = /^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$/;
-
-/**
- * Reports whether `timezone` is an IANA zone name that the runtime knows.
- */
-function isTimezone(timezone: string): boolean {
-  try {
-    return (
-      new Intl.DateTimeFormat(undefined, { timeZone: timezone }).resolvedOptions().timeZone !== ""
-    );
-  } catch {
-    return false;
-  }
-}
 
 /**
  * The conditions of the `email` channel. The sender allowlist holds full addresses and `@domain`
