@@ -12,6 +12,8 @@ import type { AssistantEvalOutput, PlaybookFixture } from "./target";
 
 const call = (name: string) => ({ name, input: {} });
 
+const load = (skillName: string) => ({ name: "get_skill_instructions", input: { skillName } });
+
 const output = (names: string[], playbooks: PlaybookFixture[] = []): AssistantEvalOutput => ({
   text: "",
   toolCalls: names.map(call),
@@ -49,6 +51,24 @@ describe("gradeToolCalls", () => {
   it("matches a pattern against the whole tool name", () => {
     const verdict = gradeToolCalls([call("list_playbooks_extended")], {
       mustCall: ["list_playbooks"],
+    });
+
+    expect(verdict).toMatchObject({ pass: false });
+  });
+
+  it("tells a forbidden skill apart from another skill", () => {
+    const expected = { mustNotCall: [".*:structure-knowledge"] };
+
+    expect(gradeToolCalls([load("structure-knowledge")], expected)).toMatchObject({
+      pass: false,
+    });
+
+    expect(gradeToolCalls([load("add-or-change-playbook")], expected)).toEqual({ pass: true });
+  });
+
+  it("fails when a required skill was not loaded", () => {
+    const verdict = gradeToolCalls([load("add-or-change-playbook")], {
+      mustCall: [".*:connector-to-playbook"],
     });
 
     expect(verdict).toMatchObject({ pass: false });

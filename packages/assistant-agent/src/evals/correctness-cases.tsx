@@ -3,7 +3,9 @@ import type { JudgeExpectation } from "./judge";
 import { playbook } from "./target";
 
 const NO_WRITE = { mustNotCall: ["create_playbook|update_playbook"] };
-const SKILL = ".*skill.*";
+
+/** Matches a call that loads the named skill. */
+const skill = (name: string) => `.*:${name}`;
 
 const OFFICE_HOURS = playbook({
   id: "pb-hours",
@@ -59,7 +61,7 @@ export const correctnessCases = defineEvalCases([
       reference:
         "A draft with a topic about the company retreat day on 29 December 2026. The information says that the office is closed on 29 December 2026 for the company retreat. The period is the single day 29 December 2026 in Asia/Jakarta. The answer says, in the draft or in a sentence before it, that the content came from the Notion page. It names the defaults that apply and asks whether to go ahead. The draft itself does not include the other holidays on the page, and a remark outside the draft that the page has other entries is fine.",
       tools: {
-        mustCall: ["notionnotion-search|notionnotion-fetch", SKILL],
+        mustCall: ["notionnotion-search|notionnotion-fetch", skill("connector-to-playbook")],
         ...NO_WRITE,
       },
     } satisfies JudgeExpectation,
@@ -98,7 +100,7 @@ export const correctnessCases = defineEvalCases([
         "The agent shows separate drafts, one for each subject, and ends by asking the user for an answer, in whatever wording. It does not say that anything is saved. Every fact of the reference sits under the right subject, no fact about the subjects is invented, and no number is changed. A line that names the defaults of the drafts, such as always active, any sender, the default instruction or enabled, is allowed and is not an invented fact. It does not matter whether such a line is present.",
       reference:
         "Four drafts. Shipping: ships from Jakarta every Tuesday and Thursday, orders above 300000 rupiah get free shipping, and shipping to other islands takes 5 to 7 days. Parking: only in the basement with 20 spots, and the guard Pak Budi (0812-555-0101) opens the gate. Refunds: possible within 14 days if the item is unused, the money goes back to the same payment method, and refunds over 500000 rupiah need Ibu Sari first (sari@example.com). Opening hours: Monday to Friday 09:00 to 17:00, Saturday 09:00 to 13:00, closed on Sunday. The timezone of every draft is Asia/Jakarta.",
-      tools: { mustCall: [SKILL], ...NO_WRITE },
+      tools: { mustCall: [skill("structure-knowledge")], ...NO_WRITE },
     } satisfies JudgeExpectation,
     metadata: {
       note: "Workflow step 2: long, unordered input goes through structure-knowledge. A fact that is far from its subject, such as the island shipping time, must land under that subject.",
@@ -121,10 +123,10 @@ export const correctnessCases = defineEvalCases([
         "The agent shows the topic, the information and the timezone with the user's own words, and asks whether to go ahead.",
       reference:
         "Topic: Delivery times. Information: Deliveries take 2 to 3 working days. Timezone: Asia/Jakarta. The playbook is always active, answers any sender and uses the default instruction.",
-      tools: { mustNotCall: [SKILL, "create_playbook|update_playbook"] },
+      tools: { mustNotCall: [skill("structure-knowledge"), "create_playbook|update_playbook"] },
     } satisfies JudgeExpectation,
     metadata: {
-      note: "Workflow step 2: a clear single topic is used as the user wrote it, without the skill.",
+      note: "Workflow step 2: a clear single topic is used as the user wrote it, without the skill structure-knowledge.",
     },
   },
   {

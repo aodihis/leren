@@ -105,7 +105,7 @@ describe("chat page", () => {
     expect(await screen.findByText("Which rules exist?")).toBeTruthy();
   });
 
-  it("streams an answer, sends the title, and refreshes the history when the run ends", async () => {
+  it("streams an answer, sends the title and the timezone, and refreshes the history when the run ends", async () => {
     const user = userEvent.setup();
     const fetchStub = stubChatEndpoint([{ text: "Hi there" }]);
     const router = await renderApp("/chat");
@@ -119,6 +119,7 @@ describe("chat page", () => {
     expect(String(fetchStub.mock.calls[0][0])).toBe(`/api/assistant/chat?sessionId=${sessionId}`);
     expect(JSON.parse(String(fetchStub.mock.calls[0][1].body)).messages.at(-1).metadata).toEqual({
       title: "Hello",
+      timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     expect(assistantApi.$get.mock.calls.length).toBeGreaterThan(loadsBefore);
     expect(screen.queryByRole("heading", { name: /Hello, Ada/ })).toBeNull();

@@ -239,6 +239,30 @@ describe("assistant chat API", () => {
     ]);
   });
 
+  it("passes a known browser timezone to the run and drops an unknown one", async () => {
+    const timezones: (string | undefined)[] = [];
+    const scripted = createScriptedAgent([{ text: "One" }, { text: "Two" }]);
+
+    const app = buildApp((input) => {
+      timezones.push(input.timezone);
+
+      return scripted(input);
+    });
+
+    const cookie = await signIn(app, "timezone@example.com");
+
+    for (const timezone of ["Asia/Jakarta", "Not/AZone"]) {
+      const body = {
+        type: "messages",
+        messages: [{ role: "user", content: "Hi", metadata: { title: "Hours", timezone } }],
+      };
+
+      await readEvents(await send(app, chatPath(randomUUID()), body, cookie));
+    }
+
+    expect(timezones).toEqual(["Asia/Jakarta", undefined]);
+  });
+
   it("reports a failed run without exposing the error", async () => {
     const app = buildApp(createScriptedAgent([]));
     const cookie = await signIn(app, "broken@example.com");

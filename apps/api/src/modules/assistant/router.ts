@@ -118,7 +118,7 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
 
         const userId = c.get("userId");
         const { sessionId } = c.req.valid("query");
-        const title = chatMetadataSchema.safeParse(last.metadata ?? {}).data?.title;
+        const { title, timezone } = chatMetadataSchema.safeParse(last.metadata ?? {}).data ?? {};
 
         const key = `${userId}:${sessionId}`;
         const runLogger = logger.child({ userId, sessionId });
@@ -137,6 +137,7 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
             for await (const event of run({
               userId,
               messages,
+              timezone,
               memory: { store: getStore(), session: scopeFor(userId, sessionId, title) },
               abortSignal: c.req.raw.signal,
             })) {
