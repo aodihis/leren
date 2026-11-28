@@ -14,7 +14,7 @@ Anvia Lens calculates the cost of a model call from the model name and the token
 
 - `generateJson` runs its question as an agent with one turn, no tools and the pipeline's observer, so each completion stage is traced as an agent run with a generation span that holds its model and token usage.
 - Each stage names its agent run: `reply-triage`, `reply-content-judge`, `reply-style` and `reply-style-judge`.
-- The stages stay without tools, so the judges remain independent of the answering agent as decision 0042 requires. This replaces only the rule of decision 0042 that the completion stages have no span of their own.
+- The stages stay without tools, so the judges remain independent of the answering agent as decision 0042 requires. This replaces only the rule that the completion stages have no span of their own, a rule of the superseded decision 0042 that decision [0066](0066-answer-agent-and-style-step.md) keeps.
 - An agent run that ends without an answer is an unusable answer, as an invalid one is, so the stage falls back or escalates instead of the queue retrying the message.
 
 ## Consequences
