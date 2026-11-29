@@ -21,6 +21,7 @@ import {
 import type { ChannelAccountsRouterDependencies } from "./modules/channel-accounts/router";
 import type { Auth } from "./modules/auth/service";
 import { createDashboardRouter } from "./modules/dashboard/router";
+import { createEmailTemplatesRouter } from "./modules/email-templates/router";
 import { createMcpRateLimit } from "./modules/mcp/rate-limit";
 import { createMessageMcpActions } from "./modules/messages/mcp-actions";
 import { createMcpRouter } from "./modules/mcp/router";
@@ -173,6 +174,7 @@ export function createApp({
     .get("/scalar", Scalar({ url: "/openapi.json", pageTitle: "Leren API" }))
     .route("/", createAuthRouter(auth, db))
     .route("/", createPlaybooksRouter(auth, db, requestKnowledgeIndex))
+    .route("/", createEmailTemplatesRouter(auth, db))
     .route("/", createChannelAccountsRouter({ auth, db, logger, dependencies: channelAccounts }))
     .route("/", createConnectorsRouter({ auth, db, logger, dependencies: connectors }))
     .route("/", createMessagesRouter({ auth, db, dependencies: inbox }))

@@ -1,5 +1,6 @@
 import {
   channelAccounts,
+  emailTemplates,
   mcpSessions,
   messages,
   playbooks,
@@ -107,6 +108,27 @@ describe("processMessage", () => {
     }
 
     return playbook?.id ?? "";
+  };
+
+  const addTemplate = async () => {
+    const [template] = await database.db
+      .insert(emailTemplates)
+      .values({ userId, name: "Signature", body: "<p>Hi,</p><p>{reply}</p><p>Erin</p>" })
+      .returning({ id: emailTemplates.id });
+
+    return template?.id ?? "";
+  };
+
+  const choose = (id: string, emailTemplateId: string | null) =>
+    database.db.update(playbooks).set({ emailTemplateId }).where(eq(playbooks.id, id));
+
+  const savedBody = async () => {
+    const [decision] = await decisions();
+
+    return {
+      body: decision?.body,
+      bodyHtml: decision?.bodyHtml,
+    };
   };
 
   const insertMessage = async (status: "queued" | "processing" | "drafted" = "queued") => {
@@ -412,6 +434,52 @@ describe("processMessage", () => {
 
       expect(await process()).toBe("ignored");
       expect(publishDeliver).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("email templates (decision 0072)", () => {
+    it("wraps the reply when every playbook that the run used names the same email template", async () => {
+      const template = await addTemplate();
+      const other = await addPlaybook(null);
+
+      await choose(playbookId, template);
+      await choose(other, template);
+      runPipeline.mockResolvedValue(used(playbookId, other));
+
+      await process();
+
+      expect(await savedBody()).toEqual({
+        body: "Hi,\n\nThe deadline is Friday.\n\nErin",
+        bodyHtml: "<p>Hi,</p><p>The deadline is Friday.</p><p>Erin</p>",
+      });
+    });
+
+    it("leaves the reply unwrapped when the playbooks differ, one has none or it is gone", async () => {
+      const template = await addTemplate();
+
+      await choose(playbookId, template);
+
+      const withOther = await addPlaybook(null);
+
+      await choose(withOther, await addTemplate());
+
+      for (const other of [withOther, await addPlaybook(null), crypto.randomUUID()]) {
+        await restart();
+        runPipeline.mockResolvedValue(used(playbookId, other));
+
+        await process();
+
+        expect(await savedBody()).toEqual({ body: answer.body, bodyHtml: null });
+      }
+    });
+
+    it("does not wrap an escalation", async () => {
+      await choose(playbookId, await addTemplate());
+      runPipeline.mockResolvedValue({ ...used(playbookId), outcome: "escalate", body: undefined });
+
+      await process();
+
+      expect(await savedBody()).toEqual({ body: null, bodyHtml: null });
     });
   });
 });

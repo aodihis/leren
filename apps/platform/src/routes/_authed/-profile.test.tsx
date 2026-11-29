@@ -10,8 +10,20 @@ vi.mock("../../modules/auth/auth-client", () => ({ authClient }));
 
 const listPlaybooks = vi.hoisted(() => vi.fn());
 
+const emailTemplatesApi = vi.hoisted(() => ({
+  $get: vi.fn(),
+  $post: vi.fn(),
+  ":id": { $put: vi.fn(), $delete: vi.fn() },
+}));
+
 vi.mock("../../modules/api/api-client", () => ({
-  api: { api: { me: { $patch: patchProfile }, playbooks: { $get: listPlaybooks } } },
+  api: {
+    api: {
+      me: { $patch: patchProfile },
+      playbooks: { $get: listPlaybooks },
+      "email-templates": emailTemplatesApi,
+    },
+  },
 }));
 
 import { renderApp } from "../../testing";
@@ -27,6 +39,7 @@ describe("profile route", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     listPlaybooks.mockImplementation(async () => Response.json({ playbooks: [] }));
+    emailTemplatesApi.$get.mockImplementation(async () => Response.json({ emailTemplates: [] }));
     authClient.getSession.mockResolvedValue({
       data: {
         user: {
@@ -88,5 +101,85 @@ describe("profile route", () => {
 
     expect(await screen.findByText("Could not save your profile")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/profile");
+  });
+
+  describe("email templates", () => {
+    const signature = {
+      id: "77777777-7777-4777-8777-777777777777",
+      name: "Signature",
+      body: "<p>Hi,</p><p>{reply}</p>",
+      updatedAt: "2026-11-29T00:00:00.000Z",
+      playbooks: [
+        { id: "p1", topic: "Office hours", inUse: true },
+        { id: "p2", topic: "Old sale", inUse: false },
+      ],
+    };
+
+    it("creates an email template with the reply placeholder in its body", async () => {
+      emailTemplatesApi.$post.mockResolvedValue(jsonResponse({ emailTemplate: signature }, 201));
+      const user = userEvent.setup();
+
+      const router = await renderApp("/profile");
+      await user.click(await screen.findByRole("tab", { name: "Email templates" }));
+
+      expect(router.state.location.search).toEqual({ tab: "email-templates" });
+
+      await user.click(await screen.findByRole("button", { name: "New email template" }));
+
+      const dialog = within(await screen.findByRole("dialog"));
+
+      expect(dialog.getByRole("button", { name: "Insert reply" })).toHaveProperty("disabled", true);
+
+      await user.type(dialog.getByLabelText("Name"), "Signature");
+      await user.click(dialog.getByRole("button", { name: "Create email template" }));
+
+      expect(emailTemplatesApi.$post).toHaveBeenCalledExactlyOnceWith({
+        json: { name: "Signature", body: expect.stringContaining("{reply}") },
+      });
+    });
+
+    it("shows the API's message for a rejected body", async () => {
+      emailTemplatesApi.$post.mockResolvedValue(
+        jsonResponse(
+          { fieldErrors: { body: ["The email template must contain {reply} exactly once"] } },
+          400,
+        ),
+      );
+      const user = userEvent.setup();
+
+      await renderApp("/profile?tab=email-templates");
+      await user.click(await screen.findByRole("button", { name: "New email template" }));
+
+      const dialog = within(await screen.findByRole("dialog"));
+
+      await user.type(dialog.getByLabelText("Name"), "Signature");
+      await user.click(dialog.getByRole("button", { name: "Create email template" }));
+
+      expect(
+        await dialog.findByText("The email template must contain {reply} exactly once"),
+      ).toBeTruthy();
+    });
+
+    it("names the enabled playbooks that use an email template before it is deleted", async () => {
+      emailTemplatesApi.$get.mockImplementation(async () =>
+        Response.json({ emailTemplates: [signature] }),
+      );
+      emailTemplatesApi[":id"].$delete.mockResolvedValue(new Response(null, { status: 204 }));
+      const user = userEvent.setup();
+
+      await renderApp("/profile?tab=email-templates");
+      await user.click(await screen.findByRole("button", { name: "Delete Signature" }));
+
+      const dialog = within(await screen.findByRole("alertdialog"));
+
+      expect(dialog.getByText("Office hours")).toBeTruthy();
+      expect(dialog.queryByText("Old sale")).toBeNull();
+
+      await user.click(dialog.getByRole("button", { name: "Delete email template" }));
+
+      expect(emailTemplatesApi[":id"].$delete).toHaveBeenCalledExactlyOnceWith({
+        param: { id: signature.id },
+      });
+    });
   });
 });

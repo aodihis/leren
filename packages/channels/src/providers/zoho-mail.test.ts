@@ -362,6 +362,20 @@ describe("createZohoDraft and sendZohoReply", () => {
     });
   });
 
+  it("saves an HTML draft when the reply has HTML", async () => {
+    const send = mailbox({
+      "/api/accounts": () => respond(ACCOUNTS),
+      "/api/accounts/100/messages": () => respond({ data: { messageId: "d1" } }),
+    });
+
+    await createZohoDraft(send, API, "token", { ...REPLY, html: "<p>We open at 9.</p>" });
+
+    expect(bodyOf(send, 1)).toMatchObject({
+      content: "<p>We open at 9.</p>",
+      mailFormat: "html",
+    });
+  });
+
   it("saves a draft without threading fields when the original has no ids", async () => {
     const send = mailbox({
       "/api/accounts": () => respond(ACCOUNTS),

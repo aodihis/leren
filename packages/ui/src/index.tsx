@@ -123,3 +123,7 @@ export * from "./components/ui/tooltip";
 export * from "./hooks/use-mobile";
 
 export { cn } from "./lib/utils";
+
+export { RichTextEditor } from "./components/rich-text-editor";
+
+export type { ValidateAddress } from "./components/rich-text-editor";

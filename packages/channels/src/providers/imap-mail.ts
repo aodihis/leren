@@ -263,6 +263,7 @@ async function composeReply(settings: ImapSettings, reply: OutboundReply): Promi
     to: reply.to,
     subject: reply.subject,
     text: reply.body,
+    html: reply.html,
     messageId: reply.messageId,
     inReplyTo: reply.inReplyTo ?? undefined,
     references: reply.references ?? undefined,

@@ -30,6 +30,18 @@ The rules part has an optional start, an optional end, a timezone and conditions
 - Whether mailing lists and automatically generated messages are skipped.
 - What happens to a reply: it is created as a draft in the user's mailbox, which is the default, or it is sent without approval. The assistant cannot change this setting, and the user chooses it on the Rules tab (product decision 0002 and decision 0039).
 
+A playbook can also choose an **email template**, which the user writes on the profile page. Its body must contain `{reply}` exactly once, and the reply goes there. A reply is wrapped only when every playbook it used chooses the same email template (product decision 0008 and decision 0072). A body without the placeholder is rejected:
+
+```json
+{ "fieldErrors": { "body": ["The email template must contain {reply} exactly once"] } }
+```
+
+A playbook that names an email template of another user, or one that does not exist, is rejected:
+
+```json
+{ "fieldErrors": { "emailTemplateId": ["Choose one of your own email templates"] } }
+```
+
 ## Enabling and derived status
 
 A playbook is enabled or disabled. The assistant may use a playbook only when it is enabled and the current time is inside its period. The user turns a playbook on or off in the list. A playbook that is on must name the connected email account that it answers on, because the gate passes an email only to the playbooks of the account that received it. The API refuses to save or turn on a playbook without one, the assistant uses the user's account when it creates a playbook and asks which one when the user has several, and the list marks a playbook that is on and has none as "No mailbox" (decision 0044).
@@ -133,7 +145,7 @@ input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ outpu
 - **Triage** also reports its confidence. An email below 0.6 is escalated before anything is searched (product decision 0003).
 - **Answer** is the Reply Agent. It searches the playbooks through MCP for each question in the email, decides whether to answer or escalate, and writes the content of the reply. It cites the playbooks it used and follows what their instructions and the default instruction of the user forbid. An answer for which no playbook was found is escalated. A judge then checks the content against the playbooks it found and that every question a playbook covers is answered. A question that no playbook covers is left out of the reply and named in the reasons of the decision. A draft that fails goes back for at most 2 revisions. A draft that still fails is escalated, never saved as a reply.
 - **Style** rewrites the reply with the default instruction of the user and the instructions of the cited playbooks, such as a persona or a tone. A second judge checks that the facts did not change and that the instructions are followed. A styled reply that fails is not revised: the checked content draft is used. The stage is skipped when there are no instructions.
-- **Persist** saves the decision and the draft and moves the message status. Nothing in the pipeline sends email.
+- **Persist** wraps the reply in the email template of its playbooks, when they share one, saves the decision and the draft and moves the message status. Nothing in the pipeline sends email.
 
 ## Message records
 
@@ -204,6 +216,7 @@ When the API creates, edits, enables, disables or deletes a playbook, it publish
 The MCP server lives in `api` and exposes tools, resources and prompts. It is the integration surface of the system. It is not private to the two built-in agents, so a user can connect their own agent instead of using the assistant. The Agent access page of the dashboard creates, lists and revokes the access tokens for that, each with a name, a read-only or read-and-write level and an expiry of 30 days, 90 days or one year. A token is shown once, when it is created.
 
 - **Scopes.** Tools are grouped into scopes such as `playbooks:read`, `playbooks:write` and `reply:draft`. A session receives only the scopes granted to its client. The Assistant Agent and the Reply Agent are built-in clients with fixed scopes.
+- **Email templates.** `list_email_templates` lists the user's email templates by id and name, and the playbook tools show and set the email template of a playbook by its id. Templates are written only on the profile page.
 - **Processed mail.** The tools `list_messages` and `get_message` need the scope `messages:read`, which the assistant and the read-only token level hold. A read-only token therefore exposes how emails were handled (decision 0058).
 - **Neutral tools.** Tool names and schemas do not depend on our prompts or agent framework.
 - **Confirmed writes.** The assistant asks the user to confirm in the chat before it calls a write tool. This is a prompt rule and not a mechanism, and a playbook it saves takes effect at once. No agent can send email.

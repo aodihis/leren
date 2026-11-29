@@ -29,6 +29,7 @@ function findEmailConditions(playbook: Playbook): EmailConditions {
 export function getNewPlaybookValues(timezone: string): PlaybookFormValues {
   return {
     enabled: true,
+    emailTemplateId: "",
     topic: "",
     information: "",
     instruction: "",
@@ -61,6 +62,7 @@ export function toFormValues(playbook: Playbook): PlaybookFormValues {
 
   return {
     enabled: playbook.enabled,
+    emailTemplateId: playbook.emailTemplateId ?? "",
     topic: playbook.topic,
     information: playbook.information,
     instruction: playbook.instruction,
@@ -88,6 +90,7 @@ export function toRequestBody(values: PlaybookFormValues): PlaybookInput {
     timezone: values.timezone,
     startsAt: zonedLocalToIso(values.startsAt, values.timezone),
     endsAt: zonedLocalToIso(values.endsAt, values.timezone),
+    emailTemplateId: values.emailTemplateId || null,
     conditions: [
       {
         ...values.email,

@@ -336,6 +336,17 @@ describe("createImapDraft", () => {
     expect(text).toContain("From: me@acme.com");
   });
 
+  it("adds an HTML alternative when the reply has HTML", async () => {
+    const client = createClient({ mailboxes: [listed("Drafts", "\\Drafts")] });
+
+    await createImapDraft(serversOf(client), SETTINGS, { ...REPLY, html: "<p>We open at 9.</p>" });
+
+    const text = String(client.append.mock.calls[0]?.[1]);
+
+    expect(text).toContain("multipart/alternative");
+    expect(text).toContain("<p>We open at 9.</p>");
+  });
+
   it("falls back to a mailbox named Drafts when none has the special use", async () => {
     const client = createClient({ mailboxes: [listed("INBOX.Drafts")] });
 

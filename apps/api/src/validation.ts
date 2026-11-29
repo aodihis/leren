@@ -48,3 +48,8 @@ export function validationHook(
 
   return undefined;
 }
+
+/** Describes a JSON response of an OpenAPI route: its schema and what it means. */
+export function json<Schema extends z.ZodType>(schema: Schema, description: string) {
+  return { description, content: { "application/json": { schema } } };
+}

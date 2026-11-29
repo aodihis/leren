@@ -35,6 +35,7 @@ function toDecision(row: DecisionRow, cited: { id: string; topic: string }[]) {
   return {
     outcome: row.outcome,
     body: row.body,
+    bodyHtml: row.bodyHtml,
     category: row.category,
     citations: row.citations,
     citedPlaybooks: cited,
@@ -131,8 +132,8 @@ export async function listMessages(
 }
 
 /**
- * Returns one message record with its stored body and its decision, or `null` when the user has no
- * such record. The cited playbooks are the ones of the user that still exist, in the order of the
+ * Returns one message with its stored body and its decision, or `null` when the user has no such
+ * message. The cited playbooks are those of the user that still exist, in the order of the
  * citations.
  */
 export async function getMessage(

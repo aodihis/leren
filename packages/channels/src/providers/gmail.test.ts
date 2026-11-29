@@ -316,6 +316,13 @@ function decodeRaw(raw: string): { headers: Map<string, string>; body: string } 
   };
 }
 
+/** Decodes the base64 body of one part of a multipart message. */
+function decodePart(part: string): string {
+  const encoded = part.split("\r\n\r\n")[1] ?? "";
+
+  return Buffer.from(encoded.replaceAll("\r\n", ""), "base64").toString();
+}
+
 type SentBody = { raw?: string; threadId?: string; message?: { raw: string; threadId?: string } };
 
 function sentBody(send: ReturnType<typeof vi.fn>): SentBody {
@@ -333,6 +340,23 @@ describe("buildRawReply", () => {
     expect(headers.get("References")).toBe("<first@example.com> <original@example.com>");
     expect(headers.get("Content-Type")).toBe("text/plain; charset=UTF-8");
     expect(body).toBe("We open at 9.\nSee you soon.");
+  });
+
+  it("sends a reply with HTML as multipart/alternative with the plain text first", () => {
+    const raw = Buffer.from(
+      buildRawReply({ ...REPLY, html: "<p>We open at 9.</p>" }),
+      "base64url",
+    ).toString("utf8");
+
+    const boundary = /boundary="([^"]+)"/.exec(raw)?.[1] ?? "";
+    const parts = raw.split(`--${boundary}`).slice(1, -1);
+
+    expect(raw).toContain(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+    expect(parts.map((part) => /Content-Type: ([^;]+)/.exec(part)?.[1])).toEqual([
+      "text/plain",
+      "text/html",
+    ]);
+    expect(parts.map(decodePart)).toEqual([REPLY.body, "<p>We open at 9.</p>"]);
   });
 
   it("omits the threading headers that the original did not have", () => {

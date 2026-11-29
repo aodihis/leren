@@ -172,7 +172,7 @@ Status: Done. Branch: `feat/13-reply-agent`. PR: [#33](https://github.com/aodihi
 - [x] Open the MCP session of a run in the worker (`openReplySession`): short-lived, bound to the owner of the message and to the message id, read-only, and revoked when the run ends.
 - [x] Add `MCP_SESSION_SECRET` and `MCP_URL` to the worker config. The worker does not consume `email.process` when the secret, the models or the prompt are not available.
 - [x] Create one observer in the worker, pass it to the pipeline, flush it after each message and close it in the worker's `shutdown`, so that the last batch of telemetry is delivered.
-- [ ] Later: reply templates.
+- [x] Email templates: the user writes them on the profile page with a `{reply}` placeholder, a playbook chooses one, and a reply is wrapped when every playbook it used chooses the same one (ADR 0072, product decision 0008).
 - [x] Require a channel account for an enabled playbook (ADR 0044): validate in the API schema and service, let the assistant tools take the account and default to the only one, update the assistant prompt, mark playbooks without a mailbox in the list, and add assistant eval cases. Found when a playbook created in the chat never handled an email, because the chat tool could not name a mailbox.
 
 ### F14 Reply delivery

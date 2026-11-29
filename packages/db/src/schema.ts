@@ -97,6 +97,25 @@ export const verifications = pgTable(
 );
 
 /**
+ * The email templates of a user (decision 0072). `body` is sanitized HTML that contains the reply
+ * placeholder `{reply}` exactly once, which the API checks before it stores the row.
+ */
+export const emailTemplates = pgTable(
+  "email_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("email_templates_user_id_idx").on(table.userId)],
+);
+
+/**
  * Playbooks: each row is one topic that says when the assistant replies and what it says.
  * `instruction` applies together with the user's default instruction (decision 0051). A null period
  * bound is open. Whether a playbook is usable is derived from `enabled` and the period and never
@@ -116,10 +135,17 @@ export const playbooks = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }),
     timezone: text("timezone").notNull(),
     enabled: boolean("enabled").notNull().default(true),
+    /** The email template that wraps the replies, null after it is deleted (decision 0072). */
+    emailTemplateId: uuid("email_template_id").references(() => emailTemplates.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("playbooks_user_id_idx").on(table.userId)],
+  (table) => [
+    index("playbooks_user_id_idx").on(table.userId),
+    index("playbooks_email_template_id_idx").on(table.emailTemplateId),
+  ],
 );
 
 export const channelAccountStatusEnum = pgEnum("channel_account_status", ["active", "revoked"]);
@@ -306,6 +332,8 @@ export const replyDecisions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     outcome: replyOutcomeEnum("outcome").notNull(),
     body: text("body"),
+    /** The HTML form of `body`, set when an email template wrapped the reply (decision 0072). */
+    bodyHtml: text("body_html"),
     category: text("category"),
     citations: text("citations").array().notNull().default([]),
     playbookIds: text("playbook_ids").array().notNull().default([]),

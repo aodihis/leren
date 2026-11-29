@@ -23,10 +23,11 @@ export type EmailConditions = Extract<Playbook["conditions"][number], { channel:
 /**
  * The values of the playbook form. The bounds are `datetime-local` strings in the playbook's
  * timezone, and the sender allowlist and the aliases are text that the user separates with new
- * lines or commas.
+ * lines or commas. An empty `emailTemplateId` means no email template.
  */
 export interface PlaybookFormValues {
   enabled: boolean;
+  emailTemplateId: string;
   topic: string;
   information: string;
   instruction: string;

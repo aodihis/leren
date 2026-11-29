@@ -1,8 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { api } from "../../../modules/api/api-client";
-import { loadAccountsOrNone } from "../../../modules/channels/load-channel-accounts";
 import { PlaybookForm } from "../../../modules/playbooks/components/playbook-form";
+import { loadPlaybookFormOptions } from "../../../modules/playbooks/load-form-options";
 
 export const Route = createFileRoute("/_authed/playbooks/$playbookId")({
   loader: async ({ params }) => {
@@ -18,14 +18,21 @@ export const Route = createFileRoute("/_authed/playbooks/$playbookId")({
 
     const { playbook } = await response.json();
 
-    return { playbook, accounts: await loadAccountsOrNone() };
+    return { playbook, ...(await loadPlaybookFormOptions()) };
   },
   notFoundComponent: () => <p className="text-muted-foreground">This playbook does not exist.</p>,
   component: EditPlaybookPage,
 });
 
 function EditPlaybookPage() {
-  const { playbook, accounts } = Route.useLoaderData();
+  const { playbook, accounts, emailTemplates } = Route.useLoaderData();
 
-  return <PlaybookForm key={playbook.id} playbook={playbook} accounts={accounts} />;
+  return (
+    <PlaybookForm
+      key={playbook.id}
+      playbook={playbook}
+      accounts={accounts}
+      emailTemplates={emailTemplates}
+    />
+  );
 }

@@ -1,4 +1,4 @@
-import { channelAccounts, playbooks, replyConditions, users } from "@leren/db";
+import { channelAccounts, emailTemplates, playbooks, replyConditions, users } from "@leren/db";
 import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
 import { eq, sql } from "drizzle-orm";
@@ -383,6 +383,42 @@ describe("playbook MCP actions", () => {
 
       expect(result).toMatchObject({ status: "invalid" });
       expect((result as { message: string }).message).toContain("several email accounts");
+    });
+
+    it("sets, keeps and removes the email template, and refuses another user's", async () => {
+      const [own, foreign] = await database.db
+        .insert(emailTemplates)
+        .values([
+          { userId, name: "Footer", body: "<p>{reply}</p>" },
+          { userId: otherUserId, name: "Other", body: "<p>{reply}</p>" },
+        ])
+        .returning({ id: emailTemplates.id });
+
+      const created = (await create({ emailTemplateId: own?.id })) as Saved;
+
+      const kept = (await run(actions.updatePlaybook, userId, {
+        playbookId: created.id,
+        topic: "Parking lot",
+      })) as Saved;
+
+      const refused = await run(actions.updatePlaybook, userId, {
+        playbookId: created.id,
+        emailTemplateId: foreign?.id,
+      });
+
+      const removed = (await run(actions.updatePlaybook, userId, {
+        playbookId: created.id,
+        emailTemplateId: null,
+      })) as Saved;
+
+      expect(created.data.emailTemplateId).toBe(own?.id);
+      expect(kept.data.emailTemplateId).toBe(own?.id);
+      expect(refused).toEqual({
+        status: "invalid",
+        message:
+          "emailTemplateId: not one of the user's email templates. Use an id from list_email_templates.",
+      });
+      expect(removed.data.emailTemplateId).toBeNull();
     });
 
     it("refuses an empty change, another user's playbook and a missing playbook", async () => {

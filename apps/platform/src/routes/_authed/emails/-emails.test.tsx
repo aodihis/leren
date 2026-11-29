@@ -219,6 +219,26 @@ describe("processed emails routes", () => {
     expect(screen.getByText("Answer of the provider")).toBeTruthy();
   });
 
+  it("shows the HTML and the plain text of a reply that an email template wrapped", async () => {
+    messagesApi[":id"].$get.mockImplementation(() =>
+      jsonResponse({
+        ...detail,
+        decision: {
+          ...detail.decision,
+          bodyHtml: "<p>The deadline is Friday.</p><hr /><p>Acme</p>",
+        },
+      }),
+    );
+
+    await renderApp(`/emails/${MESSAGE_ID}`);
+
+    const frame = await screen.findByTitle("HTML reply");
+
+    expect(frame.getAttribute("srcdoc")).toContain("<p>Acme</p>");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-scripts");
+    expect(screen.getByText("The deadline is Friday.")).toBeTruthy();
+  });
+
   it("says so when the assistant has not decided yet", async () => {
     messagesApi[":id"].$get.mockImplementation(() =>
       jsonResponse({

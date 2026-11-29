@@ -1,4 +1,5 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { api } from "../../../modules/api/api-client";
@@ -73,6 +74,35 @@ function Json({ label, value }: { label: string; value: unknown }) {
 }
 
 /**
+ * The page that frames a formatted reply. Links open in a new tab. The base styles stand in for
+ * those of a mail client, so the frame uses a plain font and a white page instead of design tokens.
+ */
+function previewDocument(html: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:12px;font:14px/1.5 system-ui,sans-serif}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
+}
+
+/**
+ * Shows the HTML of a reply as it is sent. The frame runs no script and is sized to its content
+ * once it and its images have loaded.
+ */
+function HtmlReply({ html }: { html: string }) {
+  const [height, setHeight] = useState(240);
+
+  return (
+    <iframe
+      title="HTML reply"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={previewDocument(html)}
+      style={{ height }}
+      className="w-full rounded-md border bg-white"
+      onLoad={(event) =>
+        setHeight(event.currentTarget.contentDocument?.documentElement.scrollHeight ?? height)
+      }
+    />
+  );
+}
+
+/**
  * Shows one email, its reply, the playbooks the reply cites and why the pipeline ended as it did,
  * with the delivery record beside them. The page has no actions, because the user acts on a draft
  * in the mailbox (decision 0046).
@@ -116,6 +146,13 @@ function EmailPage() {
                 ]}
               />
               <h3 className="text-sm font-semibold">Reply</h3>
+              {decision.bodyHtml && (
+                <>
+                  <h4 className="text-label text-ink-muted">HTML</h4>
+                  <HtmlReply html={decision.bodyHtml} />
+                  <h4 className="text-label text-ink-muted">Plain text</h4>
+                </>
+              )}
               {decision.body ? (
                 <pre className="whitespace-pre-wrap rounded-md bg-subtle p-3 text-sm">
                   {decision.body}

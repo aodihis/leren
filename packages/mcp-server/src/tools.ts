@@ -1,5 +1,5 @@
 import { getAutoReplyStatus } from "@leren/auto-reply";
-import { playbooks, replyConditions } from "@leren/db";
+import { emailTemplates, playbooks, replyConditions } from "@leren/db";
 import type { Db } from "@leren/db";
 import { isKnowledgeUsable, searchKnowledge } from "@leren/knowledge";
 import type { KnowledgeSearchDependencies, PlaybookRow } from "@leren/knowledge";
@@ -118,17 +118,24 @@ function failed(
     : notFound(summary);
 }
 
+/** The names of the user's email templates, by id. */
+type TemplateNames = ReadonlyMap<string, string>;
+
 /**
- * A playbook with its reply conditions, one entry for each channel. Each entry has the channel and
- * the settings of that channel at the same level, the shape that the playbook tools accept.
- * `periodStatus` is derived from the period and `usable` says whether the assistant may use the
- * playbook now.
+ * A playbook with one conditions entry for each channel, in the shape that the playbook tools
+ * accept. `periodStatus` comes from the period, `usable` says whether the assistant may use the
+ * playbook now, and `emailTemplate` names the template that wraps its replies (decision 0072).
  */
 function toPlaybookView(
   playbook: PlaybookRow,
   conditions: (typeof replyConditions.$inferSelect)[],
   now: Date,
+  templateNames: TemplateNames,
 ) {
+  const templateName = playbook.emailTemplateId
+    ? templateNames.get(playbook.emailTemplateId)
+    : undefined;
+
   return {
     id: playbook.id,
     topic: playbook.topic,
@@ -140,6 +147,10 @@ function toPlaybookView(
     enabled: playbook.enabled,
     periodStatus: getAutoReplyStatus(playbook, now),
     usable: isKnowledgeUsable(playbook, now),
+    emailTemplate:
+      playbook.emailTemplateId && templateName
+        ? { id: playbook.emailTemplateId, name: templateName }
+        : null,
     conditions: conditions
       .toSorted((a, b) => a.channel.localeCompare(b.channel))
       .map((row) => ({
@@ -148,6 +159,19 @@ function toPlaybookView(
         channelAccountId: row.channelAccountId,
       })),
   };
+}
+
+/** Lists the user's email templates by name, oldest first. */
+async function listEmailTemplates(db: Db, userId: string) {
+  return db
+    .select({ id: emailTemplates.id, name: emailTemplates.name })
+    .from(emailTemplates)
+    .where(eq(emailTemplates.userId, userId))
+    .orderBy(emailTemplates.createdAt);
+}
+
+async function findTemplateNames(db: Db, userId: string): Promise<TemplateNames> {
+  return new Map((await listEmailTemplates(db, userId)).map(({ id, name }) => [id, name]));
 }
 
 async function findOwnedPlaybook(db: Db, userId: string, playbookId: string) {
@@ -325,6 +349,8 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
             )
             .orderBy(desc(playbooks.createdAt));
 
+          const templateNames = await findTemplateNames(db, session.userId);
+
           const conditions =
             rows.length === 0
               ? []
@@ -344,6 +370,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
                 row,
                 conditions.filter((entry) => entry.playbookId === row.id),
                 now,
+                templateNames,
               ),
             )
             .filter((view) => !args.usableOnly || view.usable);
@@ -380,8 +407,31 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
 
           return {
             outcome: "ok",
-            data: toPlaybookView(playbook, conditions, clock()),
+            data: toPlaybookView(
+              playbook,
+              conditions,
+              clock(),
+              await findTemplateNames(db, session.userId),
+            ),
             summary: { playbookId },
+          };
+        }),
+    );
+
+    server.registerTool(
+      "list_email_templates",
+      {
+        description:
+          "Use it to see the user's email templates, the frames that wrap the replies of a playbook, such as a logo and a footer. It gives each one's id and name. Use the id as emailTemplateId when a playbook should use that template. The user writes and edits templates on the profile page, not in the chat.",
+      },
+      () =>
+        run("list_email_templates", async () => {
+          const templates = await listEmailTemplates(db, session.userId);
+
+          return {
+            outcome: "ok",
+            data: { emailTemplates: templates },
+            summary: { count: templates.length },
           };
         }),
     );
@@ -439,6 +489,8 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
               ),
             );
 
+          const templateNames = await findTemplateNames(db, session.userId);
+
           return {
             outcome: "ok",
             data: {
@@ -449,6 +501,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
                   match.playbook,
                   conditions.filter((entry) => entry.playbookId === match.playbook.id),
                   now,
+                  templateNames,
                 ),
               })),
             },
@@ -487,7 +540,14 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
             {
               uri: uri.href,
               mimeType: "application/json",
-              text: JSON.stringify(toPlaybookView(playbook, conditions, clock())),
+              text: JSON.stringify(
+                toPlaybookView(
+                  playbook,
+                  conditions,
+                  clock(),
+                  await findTemplateNames(db, session.userId),
+                ),
+              ),
             },
           ],
         };
