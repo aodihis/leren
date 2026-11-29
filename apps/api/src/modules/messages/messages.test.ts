@@ -275,6 +275,31 @@ describe("messages API", () => {
     expect((await get(`/api/messages/${MISSING_ID}`, cookie)).status).toBe(404);
   });
 
+  it("links a Gmail message to the mailbox of its account, and a Mailpit one to nothing", async () => {
+    const cookie = await signIn("link@example.com");
+    const owner = await addAccount("link@example.com");
+    const mailpitId = await addMessage(owner, "mailpit", "2026-11-20T10:00:00Z");
+    const gmailId = await addMessage(owner, "gmail", "2026-11-20T11:00:00Z");
+
+    await database.db
+      .update(messages)
+      .set({ provider: "google", providerMessageId: "18c2a" })
+      .where(eq(messages.id, gmailId));
+
+    const gmail = (await (await get(`/api/messages/${gmailId}`, cookie)).json()) as {
+      mailboxUrl: string | null;
+    };
+
+    const mailpit = (await (await get(`/api/messages/${mailpitId}`, cookie)).json()) as {
+      mailboxUrl: string | null;
+    };
+
+    expect(gmail.mailboxUrl).toBe(
+      "https://mail.google.com/mail/?authuser=link%40example.com#all/18c2a",
+    );
+    expect(mailpit.mailboxUrl).toBeNull();
+  });
+
   it("returns the outcome and the delivery state in the list, and null before a decision", async () => {
     const cookie = await signIn("decision-list@example.com");
     const mine = await addAccount("decision-list@example.com");

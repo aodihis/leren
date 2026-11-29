@@ -81,6 +81,7 @@ describe("dashboard API", () => {
     receivedAt: Date,
     status: typeof messages.$inferInsert.status = "received",
     decision?: Decision,
+    statusReason: string | null = null,
   ) => {
     const [row] = await database.db
       .insert(messages)
@@ -95,6 +96,7 @@ describe("dashboard API", () => {
         body: "body",
         receivedAt,
         status,
+        statusReason,
       })
       .returning({ id: messages.id });
 
@@ -164,7 +166,7 @@ describe("dashboard API", () => {
     expect((await get(`/api/dashboard/playbooks/${MISSING_ID}/report`)).status).toBe(401);
   });
 
-  it("counts the messages of the window by status, outcome and delivery state", async () => {
+  it("counts the messages of the window by status, outcome and delivery state, without the emails that no playbook handled", async () => {
     const cookie = await signIn("overview@example.com");
     const owner = await addOwner("overview@example.com");
 
@@ -181,6 +183,14 @@ describe("dashboard API", () => {
     });
     await addMessage(owner, new Date(now - 2 * DAY), "escalated", { outcome: "escalate" });
     await addMessage(owner, new Date(now - 3 * DAY), "received");
+    await addMessage(owner, new Date(now - 3 * DAY), "not_applicable", undefined, "bulk_mail");
+    await addMessage(
+      owner,
+      new Date(now - 4 * DAY),
+      "not_applicable",
+      { outcome: "ignore" },
+      "not_addressed",
+    );
     await addMessage(owner, new Date(now - 60 * DAY), "sent", { outcome: "answer" });
     await addMessage(other, new Date(now - DAY), "failed");
 
@@ -191,9 +201,9 @@ describe("dashboard API", () => {
 
     expect(body).toMatchObject({
       days: 30,
-      total: 3,
-      byStatus: { sent: 1, escalated: 1, received: 1 },
-      byOutcome: { answer: 1, escalate: 1 },
+      total: 4,
+      byStatus: { sent: 1, escalated: 1, received: 1, not_applicable: 1 },
+      byOutcome: { answer: 1, escalate: 1, ignore: 1 },
       byDeliveryState: { completed: 1 },
       failures: [],
     });

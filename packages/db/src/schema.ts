@@ -287,6 +287,7 @@ export const messages = pgTable(
       table.providerMessageId,
     ),
     index("messages_user_received_idx").on(table.userId, table.receivedAt),
+    index("messages_user_status_received_idx").on(table.userId, table.status, table.receivedAt),
   ],
 );
 

@@ -76,6 +76,10 @@ export const STATUS_REASON_LABELS = {
   account_unavailable: "The email account is not available",
   pipeline_error: "The assistant could not process the email",
   not_addressed: "The email does not address you",
+  delivery_unavailable: "The mailbox cannot send or save drafts",
+  delivery_refused: "Not delivered to a mailing list or your own address",
+  delivery_unknown: "The provider did not confirm the delivery",
+  delivery_error: "The provider returned an error",
 } as const;
 
 /**

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
+import { mailboxLink } from "@leren/channels";
 import { channelAccounts, messages, playbooks, replyDecisions } from "@leren/db";
 import type { Db } from "@leren/db";
-import { truncate } from "@leren/inbox";
+import { isIgnoredByGate, parseDeliveryError, truncate } from "@leren/inbox";
 import type { InboundEmail } from "@leren/inbox";
 import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
@@ -21,8 +22,8 @@ type DecisionRow = typeof replyDecisions.$inferSelect;
 
 /**
  * A message as the list returns it, with `preview` instead of the full body. `outcome` and
- * `deliveryState` come from the pipeline's decision and are null while there is none.
- * `deliveryState` is also null when the decision has no reply.
+ * `deliveryState` come from the decision and are null without one or without a reply. `mailboxUrl`
+ * opens the email in its web mailbox, or is null when the provider has no link (decision 0073).
  */
 export type MessageSummary = ReturnType<typeof toSummary>;
 
@@ -54,12 +55,12 @@ function toDecision(row: DecisionRow, cited: { id: string; topic: string }[]) {
       finishedAt: row.deliveryFinishedAt?.toISOString() ?? null,
       mailboxDraftId: row.mailboxDraftId,
       sentMessageId: row.sentMessageId,
-      error: row.deliveryError,
+      error: row.deliveryError ? parseDeliveryError(row.deliveryError) : null,
     },
   };
 }
 
-function toSummary(row: MessageRow, decision: DecisionRow | null) {
+function toSummary(row: MessageRow, decision: DecisionRow | null, accountAddress: string | null) {
   return {
     id: row.id,
     channel: row.channel,
@@ -79,10 +80,25 @@ function toSummary(row: MessageRow, decision: DecisionRow | null) {
     status: row.status,
     statusReason: row.statusReason,
     statusChangedAt: row.statusChangedAt.toISOString(),
+    ignored: isIgnoredByGate(row.status, row.statusReason),
     outcome: decision?.outcome ?? null,
     deliveryState: decision?.deliveryState ?? null,
+    mailboxUrl: accountAddress
+      ? mailboxLink({
+          provider: row.provider,
+          providerMessageId: row.providerMessageId,
+          accountAddress,
+        })
+      : null,
   };
 }
+
+/** The columns that a message is read with: the record, its decision and its account's address. */
+const MESSAGE_COLUMNS = {
+  message: messages,
+  decision: replyDecisions,
+  accountAddress: channelAccounts.label,
+};
 
 /**
  * Lists the user's message records, newest first, one page at a time. The query is scoped to
@@ -97,9 +113,10 @@ export async function listMessages(
   const { status, outcome, failed, since, channel, channelAccountId, cursor, limit } = query;
 
   const rows = await db
-    .select({ message: messages, decision: replyDecisions })
+    .select(MESSAGE_COLUMNS)
     .from(messages)
     .leftJoin(replyDecisions, eq(replyDecisions.messageId, messages.id))
+    .leftJoin(channelAccounts, eq(channelAccounts.id, messages.channelAccountId))
     .where(
       and(
         eq(messages.userId, userId),
@@ -126,7 +143,7 @@ export async function listMessages(
   const last = page.at(-1)?.message;
 
   return {
-    messages: page.map((row) => toSummary(row.message, row.decision)),
+    messages: page.map((row) => toSummary(row.message, row.decision, row.accountAddress)),
     nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
   };
 }
@@ -142,16 +159,17 @@ export async function getMessage(
   messageId: string,
 ): Promise<MessageDetail | null> {
   const [row] = await db
-    .select({ message: messages, decision: replyDecisions })
+    .select(MESSAGE_COLUMNS)
     .from(messages)
     .leftJoin(replyDecisions, eq(replyDecisions.messageId, messages.id))
+    .leftJoin(channelAccounts, eq(channelAccounts.id, messages.channelAccountId))
     .where(and(eq(messages.id, messageId), eq(messages.userId, userId)));
 
   if (!row) {
     return null;
   }
 
-  const { message, decision } = row;
+  const { message, decision, accountAddress } = row;
 
   const citedIds = [...new Set(decision?.citations ?? [])].filter(
     (id) => z.uuid().safeParse(id).success,
@@ -168,7 +186,7 @@ export async function getMessage(
   const cited = citedIds.flatMap((id) => found.filter((playbook) => playbook.id === id));
 
   return {
-    ...toSummary(message, decision),
+    ...toSummary(message, decision, accountAddress),
     body: message.body,
     decision: decision ? toDecision(decision, cited) : null,
   };

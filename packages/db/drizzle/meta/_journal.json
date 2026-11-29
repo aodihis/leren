@@ -176,6 +176,13 @@
       "when": 1795950521042,
       "tag": "0024_email_template_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795952830501,
+      "tag": "0025_messages_status_index",
+      "breakpoints": true
     }
   ]
 }

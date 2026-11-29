@@ -34,6 +34,8 @@ export type {
 
 export { createChannelProviders } from "./providers";
 
+export { mailboxLink } from "./providers/mailbox-link";
+
 export { imapSettingsInputSchema } from "./providers/imap-settings";
 
 export type { SuggestedSettings } from "./providers/imap-discovery";

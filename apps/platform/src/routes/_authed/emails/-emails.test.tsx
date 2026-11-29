@@ -34,6 +34,9 @@ const summary = {
   receivedAt: "2026-11-23T10:00:00.000Z",
   outcome: "answer",
   deliveryState: "completed",
+  cc: [],
+  mailboxUrl: null,
+  ignored: false,
 };
 
 const detail = {
@@ -205,18 +208,85 @@ describe("processed emails routes", () => {
     expect(await screen.findByText(/Could not load your processed emails/)).toBeTruthy();
   });
 
-  it("shows the email, the reply, the cited playbook and the delivery record", async () => {
+  it("shows the received email first and the decision in its own tab", async () => {
     messagesApi[":id"].$get.mockImplementation(() => jsonResponse(detail));
-
-    await renderApp(`/emails/${MESSAGE_ID}`);
+    const user = userEvent.setup();
+    const router = await renderApp(`/emails/${MESSAGE_ID}`);
 
     expect(await screen.findByRole("heading", { name: "Deadline" })).toBeTruthy();
     expect(screen.getByText("When is the deadline?")).toBeTruthy();
-    expect(screen.getByText("The deadline is Friday.")).toBeTruthy();
+    expect(screen.queryByText("Back to processed emails")).toBeNull();
+    expect(screen.queryByText("The deadline is Friday.")).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: "Decision" }));
+
+    expect(router.state.location.search).toEqual({ tab: "decision" });
+    expect(await screen.findByText("The deadline is Friday.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Deadline", description: "" })).toBeTruthy();
-    expect(screen.getByText("draft-1", { selector: "dd" })).toBeTruthy();
-    expect(screen.getByText("Request that was stored before the call")).toBeTruthy();
-    expect(screen.getByText("Answer of the provider")).toBeTruthy();
+    expect(screen.getByText("Delivered")).toBeTruthy();
+    expect(screen.getByText("Technical details")).toBeTruthy();
+  });
+
+  it("shows a delivery error as a label and not as its code", async () => {
+    messagesApi[":id"].$get.mockImplementation(() =>
+      jsonResponse({
+        ...detail,
+        status: "failed",
+        statusReason: "delivery_unavailable",
+        decision: {
+          ...detail.decision,
+          delivery: {
+            ...detail.decision.delivery,
+            state: "failed",
+            error: { code: "delivery_unavailable", detail: null },
+          },
+        },
+      }),
+    );
+
+    await renderApp(`/emails/${MESSAGE_ID}?tab=decision`);
+
+    expect(await screen.findByText("The mailbox cannot send or save drafts")).toBeTruthy();
+    expect(screen.queryByText("delivery_unavailable")).toBeNull();
+  });
+
+  it("explains an ignored email, whose body is not kept, in both tabs", async () => {
+    messagesApi[":id"].$get.mockImplementation(() =>
+      jsonResponse({
+        ...detail,
+        body: "",
+        status: "not_applicable",
+        statusReason: "sender_not_allowed",
+        ignored: true,
+        outcome: null,
+        deliveryState: null,
+        decision: null,
+      }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp(`/emails/${MESSAGE_ID}`);
+
+    expect(await screen.findByText(/only its subject and addresses are kept/)).toBeTruthy();
+    expect(screen.getByText("The sender is not on the allowed list")).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: "Decision" }));
+
+    expect(
+      await screen.findByText("No decision: the sender is not on the allowed list."),
+    ).toBeTruthy();
+  });
+
+  it("links to the email in its mailbox when the provider has a link", async () => {
+    messagesApi[":id"].$get.mockImplementation(() =>
+      jsonResponse({ ...detail, mailboxUrl: "https://mail.google.com/mail/#all/1" }),
+    );
+
+    await renderApp(`/emails/${MESSAGE_ID}`);
+
+    expect(
+      (await screen.findByRole("link", { name: "Open in mailbox" })).getAttribute("href"),
+    ).toBe("https://mail.google.com/mail/#all/1");
   });
 
   it("shows the HTML and the plain text of a reply that an email template wrapped", async () => {
@@ -230,7 +300,7 @@ describe("processed emails routes", () => {
       }),
     );
 
-    await renderApp(`/emails/${MESSAGE_ID}`);
+    await renderApp(`/emails/${MESSAGE_ID}?tab=decision`);
 
     const frame = await screen.findByTitle("HTML reply");
 
@@ -250,7 +320,7 @@ describe("processed emails routes", () => {
       }),
     );
 
-    await renderApp(`/emails/${MESSAGE_ID}`);
+    await renderApp(`/emails/${MESSAGE_ID}?tab=decision`);
 
     expect(
       await screen.findByText("The assistant has not decided on this email yet."),
@@ -286,14 +356,13 @@ describe("processed emails routes", () => {
       }),
     );
 
-    await renderApp(`/emails/${MESSAGE_ID}`);
+    await renderApp(`/emails/${MESSAGE_ID}?tab=decision`);
 
     expect(await screen.findByRole("heading", { name: "(no subject)" })).toBeTruthy();
     expect(screen.getByText("No playbook matches the email reliably.")).toBeTruthy();
     expect(screen.getByText("The assistant wrote no reply.")).toBeTruthy();
     expect(screen.getByText("The reply cites no playbook.")).toBeTruthy();
-    expect(screen.queryByText("Request that was stored before the call")).toBeNull();
-    expect(screen.queryByText("Answer of the provider")).toBeNull();
+    expect(screen.queryByText("Technical details")).toBeNull();
   });
 
   it("explains when the email cannot be loaded", async () => {

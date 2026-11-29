@@ -3,12 +3,14 @@ import type { Db } from "@leren/db";
 import { redactContactDetails } from "@leren/observability";
 import { and, eq, inArray } from "drizzle-orm";
 
+import type { GateSkipReason } from "./gate-reasons";
+
 export type MessageStatus = (typeof messages.$inferSelect)["status"];
 
 /**
- * The statuses that a message may move to from each status (decisions 0039, 0046 and 0064). An
- * empty list is final, and no path leads back to an earlier status. A `received` message that the
- * gate skips is deleted, so it never becomes `not_applicable`.
+ * The statuses that a message may move to from each status (decisions 0039, 0046 and 0073). An
+ * empty list is final, and no path leads back. A skipped `received` message becomes
+ * `not_applicable` only through `ignoreReceivedMessage`, which also empties its body.
  */
 const TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
   received: ["queued", "failed"],
@@ -22,8 +24,8 @@ const TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
 };
 
 /**
- * The statuses that end the processing of a message's text, so entering one redacts its subject and
- * body. `drafted` is not one, because the delivery still reads the subject, and `redactMessageText`
+ * The statuses that end the processing of a message's text, so entering one redacts its body.
+ * `drafted` is not one, because the delivery still reads the text, and `redactMessageText`
  * is called when the delivery ends.
  */
 const REDACTED_ON_ENTRY: readonly MessageStatus[] = [
@@ -34,16 +36,16 @@ const REDACTED_ON_ENTRY: readonly MessageStatus[] = [
 ];
 
 /**
- * Replaces the email addresses and phone numbers in the subject and the body of a message with
- * `[redacted]`. The addresses of the sender and the recipients are kept, because the rules and the
- * delivery of a reply read them. It is safe to call again, because redacted text is unchanged.
+ * Replaces the email addresses and phone numbers in the body of a message with `[redacted]`
+ * (decision 0073). The subject is kept as received, so the user can find the email, and so are the
+ * addresses of the sender and the recipients. It is safe to call again.
  */
 export async function redactMessageText(
   db: Pick<Db, "select" | "update">,
   messageId: string,
 ): Promise<void> {
   const [row] = await db
-    .select({ subject: messages.subject, body: messages.body })
+    .select({ body: messages.body })
     .from(messages)
     .where(eq(messages.id, messageId));
 
@@ -53,8 +55,36 @@ export async function redactMessageText(
 
   await db
     .update(messages)
-    .set({ subject: redactContactDetails(row.subject), body: redactContactDetails(row.body) })
+    .set({ body: redactContactDetails(row.body) })
     .where(eq(messages.id, messageId));
+}
+
+/**
+ * Keeps a message that the gate skips as `not_applicable` with `reason`, and empties its body in
+ * the same conditional update (decision 0073). Only a `received` message changes, so a record that
+ * another worker has already queued is left alone. Returns whether the message changed.
+ */
+export async function ignoreReceivedMessage(
+  db: Db,
+  messageId: string,
+  reason: GateSkipReason,
+): Promise<boolean> {
+  const now = new Date();
+
+  const changed = await db
+    .update(messages)
+    .set({
+      status: "not_applicable",
+      statusReason: reason,
+      statusChangedAt: now,
+      updatedAt: now,
+      body: "",
+      bodyTruncated: false,
+    })
+    .where(and(eq(messages.id, messageId), eq(messages.status, "received")))
+    .returning({ id: messages.id });
+
+  return changed.length > 0;
 }
 
 /** Reports whether a message in status `from` may move to status `to`. */
@@ -68,7 +98,7 @@ function statusesBefore(to: MessageStatus): MessageStatus[] {
 }
 
 /**
- * Deletes a message that the gate skips (decision 0064), but only while its stored status is
+ * Deletes a message that the user's own account sent (decision 0073), but only while its status is
  * `received`. The check and the delete are one conditional statement, so a record that another
  * worker has already queued is never deleted. Returns whether the record was deleted.
  */
