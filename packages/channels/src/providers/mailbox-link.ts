@@ -1,5 +1,5 @@
 /**
- * Builds a link that opens an email in its web mailbox (decision 0075), or `null` when the provider
+ * Builds a link that opens an email in its web mailbox (decision 0073), or `null` when the provider
  * has no reliable one. Only Gmail has one, picking the Google account by its address. Outlook has
  * none, because personal and Microsoft 365 accounts open on different sites.
  */

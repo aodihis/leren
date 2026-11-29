@@ -4,7 +4,12 @@ import type { TestDatabase } from "@leren/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deleteExpiredEmails, findStuckQueuedEmails, retentionCutoff } from "./service";
+import {
+  deleteExpiredEmails,
+  findStuckQueuedEmails,
+  markRequeued,
+  retentionCutoff,
+} from "./service";
 
 const NOW = new Date("2026-11-29T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -85,5 +90,19 @@ describe("deleteExpiredEmails", () => {
       .where(eq(messages.id, recent));
 
     expect(await findStuckQueuedEmails(database.db, NOW)).toEqual([stuck]);
+  });
+
+  it("does not find an email that was already sent to the gate again", async () => {
+    await database.db.delete(messages);
+
+    const stuck = await addMessage(1, "queued");
+
+    await database.db
+      .update(messages)
+      .set({ statusChangedAt: new Date(NOW.getTime() - 2 * 60 * 60 * 1000) })
+      .where(eq(messages.id, stuck));
+    await markRequeued(database.db, [stuck], NOW);
+
+    expect(await findStuckQueuedEmails(database.db, new Date(NOW.getTime() + DAY))).toEqual([]);
   });
 });

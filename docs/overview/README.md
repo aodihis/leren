@@ -149,7 +149,7 @@ input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ outpu
 
 ## Message records
 
-Every email that a playbook handles has one record, so the user can see in the dashboard what arrived and where it stands. The record of an email that no playbook handles is deleted by the gate (decision 0064). Every record is deleted three months after the email was received, with its decision and its reply (decision 0074). A record holds the channel, the provider and the provider's message and thread ids, the sender, the recipients, the subject, a body that is cut at 20,000 characters and the time it was received. The subject is kept as it was received, so the user can find the email. When processing ends, the email addresses and phone numbers in the body are replaced with `[redacted]` (decision 0075). It holds no attachments, headers or credentials.
+Every email that a playbook handles has one record, so the user can see in the dashboard what arrived and where it stands. The record of an email that no playbook handles is deleted by the gate (decision 0064). Every record is deleted three months after the email was received, with its decision and its reply (decision 0074). A record holds the channel, the provider and the provider's message and thread ids, the sender, the recipients, the subject, a body that is cut at 20,000 characters and the time it was received. The subject is kept as it was received, so the user can find the email. When processing ends, the email addresses and phone numbers in the body are replaced with `[redacted]` (decision 0073). It holds no attachments, headers or credentials.
 
 The status is updated as the message passes through the pipeline, and it only moves forward.
 

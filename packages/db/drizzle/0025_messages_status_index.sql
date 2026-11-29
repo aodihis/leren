@@ -1,1 +1,0 @@
-CREATE INDEX "messages_user_status_received_idx" ON "messages" USING btree ("user_id","status","received_at");

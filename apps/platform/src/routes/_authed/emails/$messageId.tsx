@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authed/emails/$messageId")({
     tab: search.tab === "decision" ? "decision" : undefined,
   }),
   shouldReload: false,
+  gcTime: 0,
   loader: async ({ params }) => {
     const response = await api.api.messages[":id"].$get({ param: { id: params.messageId } });
 

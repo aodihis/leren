@@ -63,7 +63,12 @@ export function createJobs({
       runAgentJob,
       createEmailGateJob({ db, queue }),
       createReplyDeliverJob({ db, ...processor.deliver }),
-      createEmailCleanupJob({ db, queue, retentionDays: processor.retentionDays }),
+      createEmailCleanupJob({
+        db,
+        queue,
+        retentionDays: processor.retentionDays,
+        requeueStuck: processor.reply !== undefined,
+      }),
     );
 
     if (processor.reply) {

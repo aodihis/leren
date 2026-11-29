@@ -3,7 +3,7 @@
 - Status: Superseded
 - Date: 2026-11-26
 - Affects: packages/inbox, apps/worker, packages/mcp-server, apps/api, docs/overview/README.md
-- Superseded by: [0073](0073-keep-email-subjects.md)
+- Superseded by: [0073](0073-keep-email-subjects-and-link-to-the-mailbox.md)
 
 ## Context
 

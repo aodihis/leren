@@ -1,9 +1,8 @@
 # 0064. Emails that the gate skips are not kept
 
-- Status: Superseded
+- Status: Accepted
 - Date: 2026-11-27
 - Affects: apps/worker, packages/inbox, docs/overview/README.md, docs/overview/guide.md
-- Superseded by: [0073](0073-keep-email-subjects.md)
 
 ## Context
 

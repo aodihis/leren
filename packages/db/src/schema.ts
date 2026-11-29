@@ -276,6 +276,8 @@ export const messages = pgTable(
     status: messageStatusEnum("status").notNull().default("received"),
     statusReason: text("status_reason"),
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the cleaner sent the message to the gate again because it stayed `queued` (decision 0074). */
+    requeuedAt: timestamp("requeued_at", { withTimezone: true }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

@@ -23,7 +23,7 @@ type DecisionRow = typeof replyDecisions.$inferSelect;
 /**
  * A message as the list returns it, with `preview` instead of the full body. `outcome` and
  * `deliveryState` come from the decision and are null without one or without a reply. `mailboxUrl`
- * opens the email in its web mailbox, or is null when the provider has no link (decision 0075).
+ * opens the email in its web mailbox, or is null when the provider has no link (decision 0073).
  */
 export type MessageSummary = ReturnType<typeof toSummary>;
 

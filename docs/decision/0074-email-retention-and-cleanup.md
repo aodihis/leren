@@ -18,11 +18,13 @@ Product decision [0009](../product/0009-email-data-is-kept-for-three-months.md) 
 
 ### A message that stays queued
 
-- The same run sends every message that has been `queued` for more than an hour to the gate again, on `email.received`. An index on `status` and `status_changed_at` serves this lookup.
+- The same run sends every message that has been `queued` for more than an hour to the gate again, on `email.received`, and records the time in `messages.requeued_at`. A message is sent again at most once, so a message that waits in a long `email.process` queue is not published again on every run. An index on `status` and `status_changed_at` serves this lookup.
+- A processor without the reply pipeline does not send queued messages again, because nothing consumes `email.process` and the messages wait there on purpose.
 - The gate publishes a message that a playbook still handles to `email.process`, which handles a message it sees twice once. It deletes a message that no playbook handles any more, while it is `received` or `queued`. It moves a `queued` message whose account is no longer active to `failed` with the reason `account_unavailable`, so the message is neither dropped silently nor sent to the gate again every hour.
 
 ## Consequences
 
 - The `messages` and `reply_decisions` tables hold at most the retention period of mail.
 - A message that is still being processed when it reaches the cutoff is deleted too. No message stays in progress for that long in practice.
-- A message no longer stays `queued` for good. A message that waits in a long `email.process` queue for more than an hour is sent to the gate again, which publishes it a second time, and the pipeline processes it once.
+- A message whose publish to `email.process` was lost is published again. A message that waits in a long `email.process` queue for more than an hour is published a second time, and the pipeline processes it once.
+- A message whose second publish is lost too stays `queued` until the retention period deletes it.

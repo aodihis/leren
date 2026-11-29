@@ -1,5 +1,5 @@
 {
-  "id": "204889f8-5920-4fbc-adc2-6f1c0c4c6a8d",
+  "id": "16437a71-30d2-423b-8433-15c2ed858dd8",
   "prevId": "75026084-a97e-4966-bd22-8f31e8ffaab5",
   "version": "7",
   "dialect": "postgresql",
@@ -1022,6 +1022,12 @@
           "notNull": true,
           "default": "now()"
         },
+        "requeued_at": {
+          "name": "requeued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -1049,6 +1055,69 @@
             },
             {
               "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "messages_user_status_received_idx": {
+          "name": "messages_user_status_received_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "messages_created_idx": {
+          "name": "messages_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "messages_status_changed_idx": {
+          "name": "messages_status_changed_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status_changed_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1180,6 +1249,21 @@
           "columns": [
             {
               "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "playbooks_email_template_id_idx": {
+          "name": "playbooks_email_template_id_idx",
+          "columns": [
+            {
+              "expression": "email_template_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1342,12 +1426,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "email_template_id": {
-          "name": "email_template_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "category": {
           "name": "category",
           "type": "text",
@@ -1478,15 +1556,6 @@
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "reply_decisions_email_template_id_email_templates_id_fk": {
-          "name": "reply_decisions_email_template_id_email_templates_id_fk",
-          "tableFrom": "reply_decisions",
-          "tableTo": "email_templates",
-          "columnsFrom": ["email_template_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

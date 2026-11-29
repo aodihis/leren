@@ -166,29 +166,8 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1795934053585,
-      "tag": "0023_email_templates",
-      "breakpoints": true
-    },
-    {
-      "idx": 24,
-      "version": "7",
-      "when": 1795950521042,
-      "tag": "0024_email_template_cleanup",
-      "breakpoints": true
-    },
-    {
-      "idx": 25,
-      "version": "7",
-      "when": 1795952830501,
-      "tag": "0025_messages_status_index",
-      "breakpoints": true
-    },
-    {
-      "idx": 26,
-      "version": "7",
-      "when": 1795956600874,
-      "tag": "0026_email_cleanup_indexes",
+      "when": 1795957699083,
+      "tag": "0023_email_templates_and_retention",
       "breakpoints": true
     }
   ]

@@ -35,7 +35,7 @@ const REDACTED_ON_ENTRY: readonly MessageStatus[] = [
 
 /**
  * Replaces the email addresses and phone numbers in the body of a message with `[redacted]`
- * (decision 0075). The subject is kept as received, so the user can find the email, and so are the
+ * (decision 0073). The subject is kept as received, so the user can find the email, and so are the
  * addresses of the sender and the recipients. It is safe to call again.
  */
 export async function redactMessageText(
