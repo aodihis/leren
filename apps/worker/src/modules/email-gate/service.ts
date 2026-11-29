@@ -1,10 +1,10 @@
 import { evaluateEmailConditions } from "@leren/auto-reply";
 import { channelAccounts, messages, playbooks, replyConditions, users } from "@leren/db";
 import type { Db } from "@leren/db";
-import { deleteReceivedMessage, ignoreReceivedMessage, transitionMessage } from "@leren/inbox";
-import type { EmailProcessMessage, GateSkipReason } from "@leren/inbox";
+import { deleteUnhandledMessage, transitionMessage } from "@leren/inbox";
+import type { EmailProcessMessage } from "@leren/inbox";
 import { isKnowledgeUsable } from "@leren/knowledge";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { emailSettingsSchema } from "./schema";
 
@@ -15,11 +15,11 @@ export type EmailGateDependencies = {
 };
 
 /**
- * What the gate did: `queued` published the message to `email.process`, `not_applicable` kept a
- * message that no playbook handles without its body, `deleted` removed one that the user's own
- * account sent, and `ignored` found the record gone or already past the gate.
+ * What the gate did. `queued` published the message to `email.process`. `deleted` removed a message
+ * that no playbook handles or that the user's own account sent. `failed` ended a queued message whose
+ * account is no longer available. `ignored` found the record gone or already past the gate.
  */
-export type GateOutcome = "queued" | "not_applicable" | "deleted" | "ignored";
+export type GateOutcome = "queued" | "deleted" | "failed" | "ignored";
 
 /**
  * Returns the names that a mention of the user may use: the first name, the last name, both
@@ -35,19 +35,25 @@ function namesOf(user: {
   return [user.firstName, user.lastName, full, user.name].flatMap((name) => name?.trim() || []);
 }
 
+/** The reason that is stored on a queued message whose account is no longer available. */
+export const ACCOUNT_UNAVAILABLE = "account_unavailable";
+
 /**
- * Keeps a message that no playbook handles as `not_applicable` with `reason`, without its body
- * (decision 0073). A record that has moved on, such as one that was already queued, is left as it
- * is and the outcome is `ignored`, so the pipeline never loses a record that it was given.
+ * Deletes the record of a message that the gate skips, while its status is one of `statuses`. A
+ * record that has moved further is left as it is, and the outcome is `ignored`.
  */
-async function skip(db: Db, messageId: string, reason: GateSkipReason): Promise<GateOutcome> {
-  return (await ignoreReceivedMessage(db, messageId, reason)) ? "not_applicable" : "ignored";
+async function deleteSkipped(
+  db: Db,
+  messageId: string,
+  statuses?: readonly ("received" | "queued")[],
+): Promise<GateOutcome> {
+  return (await deleteUnhandledMessage(db, messageId, statuses)) ? "deleted" : "ignored";
 }
 
 /**
  * Decides, in code alone, whether a recorded message is handled, counting only the user's usable
- * playbooks that name the receiving account. An unhandled message is kept without its body, and one
- * sent by the user's own account is deleted (decisions 0065 and 0073). Redelivery is idempotent.
+ * playbooks that name the receiving account. An unhandled message and one sent by the user's own
+ * account are deleted (decisions 0064 and 0065). Redelivery is idempotent.
  */
 export async function gateMessage(
   { db, publishProcess }: EmailGateDependencies,
@@ -77,11 +83,17 @@ export async function gateMessage(
   const sender = message.fromAddress.toLowerCase();
 
   if (ownAccounts.some((candidate) => candidate.label.toLowerCase() === sender)) {
-    return (await deleteReceivedMessage(db, messageId)) ? "deleted" : "ignored";
+    return deleteSkipped(db, messageId);
   }
 
   if (!channelAccountId || !account || account.status !== "active") {
-    return skip(db, messageId, "account_unavailable");
+    if (message.status === "queued") {
+      return (await transitionMessage(db, messageId, "failed", ACCOUNT_UNAVAILABLE, ["queued"]))
+        ? "failed"
+        : "ignored";
+    }
+
+    return deleteSkipped(db, messageId);
   }
 
   const [[user], rows] = await Promise.all([
@@ -96,8 +108,7 @@ export async function gateMessage(
           eq(replyConditions.channel, message.channel),
           eq(replyConditions.channelAccountId, channelAccountId),
         ),
-      )
-      .orderBy(asc(playbooks.createdAt), asc(playbooks.id)),
+      ),
   ]);
 
   const facts = {
@@ -111,7 +122,6 @@ export async function gateMessage(
 
   const recipient = { email: account.label, names: user ? namesOf(user) : [] };
   const verdicts: EmailProcessMessage["playbooks"] = [];
-  let skipReason: GateSkipReason | undefined;
 
   for (const { playbook, settings } of rows) {
     const parsed = emailSettingsSchema.safeParse(settings);
@@ -122,9 +132,7 @@ export async function gateMessage(
 
     const verdict = evaluateEmailConditions(parsed.data, facts, recipient);
 
-    if (verdict.outcome === "skip") {
-      skipReason ??= verdict.reason;
-    } else {
+    if (verdict.outcome !== "skip") {
       verdicts.push({
         playbookId: playbook.id,
         verdict: verdict.outcome === "handle" ? "handle" : "check_mention",
@@ -133,7 +141,7 @@ export async function gateMessage(
   }
 
   if (verdicts.length === 0) {
-    return skip(db, messageId, skipReason ?? "no_active_playbook");
+    return deleteSkipped(db, messageId, ["received", "queued"]);
   }
 
   const moved = await transitionMessage(db, messageId, "queued");

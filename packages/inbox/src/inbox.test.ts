@@ -6,12 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { EMAIL_RECEIVED_QUEUE, MESSAGE_BODY_LIMIT, recordInboundEmail, truncate } from "./record";
 import type { InboundEmail } from "./record";
-import {
-  canTransition,
-  ignoreReceivedMessage,
-  redactMessageText,
-  transitionMessage,
-} from "./status";
+import { canTransition, redactMessageText, transitionMessage } from "./status";
 
 describe("truncate", () => {
   it("keeps text that fits", () => {
@@ -206,34 +201,6 @@ describe("the message record", () => {
 
     return row;
   };
-
-  describe("ignoreReceivedMessage", () => {
-    it("keeps the subject and the addresses of a skipped message and empties its body", async () => {
-      const { messageId } = await record({
-        subject: "Invoice for jane.doe@example.org",
-        body: "Private text",
-        providerMessageId: "ignore-1",
-      });
-
-      expect(await ignoreReceivedMessage(database.db, messageId, "sender_not_allowed")).toBe(true);
-      expect(await stored(messageId)).toMatchObject({
-        status: "not_applicable",
-        statusReason: "sender_not_allowed",
-        subject: "Invoice for jane.doe@example.org",
-        body: "",
-        fromAddress: "sender@example.com",
-      });
-    });
-
-    it("leaves a message that has already been queued", async () => {
-      const { messageId } = await record({ providerMessageId: "ignore-2" });
-
-      await transitionMessage(database.db, messageId, "queued");
-
-      expect(await ignoreReceivedMessage(database.db, messageId, "bulk_mail")).toBe(false);
-      expect((await stored(messageId))?.status).toBe("queued");
-    });
-  });
 
   describe("redaction of the text", () => {
     const personal = {

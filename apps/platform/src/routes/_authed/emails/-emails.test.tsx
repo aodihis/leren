@@ -36,7 +36,6 @@ const summary = {
   deliveryState: "completed",
   cc: [],
   mailboxUrl: null,
-  ignored: false,
 };
 
 const detail = {
@@ -248,33 +247,6 @@ describe("processed emails routes", () => {
 
     expect(await screen.findByText("The mailbox cannot send or save drafts")).toBeTruthy();
     expect(screen.queryByText("delivery_unavailable")).toBeNull();
-  });
-
-  it("explains an ignored email, whose body is not kept, in both tabs", async () => {
-    messagesApi[":id"].$get.mockImplementation(() =>
-      jsonResponse({
-        ...detail,
-        body: "",
-        status: "not_applicable",
-        statusReason: "sender_not_allowed",
-        ignored: true,
-        outcome: null,
-        deliveryState: null,
-        decision: null,
-      }),
-    );
-    const user = userEvent.setup();
-
-    await renderApp(`/emails/${MESSAGE_ID}`);
-
-    expect(await screen.findByText(/only its subject and addresses are kept/)).toBeTruthy();
-    expect(screen.getByText("The sender is not on the allowed list")).toBeTruthy();
-
-    await user.click(screen.getByRole("tab", { name: "Decision" }));
-
-    expect(
-      await screen.findByText("No decision: the sender is not on the allowed list."),
-    ).toBeTruthy();
   });
 
   it("links to the email in its mailbox when the provider has a link", async () => {

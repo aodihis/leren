@@ -166,7 +166,7 @@ describe("dashboard API", () => {
     expect((await get(`/api/dashboard/playbooks/${MISSING_ID}/report`)).status).toBe(401);
   });
 
-  it("counts the messages of the window by status, outcome and delivery state, without the emails that no playbook handled", async () => {
+  it("counts the messages of the window by status, outcome and delivery state", async () => {
     const cookie = await signIn("overview@example.com");
     const owner = await addOwner("overview@example.com");
 
@@ -183,7 +183,6 @@ describe("dashboard API", () => {
     });
     await addMessage(owner, new Date(now - 2 * DAY), "escalated", { outcome: "escalate" });
     await addMessage(owner, new Date(now - 3 * DAY), "received");
-    await addMessage(owner, new Date(now - 3 * DAY), "not_applicable", undefined, "bulk_mail");
     await addMessage(
       owner,
       new Date(now - 4 * DAY),

@@ -3,14 +3,12 @@ import type { Db } from "@leren/db";
 import { redactContactDetails } from "@leren/observability";
 import { and, eq, inArray } from "drizzle-orm";
 
-import type { GateSkipReason } from "./gate-reasons";
-
 export type MessageStatus = (typeof messages.$inferSelect)["status"];
 
 /**
- * The statuses that a message may move to from each status (decisions 0039, 0046 and 0073). An
- * empty list is final, and no path leads back. A skipped `received` message becomes
- * `not_applicable` only through `ignoreReceivedMessage`, which also empties its body.
+ * The statuses that a message may move to from each status (decisions 0039, 0046 and 0064). An
+ * empty list is final, and no path leads back to an earlier status. A message that the gate skips
+ * is deleted, so it never becomes `not_applicable`.
  */
 const TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
   received: ["queued", "failed"],
@@ -37,7 +35,7 @@ const REDACTED_ON_ENTRY: readonly MessageStatus[] = [
 
 /**
  * Replaces the email addresses and phone numbers in the body of a message with `[redacted]`
- * (decision 0073). The subject is kept as received, so the user can find the email, and so are the
+ * (decision 0075). The subject is kept as received, so the user can find the email, and so are the
  * addresses of the sender and the recipients. It is safe to call again.
  */
 export async function redactMessageText(
@@ -59,34 +57,6 @@ export async function redactMessageText(
     .where(eq(messages.id, messageId));
 }
 
-/**
- * Keeps a message that the gate skips as `not_applicable` with `reason`, and empties its body in
- * the same conditional update (decision 0073). Only a `received` message changes, so a record that
- * another worker has already queued is left alone. Returns whether the message changed.
- */
-export async function ignoreReceivedMessage(
-  db: Db,
-  messageId: string,
-  reason: GateSkipReason,
-): Promise<boolean> {
-  const now = new Date();
-
-  const changed = await db
-    .update(messages)
-    .set({
-      status: "not_applicable",
-      statusReason: reason,
-      statusChangedAt: now,
-      updatedAt: now,
-      body: "",
-      bodyTruncated: false,
-    })
-    .where(and(eq(messages.id, messageId), eq(messages.status, "received")))
-    .returning({ id: messages.id });
-
-  return changed.length > 0;
-}
-
 /** Reports whether a message in status `from` may move to status `to`. */
 export function canTransition(from: MessageStatus, to: MessageStatus): boolean {
   return TRANSITIONS[from].includes(to);
@@ -98,14 +68,18 @@ function statusesBefore(to: MessageStatus): MessageStatus[] {
 }
 
 /**
- * Deletes a message that the user's own account sent (decision 0073), but only while its status is
- * `received`. The check and the delete are one conditional statement, so a record that another
- * worker has already queued is never deleted. Returns whether the record was deleted.
+ * Deletes a message that the gate skips (decisions 0064 and 0074), but only while its status is one
+ * of `statuses`, in one conditional statement. The gate allows `queued` only for a message that no
+ * playbook handles, whose publish may have been lost. Returns whether the record was deleted.
  */
-export async function deleteReceivedMessage(db: Db, messageId: string): Promise<boolean> {
+export async function deleteUnhandledMessage(
+  db: Db,
+  messageId: string,
+  statuses: readonly ("received" | "queued")[] = ["received"],
+): Promise<boolean> {
   const deleted = await db
     .delete(messages)
-    .where(and(eq(messages.id, messageId), eq(messages.status, "received")))
+    .where(and(eq(messages.id, messageId), inArray(messages.status, [...statuses])))
     .returning({ id: messages.id });
 
   return deleted.length > 0;

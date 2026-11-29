@@ -117,10 +117,7 @@ function HtmlReply({ html }: { html: string }) {
   );
 }
 
-/**
- * Shows the email as it arrived. An ignored email keeps only its subject and addresses (decision
- * 0073), so its body is replaced by the reason it was ignored.
- */
+/** Shows the email as it arrived, with its addresses, the time it arrived and its status. */
 function ReceivedEmail({ email }: { email: Email }) {
   return (
     <div className="max-w-3xl space-y-6">
@@ -136,13 +133,7 @@ function ReceivedEmail({ email }: { email: Email }) {
           ],
         ]}
       />
-      {email.ignored ? (
-        <p className="text-sm text-ink-muted">
-          No playbook handled this email, so only its subject and addresses are kept.
-        </p>
-      ) : (
-        <Text>{email.body}</Text>
-      )}
+      <Text>{email.body}</Text>
     </div>
   );
 }
@@ -200,11 +191,7 @@ function DecisionView({ email }: { email: Email }) {
 
   if (!decision) {
     return (
-      <p className="text-sm text-ink-muted">
-        {email.ignored
-          ? `No decision: ${labelFor(STATUS_REASON_LABELS, email.statusReason).toLowerCase()}.`
-          : "The assistant has not decided on this email yet."}
-      </p>
+      <p className="text-sm text-ink-muted">The assistant has not decided on this email yet.</p>
     );
   }
 

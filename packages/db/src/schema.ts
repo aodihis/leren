@@ -288,6 +288,8 @@ export const messages = pgTable(
     ),
     index("messages_user_received_idx").on(table.userId, table.receivedAt),
     index("messages_user_status_received_idx").on(table.userId, table.status, table.receivedAt),
+    index("messages_created_idx").on(table.createdAt),
+    index("messages_status_changed_idx").on(table.status, table.statusChangedAt),
   ],
 );
 

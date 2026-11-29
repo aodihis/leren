@@ -45,6 +45,8 @@ function createConfigSchema(roles: ReadonlySet<WorkerRole>) {
         .transform((value) => value || DEFAULT_MCP_URL),
       KNOWLEDGE_DRIFT_INTERVAL_MINUTES: z.coerce.number().positive().default(10),
       EMAIL_POLL_INTERVAL_SECONDS: z.coerce.number().positive().default(60),
+      EMAIL_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
+      EMAIL_CLEANUP_INTERVAL_MINUTES: z.coerce.number().positive().max(35_791).default(60),
       NODE_ENV: z.string().optional(),
       ...channelProviderEnvShape,
     })

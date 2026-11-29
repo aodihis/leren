@@ -12,6 +12,7 @@ import harness from "../../../harness.config";
 import { loadConfig } from "./config";
 import { logger } from "./logger";
 import { createJobs } from "./modules";
+import { EMAIL_CLEANUP_QUEUE } from "./modules/email-cleanup/job";
 import { requestEmailPolls } from "./modules/email-poll/job";
 import { KNOWLEDGE_DRIFT_QUEUE } from "./modules/knowledge-index/job";
 import { createPipelineRunner } from "./modules/reply-run/pipeline";
@@ -120,7 +121,11 @@ const jobs = createJobs({
       : undefined,
   processor:
     channels && roles.has("processor")
-      ? { reply: await createReplyRun(), deliver: { channels } }
+      ? {
+          reply: await createReplyRun(),
+          deliver: { channels },
+          retentionDays: config.EMAIL_RETENTION_DAYS,
+        }
       : undefined,
   indexer: roles.has("indexer") ? createIndexer() : undefined,
 });
@@ -137,26 +142,36 @@ logger.info("Worker started", {
 /** The timers of the started roles. Each belongs to one role, so a process runs only its own. */
 const timers: NodeJS.Timeout[] = [];
 
-if (roles.has("indexer")) {
-  const requestDriftCheck = () => {
-    queue.publish(KNOWLEDGE_DRIFT_QUEUE, {}).catch((error) => {
-      logger.error("Could not request a knowledge drift check", { error });
+/** Runs `request` now and every `intervalMs`. A failure is logged, and the next tick asks again. */
+function every(intervalMs: number, failure: string, request: () => Promise<unknown>): void {
+  const tick = () => {
+    request().catch((error: unknown) => {
+      logger.error(failure, { error });
     });
   };
 
-  requestDriftCheck();
-  timers.push(setInterval(requestDriftCheck, config.KNOWLEDGE_DRIFT_INTERVAL_MINUTES * 60_000));
+  tick();
+  timers.push(setInterval(tick, intervalMs));
+}
+
+if (roles.has("indexer")) {
+  every(
+    config.KNOWLEDGE_DRIFT_INTERVAL_MINUTES * 60_000,
+    "Could not request a knowledge drift check",
+    () => queue.publish(KNOWLEDGE_DRIFT_QUEUE, {}),
+  );
+}
+
+if (channels && roles.has("processor")) {
+  every(config.EMAIL_CLEANUP_INTERVAL_MINUTES * 60_000, "Could not request the email cleanup", () =>
+    queue.publish(EMAIL_CLEANUP_QUEUE, {}),
+  );
 }
 
 if (channels && roles.has("listener")) {
-  const requestMailboxPolls = () => {
-    requestEmailPolls({ db, channels, queue }).catch((error) => {
-      logger.error("Could not request the email polls", { error });
-    });
-  };
-
-  requestMailboxPolls();
-  timers.push(setInterval(requestMailboxPolls, config.EMAIL_POLL_INTERVAL_SECONDS * 1000));
+  every(config.EMAIL_POLL_INTERVAL_SECONDS * 1000, "Could not request the email polls", () =>
+    requestEmailPolls({ db, channels, queue }),
+  );
 }
 
 const shutdown = async () => {

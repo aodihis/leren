@@ -68,7 +68,7 @@ A **channel** is a kind of medium that messages arrive on, such as email or Slac
 
 A user has many playbooks. A playbook listens on a channel when it has the conditions for that channel, and those conditions name the channel account to listen on. A user connects and disconnects accounts on the Channels page, and chooses the account of a playbook on its Rules tab. A user can have up to 10 email accounts, and an account cannot belong to two users.
 
-The providers that users can connect are chosen by the `CHANNEL_PROVIDERS` environment variable, a comma-separated list such as `google,mailpit`. It is empty by default, so no account can be connected until a provider is enabled. `google` connects a Gmail or Google Workspace mailbox and needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. `microsoft` connects a Microsoft 365 or Outlook.com mailbox and needs `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. An administrator of a work or school organisation may have to approve the application once. Disconnecting a Microsoft account does not withdraw the application's permission, so the user removes it in their Microsoft account settings. `zoho` connects a Zoho Mail mailbox and needs `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. `ZOHO_REGION` chooses the Zoho data center, such as `com` or `eu`, and only accounts in that data center can connect. `imap` connects any other mailbox that offers IMAP and SMTP, such as the mailbox that comes with a domain or web hosting, and needs only `CHANNEL_TOKEN_ENCRYPTION_KEY`. The user enters the address, the password and the servers, and the Channels page can suggest the servers for the address. Where the host offers app passwords, the user should create one for Leren, because the product stores the password and cannot revoke it. Proton Mail cannot be connected, because it offers IMAP only on the user's own computer. `mailpit` connects the development mailbox without OAuth and is refused in production. When a provider is removed from the list, its accounts stop being used, and they work again when it is added back. Decisions 0038, 0060, 0061, 0062, 0063 and 0065 specify this. The worker reads new mail from a Gmail, Microsoft, Zoho or IMAP mailbox every `EMAIL_POLL_INTERVAL_SECONDS` seconds, 60 by default, and records only mail that arrives after the account is connected. Mail that arrives while an account is disconnected or revoked is not read later. While `mailpit` is enabled, `POST /api/messages/simulate` records an email as if the mailbox had received it.
+The providers that users can connect are chosen by the `CHANNEL_PROVIDERS` environment variable, a comma-separated list such as `google,mailpit`. It is empty by default, so no account can be connected until a provider is enabled. `google` connects a Gmail or Google Workspace mailbox and needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. `microsoft` connects a Microsoft 365 or Outlook.com mailbox and needs `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. An administrator of a work or school organisation may have to approve the application once. Disconnecting a Microsoft account does not withdraw the application's permission, so the user removes it in their Microsoft account settings. `zoho` connects a Zoho Mail mailbox and needs `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`. `ZOHO_REGION` chooses the Zoho data center, such as `com` or `eu`, and only accounts in that data center can connect. `imap` connects any other mailbox that offers IMAP and SMTP, such as the mailbox that comes with a domain or web hosting, and needs only `CHANNEL_TOKEN_ENCRYPTION_KEY`. The user enters the address, the password and the servers, and the Channels page can suggest the servers for the address. Where the host offers app passwords, the user should create one for Leren, because the product stores the password and cannot revoke it. Proton Mail cannot be connected, because it offers IMAP only on the user's own computer. `mailpit` connects the development mailbox without OAuth and is refused in production. When a provider is removed from the list, its accounts stop being used, and they work again when it is added back. Decisions 0038, 0060, 0061, 0062, 0063 and 0065 specify this. The worker reads new mail from a Gmail, Microsoft, Zoho or IMAP mailbox every `EMAIL_POLL_INTERVAL_SECONDS` seconds, 60 by default, and records only mail that arrives after the account is connected. Mail that arrives while an account is disconnected or revoked is not read later. While `mailpit` is enabled, `POST /api/messages/simulate` records an email as if the mailbox had received it. The worker deletes email data that was received more than `EMAIL_RETENTION_DAYS` days ago, 90 by default, every `EMAIL_CLEANUP_INTERVAL_MINUTES` minutes, 60 by default (product decision 0009 and decision 0074).
 
 ## Agents
 
@@ -108,8 +108,7 @@ Email listener ─▶ message record (status: received) ─▶ [email.received]
                        Gate (worker, code only)
                          - duplicates of a kept record are one record, by provider message id
                          - find the user's active playbooks for the account
-                         - none handles it: keep the record without its body and stop
-                         - sent by the user's own account: delete the record and stop
+                         - none handles it, or the user's own account sent it: delete the record and stop
                          - otherwise status "queued"
                                 │
                                 ▼
@@ -150,24 +149,24 @@ input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ outpu
 
 ## Message records
 
-Every email that arrives on a connected account has one record, so the user can see in the dashboard what arrived and where it stands. An email that no playbook handles is kept as `not_applicable` with the reason, without its body, and an email that the user's own account sent is deleted (decision 0073). A record holds the channel, the provider and the provider's message and thread ids, the sender, the recipients, the subject, a body that is cut at 20,000 characters and the time it was received. The subject is kept as it was received, so the user can find the email. When processing ends, the email addresses and phone numbers in the body are replaced with `[redacted]` (decision 0073). It holds no attachments, headers or credentials.
+Every email that a playbook handles has one record, so the user can see in the dashboard what arrived and where it stands. The record of an email that no playbook handles is deleted by the gate (decision 0064). Every record is deleted three months after the email was received, with its decision and its reply (decision 0074). A record holds the channel, the provider and the provider's message and thread ids, the sender, the recipients, the subject, a body that is cut at 20,000 characters and the time it was received. The subject is kept as it was received, so the user can find the email. When processing ends, the email addresses and phone numbers in the body are replaced with `[redacted]` (decision 0075). It holds no attachments, headers or credentials.
 
 The status is updated as the message passes through the pipeline, and it only moves forward.
 
-| Status           | Meaning                                                               |
-| ---------------- | --------------------------------------------------------------------- |
-| `received`       | The email is recorded and waits for the gate.                         |
-| `not_applicable` | No playbook handles it, or the pipeline found that it does not apply. |
-| `queued`         | The gate passed it to the pipeline.                                   |
-| `processing`     | The pipeline is working on it.                                        |
-| `drafted`        | A reply is ready. In draft mode it is in the mailbox.                 |
-| `escalated`      | The user must handle it. The reason is stored with it.                |
-| `sent`           | A reply was sent.                                                     |
-| `failed`         | A step failed. The reason is stored with it.                          |
+| Status           | Meaning                                                |
+| ---------------- | ------------------------------------------------------ |
+| `received`       | The email is recorded and waits for the gate.          |
+| `not_applicable` | The pipeline found that it does not apply.             |
+| `queued`         | The gate passed it to the pipeline.                    |
+| `processing`     | The pipeline is working on it.                         |
+| `drafted`        | A reply is ready. In draft mode it is in the mailbox.  |
+| `escalated`      | The user must handle it. The reason is stored with it. |
+| `sent`           | A reply was sent.                                      |
+| `failed`         | A step failed. The reason is stored with it.           |
 
 The result of the pipeline for each message, with its draft, is stored in `reply_decisions` (decision 0043). When a playbook asks for a mention check and the email does not address the user, the message becomes `not_applicable` with the reason `not_addressed`.
 
-`GET /api/messages` lists the user's records, newest first, and takes `status`, `outcome`, `failed`, `since`, `channel`, `channelAccountId`, `limit` and `cursor`. Each item has the `outcome` and the `deliveryState` of its decision, which are null until the pipeline has decided. Each item also has `ignored`, which is true for an email that no playbook handled. `GET /api/messages/:id` returns one record with its stored body, its `mailboxUrl`, a link to the email in the web mailbox of a Gmail account, and its whole decision: the reply, the cited playbooks, the reasons, the evaluations and the delivery record (decisions 0039 and 0046).
+`GET /api/messages` lists the user's records, newest first, and takes `status`, `outcome`, `failed`, `since`, `channel`, `channelAccountId`, `limit` and `cursor`. Each item has the `outcome` and the `deliveryState` of its decision, which are null until the pipeline has decided. `GET /api/messages/:id` returns one record with its stored body, its `mailboxUrl`, a link to the email in the web mailbox of a Gmail account, and its whole decision: the reply, the cited playbooks, the reasons, the evaluations and the delivery record (decisions 0039 and 0046).
 
 The **Processed emails** page of the platform shows these records: a list with a status filter and an outcome filter, and for each email the reply, the playbooks it cites, why the pipeline ended as it did, and the delivery record with the stored request and the answer of the provider. The page is read only, and a draft is acted on in the mailbox (decision 0046).
 

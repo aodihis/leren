@@ -29,6 +29,8 @@ const reply = {
 const names = (dependencies: Omit<JobDependencies, "db" | "queue">) =>
   createJobs({ ...base, ...dependencies }).map((job) => job.name);
 
+const processor = { deliver, retentionDays: 90 };
+
 describe("createJobs", () => {
   it("builds no job for a role that is not started", () => {
     expect(names({})).toEqual([]);
@@ -38,16 +40,18 @@ describe("createJobs", () => {
     expect(names({ listener })).toEqual(["email.poll"]);
   });
 
-  it("builds the gate, the deliverer and the agent job for the processor role, and the reply run with its dependencies", () => {
-    expect(names({ processor: { deliver } })).toEqual([
+  it("builds the gate, the deliverer, the cleaner and the agent job for the processor role, and the reply run with its dependencies", () => {
+    expect(names({ processor })).toEqual([
       "run-agent",
       "email.received",
       "email.deliver",
+      "email.cleanup",
     ]);
-    expect(names({ processor: { reply, deliver } })).toEqual([
+    expect(names({ processor: { ...processor, reply } })).toEqual([
       "run-agent",
       "email.received",
       "email.deliver",
+      "email.cleanup",
       "email.process",
     ]);
   });

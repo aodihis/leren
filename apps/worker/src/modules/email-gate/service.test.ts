@@ -129,33 +129,25 @@ describe("the email gate", () => {
     });
   });
 
-  it("keeps a message without its body when the user has no usable playbook", async () => {
+  it("deletes a message when the user has no usable playbook", async () => {
     const messageId = await addMessage();
 
     await addPlaybook({ enabled: false });
     await addPlaybook({ endsAt: new Date("2026-11-01T00:00:00Z") });
     await addPlaybook({ startsAt: new Date("2026-12-01T00:00:00Z") });
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "no_active_playbook",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
     expect(publishProcess).not.toHaveBeenCalled();
   });
 
-  it("keeps a message that the conditions skip, with the reason of the skip", async () => {
+  it("deletes a message that the conditions skip", async () => {
     const messageId = await addMessage({ isBulk: true });
 
     await addPlaybook();
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "bulk_mail",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
   it("ignores a playbook that listens on another account or none", async () => {
@@ -163,12 +155,8 @@ describe("the email gate", () => {
 
     await addPlaybook({}, {}, null);
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "no_active_playbook",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
   it("ignores a playbook of another user", async () => {
@@ -191,12 +179,8 @@ describe("the email gate", () => {
       settings: OPEN_CONDITIONS,
     });
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "no_active_playbook",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
   it("passes a message that needs a mention check to the pipeline with that verdict", async () => {
@@ -230,15 +214,11 @@ describe("the email gate", () => {
 
     await addPlaybook({}, { senderMode: "nobody" });
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "no_active_playbook",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
-  it("keeps a message without its body when the account is revoked", async () => {
+  it("deletes a message when the account is revoked", async () => {
     const messageId = await addMessage();
 
     await addPlaybook();
@@ -247,25 +227,17 @@ describe("the email gate", () => {
       .set({ status: "revoked" })
       .where(eq(channelAccounts.id, accountId));
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "account_unavailable",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
-  it("keeps a message without its body when the account was deleted", async () => {
+  it("deletes a message when the account was deleted", async () => {
     const messageId = await addMessage({ channelAccountId: null });
 
     await addPlaybook();
 
-    expect(await gate(messageId)).toBe("not_applicable");
-    expect(await stored(messageId)).toMatchObject({
-      status: "not_applicable",
-      statusReason: "account_unavailable",
-      body: "",
-    });
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
   });
 
   it("deletes a message sent from another of the user's own accounts", async () => {
@@ -314,14 +286,35 @@ describe("the email gate", () => {
     expect(publishProcess).not.toHaveBeenCalled();
   });
 
-  it("does not delete a queued record that no playbook handles any more", async () => {
+  it("deletes a queued record that no playbook handles any more, so it does not stay queued", async () => {
     const messageId = await addMessage({ status: "queued" });
 
     await addPlaybook({ enabled: false });
 
-    expect(await gate(messageId)).toBe("ignored");
-    expect((await stored(messageId))?.status).toBe("queued");
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
     expect(publishProcess).not.toHaveBeenCalled();
+  });
+
+  it("fails a queued record whose account is no longer active, so it does not stay queued", async () => {
+    const messageId = await addMessage({ status: "queued" });
+
+    await addPlaybook();
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "revoked" })
+      .where(eq(channelAccounts.id, accountId));
+
+    expect(await gate(messageId)).toBe("failed");
+    expect(await stored(messageId)).toMatchObject({
+      status: "failed",
+      statusReason: "account_unavailable",
+    });
+
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "active" })
+      .where(eq(channelAccounts.id, accountId));
   });
 
   it("publishes a queued record again, which repairs a lost publish", async () => {

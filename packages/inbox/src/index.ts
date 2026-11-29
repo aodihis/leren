@@ -12,8 +12,7 @@ export type { EmailReceivedMessage, InboundEmail, RecordResult } from "./record"
 
 export {
   canTransition,
-  deleteReceivedMessage,
-  ignoreReceivedMessage,
+  deleteUnhandledMessage,
   redactMessageText,
   transitionMessage,
 } from "./status";
@@ -31,10 +30,6 @@ export type { EmailDeliverMessage } from "./deliver";
 export { renderEmailTemplate, sanitizeEmailTemplate } from "./email-template";
 
 export { REPLY_PLACEHOLDER, countReplyPlaceholders } from "./email-template-rules";
-
-export { GATE_SKIP_REASONS, isIgnoredByGate } from "./gate-reasons";
-
-export type { GateSkipReason } from "./gate-reasons";
 
 export { formatDeliveryError, parseDeliveryError } from "./delivery-error";
 

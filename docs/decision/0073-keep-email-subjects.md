@@ -1,8 +1,9 @@
 # 0073. Keep the subject of every email, and the record of an email that is ignored
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-29
 - Affects: packages/inbox, apps/worker, packages/channels, apps/api, apps/platform, packages/mcp-server, docs/overview/README.md, docs/overview/guide.md
+- Superseded by: [0075](0075-keep-email-subjects-and-skip-unhandled-emails.md)
 
 ## Context
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mailboxLink } from "@leren/channels";
 import { channelAccounts, messages, playbooks, replyDecisions } from "@leren/db";
 import type { Db } from "@leren/db";
-import { isIgnoredByGate, parseDeliveryError, truncate } from "@leren/inbox";
+import { parseDeliveryError, truncate } from "@leren/inbox";
 import type { InboundEmail } from "@leren/inbox";
 import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
@@ -23,7 +23,7 @@ type DecisionRow = typeof replyDecisions.$inferSelect;
 /**
  * A message as the list returns it, with `preview` instead of the full body. `outcome` and
  * `deliveryState` come from the decision and are null without one or without a reply. `mailboxUrl`
- * opens the email in its web mailbox, or is null when the provider has no link (decision 0073).
+ * opens the email in its web mailbox, or is null when the provider has no link (decision 0075).
  */
 export type MessageSummary = ReturnType<typeof toSummary>;
 
@@ -80,7 +80,6 @@ function toSummary(row: MessageRow, decision: DecisionRow | null, accountAddress
     status: row.status,
     statusReason: row.statusReason,
     statusChangedAt: row.statusChangedAt.toISOString(),
-    ignored: isIgnoredByGate(row.status, row.statusReason),
     outcome: decision?.outcome ?? null,
     deliveryState: decision?.deliveryState ?? null,
     mailboxUrl: accountAddress

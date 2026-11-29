@@ -1,8 +1,7 @@
 import { messages, playbooks, replyDecisions } from "@leren/db";
 import type { Db } from "@leren/db";
-import { GATE_SKIP_REASONS } from "@leren/inbox";
 import type { SQL } from "drizzle-orm";
-import { and, count, desc, eq, gte, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 
 const RECENT_FAILURES = 5;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
@@ -66,9 +65,9 @@ async function countDecisions(db: Db, where: SQL | undefined) {
 }
 
 /**
- * The counts of the messages that a user received inside a window (decision 0048), by status,
- * outcome and delivery state, leaving out an email that no playbook handled (decision 0073). A value
- * that no message has is absent. `failures` lists the newest failed messages and deliveries.
+ * The counts of the messages that a user received inside a window (decision 0048), in total and
+ * grouped by status, outcome and delivery state. A value that no message has is absent. `failures`
+ * lists the newest failed messages and failed deliveries.
  */
 export async function getOverview(db: Db, userId: string, days: number, now = new Date()) {
   const since = new Date(now.getTime() - days * DAY_IN_MILLISECONDS);
@@ -78,16 +77,7 @@ export async function getOverview(db: Db, userId: string, days: number, now = ne
     db
       .select({ key: messages.status, total: count() })
       .from(messages)
-      .where(
-        and(
-          inWindow,
-          or(
-            ne(messages.status, "not_applicable"),
-            isNull(messages.statusReason),
-            notInArray(messages.statusReason, [...GATE_SKIP_REASONS]),
-          ),
-        ),
-      )
+      .where(inWindow)
       .groupBy(messages.status),
     countDecisions(db, inWindow),
     db
