@@ -1,5 +1,5 @@
 import { getAutoReplyStatus } from "@leren/auto-reply";
-import { channelAccounts, playbooks, replyConditions } from "@leren/db";
+import { channelAccounts, emailTemplates, playbooks, replyConditions } from "@leren/db";
 import type { Db } from "@leren/db";
 import { isKnowledgeUsable } from "@leren/knowledge";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
@@ -32,6 +32,7 @@ function toView(playbook: PlaybookRow, conditions: ConditionsRow[], now: Date) {
     endsAt: playbook.endsAt?.toISOString() ?? null,
     timezone: playbook.timezone,
     enabled: playbook.enabled,
+    emailTemplateId: playbook.emailTemplateId,
     periodStatus: getAutoReplyStatus(playbook, now),
     usable: isKnowledgeUsable(playbook, now),
     conditions: conditions
@@ -61,6 +62,7 @@ function toRows(input: PlaybookInput) {
       startsAt: input.startsAt ? new Date(input.startsAt) : null,
       endsAt: input.endsAt ? new Date(input.endsAt) : null,
       timezone: input.timezone,
+      emailTemplateId: input.emailTemplateId,
     },
     conditions: input.conditions.map(({ channel, channelAccountId, ...settings }) => ({
       channel,
@@ -71,14 +73,63 @@ function toRows(input: PlaybookInput) {
 }
 
 /**
+ * Thrown when a playbook names something that it may not use. `field` is the request field that the
+ * message belongs to, and the message is written for the user. The write is rolled back.
+ */
+export class PlaybookReferenceError extends Error {
+  constructor(
+    readonly field: "channelAccountId" | "emailTemplateId",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
  * Thrown when a playbook names a channel account that does not exist, belongs to another user, is on
  * another channel than the conditions that name it, or is not active while the playbook is on. The
  * message is written for the user. The write is rolled back.
  */
-export class ChannelAccountUnavailableError extends Error {
+export class ChannelAccountUnavailableError extends PlaybookReferenceError {
   constructor() {
-    super("Choose one of your own connected accounts");
+    super("channelAccountId", "Choose one of your own connected accounts");
     this.name = "ChannelAccountUnavailableError";
+  }
+}
+
+/**
+ * Thrown when a playbook names an email template that does not exist or belongs to another user.
+ * The message is written for the user. The write is rolled back.
+ */
+export class EmailTemplateUnavailableError extends PlaybookReferenceError {
+  constructor() {
+    super("emailTemplateId", "Choose one of your own email templates");
+    this.name = "EmailTemplateUnavailableError";
+  }
+}
+
+/**
+ * Checks, inside the write's transaction, that the email template that a playbook names belongs to
+ * `userId`. The row is locked `FOR KEY SHARE`, so a concurrent delete waits and then clears the
+ * reference. An unset or null id needs no check.
+ */
+async function assertEmailTemplateAvailable(
+  tx: Pick<Db, "select">,
+  userId: string,
+  emailTemplateId: string | null | undefined,
+): Promise<void> {
+  if (!emailTemplateId) {
+    return;
+  }
+
+  const [template] = await tx
+    .select({ id: emailTemplates.id })
+    .from(emailTemplates)
+    .where(and(eq(emailTemplates.id, emailTemplateId), eq(emailTemplates.userId, userId)))
+    .for("key share");
+
+  if (!template) {
+    throw new EmailTemplateUnavailableError();
   }
 }
 
@@ -86,9 +137,12 @@ export class ChannelAccountUnavailableError extends Error {
  * Thrown when an enabled playbook has conditions for a channel and does not name a channel account
  * for them (decision 0044). The message is written for the user. The write is rolled back.
  */
-export class ChannelAccountRequiredError extends Error {
+export class ChannelAccountRequiredError extends PlaybookReferenceError {
   constructor() {
-    super("Choose the account that this playbook answers on, or turn the playbook off");
+    super(
+      "channelAccountId",
+      "Choose the account that this playbook answers on, or turn the playbook off",
+    );
     this.name = "ChannelAccountRequiredError";
   }
 }
@@ -202,7 +256,8 @@ export async function getPlaybook(db: Db, userId: string, id: string, now = new 
 
 /**
  * Creates a playbook and its conditions in one transaction, owned by `userId`. Throws
- * `ChannelAccountUnavailableError` when a condition names an account that `userId` may not use.
+ * `ChannelAccountUnavailableError` when a condition names an account that `userId` may not use, and
+ * `EmailTemplateUnavailableError` when the email template is not one of theirs.
  */
 export async function createPlaybook(
   db: Db,
@@ -217,6 +272,7 @@ export async function createPlaybook(
       enabled: playbook.enabled,
       requireActive: playbook.enabled,
     });
+    await assertEmailTemplateAvailable(tx, userId, playbook.emailTemplateId);
 
     const [created] = await tx
       .insert(playbooks)
@@ -261,6 +317,7 @@ export async function updatePlaybook(
       enabled: playbook.enabled,
       requireActive: playbook.enabled && !current.enabled,
     });
+    await assertEmailTemplateAvailable(tx, userId, playbook.emailTemplateId);
 
     const [updated] = await tx
       .update(playbooks)

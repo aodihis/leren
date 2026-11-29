@@ -12,7 +12,7 @@ export type { EmailReceivedMessage, InboundEmail, RecordResult } from "./record"
 
 export {
   canTransition,
-  deleteReceivedMessage,
+  deleteUnhandledMessage,
   redactMessageText,
   transitionMessage,
 } from "./status";
@@ -26,3 +26,11 @@ export type { EmailProcessMessage } from "./process";
 export { emailDeliverMessageSchema } from "./deliver";
 
 export type { EmailDeliverMessage } from "./deliver";
+
+export { renderEmailTemplate, sanitizeEmailTemplate } from "./email-template";
+
+export { REPLY_PLACEHOLDER, countReplyPlaceholders } from "./email-template-rules";
+
+export { formatDeliveryError, parseDeliveryError } from "./delivery-error";
+
+export type { DeliveryError } from "./delivery-error";

@@ -275,6 +275,24 @@ describe("deliverReply", () => {
       );
     });
 
+    it("delivers the HTML that an email template made together with the plain text", async () => {
+      await insertReply();
+      await database.db
+        .update(replyDecisions)
+        .set({ bodyHtml: "<p>The deadline is Friday.</p>" })
+        .where(eq(replyDecisions.messageId, messageId));
+
+      await run();
+
+      expect(sender.createDraft).toHaveBeenCalledWith(
+        "token",
+        expect.objectContaining({
+          body: "The deadline is Friday.",
+          html: "<p>The deadline is Friday.</p>",
+        }),
+      );
+    });
+
     it("does not add a second Re: to a subject that has one", async () => {
       await insertReply();
       await database.db

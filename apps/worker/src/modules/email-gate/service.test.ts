@@ -257,6 +257,19 @@ describe("the email gate", () => {
     expect(await stored(messageId)).toBeUndefined();
     expect(publishProcess).not.toHaveBeenCalled();
 
+    const whileRevoked = await addMessage({ fromAddress: "shared@example.com" });
+
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "revoked" })
+      .where(eq(channelAccounts.id, accountId));
+
+    expect(await gate(whileRevoked)).toBe("deleted");
+
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "active" })
+      .where(eq(channelAccounts.id, accountId));
     await database.db
       .delete(channelAccounts)
       .where(eq(channelAccounts.providerAccountId, "shared@example.com"));
@@ -273,14 +286,35 @@ describe("the email gate", () => {
     expect(publishProcess).not.toHaveBeenCalled();
   });
 
-  it("does not delete a queued record that no playbook handles any more", async () => {
+  it("deletes a queued record that no playbook handles any more, so it does not stay queued", async () => {
     const messageId = await addMessage({ status: "queued" });
 
     await addPlaybook({ enabled: false });
 
-    expect(await gate(messageId)).toBe("ignored");
-    expect((await stored(messageId))?.status).toBe("queued");
+    expect(await gate(messageId)).toBe("deleted");
+    expect(await stored(messageId)).toBeUndefined();
     expect(publishProcess).not.toHaveBeenCalled();
+  });
+
+  it("fails a queued record whose account is no longer active, so it does not stay queued", async () => {
+    const messageId = await addMessage({ status: "queued" });
+
+    await addPlaybook();
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "revoked" })
+      .where(eq(channelAccounts.id, accountId));
+
+    expect(await gate(messageId)).toBe("failed");
+    expect(await stored(messageId)).toMatchObject({
+      status: "failed",
+      statusReason: "account_unavailable",
+    });
+
+    await database.db
+      .update(channelAccounts)
+      .set({ status: "active" })
+      .where(eq(channelAccounts.id, accountId));
   });
 
   it("publishes a queued record again, which repairs a lost publish", async () => {

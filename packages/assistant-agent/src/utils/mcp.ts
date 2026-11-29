@@ -10,6 +10,7 @@ export const allowedTools = [
   "list_playbooks",
   "get_playbook",
   "describe_playbook_fields",
+  "list_email_templates",
   "search_playbooks",
   "list_messages",
   "get_message",

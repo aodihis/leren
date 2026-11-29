@@ -376,8 +376,8 @@ async function abandonDraft(
 
 /**
  * Creates the reply as a draft in the conversation of the original, sets its recipient, subject
- * and plain-text body, and returns the id of the draft (decision 0060). Nothing is sent, so a
- * failure after the draft exists is never an unknown outcome: the draft is abandoned.
+ * and body, and returns the id of the draft (decision 0060). The body is HTML when an email template
+ * wrapped the reply and plain text otherwise. A failure after the draft exists abandons it.
  */
 export async function createOutlookDraft(
   send: typeof fetch,
@@ -405,7 +405,10 @@ export async function createOutlookDraft(
       `/messages/${encodeURIComponent(created.data.id)}`,
       {
         subject: reply.subject,
-        body: { contentType: "text", content: reply.body },
+        body:
+          reply.html === undefined
+            ? { contentType: "text", content: reply.body }
+            : { contentType: "html", content: reply.html },
         toRecipients: [{ emailAddress: { address: reply.to } }],
         ccRecipients: [],
         bccRecipients: [],

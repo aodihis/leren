@@ -11,6 +11,7 @@ import {
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { api } from "../../../modules/api/api-client";
+import { formatTime } from "../../../modules/emails/format-time";
 import { EmailStatusBadge } from "../../../modules/emails/components/email-status-badge";
 import {
   DELIVERY_LABELS,
@@ -79,8 +80,6 @@ export const Route = createFileRoute("/_authed/emails/")({
   component: EmailsPage,
 });
 
-const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
 /**
  * Lists what the assistant did with each email, newest first. The status filter and the page are in
  * the address, so a filtered view survives a reload and can be shared. The list is read-only
@@ -148,7 +147,7 @@ function EmailsPage() {
         <p className="flex flex-wrap items-center gap-3 text-body-sm text-ink-muted">
           <span>
             Showing {failed ? "failed emails" : "emails"}
-            {since ? ` received since ${TIME_FORMAT.format(new Date(since))}` : ""}.
+            {since ? ` received since ${formatTime(since)}` : ""}.
           </span>
           <Link to="/emails" search={{ status, outcome }} className="underline">
             Show all emails
@@ -182,9 +181,7 @@ function EmailsPage() {
                     {email.subject || "(no subject)"}
                   </Link>
                 </TableCell>
-                <TableCell className="text-ink-muted">
-                  {TIME_FORMAT.format(new Date(email.receivedAt))}
-                </TableCell>
+                <TableCell className="text-ink-muted">{formatTime(email.receivedAt)}</TableCell>
                 <TableCell>
                   <EmailStatusBadge status={email.status} />
                 </TableCell>

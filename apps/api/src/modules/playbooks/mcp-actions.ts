@@ -9,6 +9,7 @@ import type { ReplyConditionsInput } from "./schema";
 import {
   ChannelAccountRequiredError,
   ChannelAccountUnavailableError,
+  EmailTemplateUnavailableError,
   createPlaybook,
   getPlaybook,
   listActiveAccounts,
@@ -83,6 +84,13 @@ const playbookFields = z.object({
     .optional()
     .describe(
       "The reply conditions for each channel, such as who may be answered. Name the channel in each entry. Anything left out keeps its current or default value, and a channel that is not named is unchanged.",
+    ),
+  emailTemplateId: z
+    .uuid()
+    .nullable()
+    .optional()
+    .describe(
+      "The id of the email template that wraps the playbook's replies, copied from list_email_templates. A template name is not an id. null removes the template, and leaving it out keeps the current one, or none for a new playbook.",
     ),
 });
 
@@ -187,10 +195,10 @@ async function resolveAccounts(
 }
 
 /**
- * Converts the error of a write whose account was rejected into the outcome that the assistant
- * reads, or returns `undefined` for any other error, which the caller throws again.
+ * Converts the error of a write whose account or email template was rejected into the outcome that
+ * the assistant reads, or returns `undefined` for any other error, which the caller throws again.
  */
-function describeAccountError(error: unknown): McpWriteOutcome | undefined {
+function describeReferenceError(error: unknown): McpWriteOutcome | undefined {
   if (error instanceof ChannelAccountRequiredError) {
     return invalidMessage("conditions: A playbook that is on must name a connected account");
   }
@@ -198,6 +206,12 @@ function describeAccountError(error: unknown): McpWriteOutcome | undefined {
   if (error instanceof ChannelAccountUnavailableError) {
     return invalidMessage(
       "conditions: channelAccountId is not one of the user's active accounts. Use the id of a connected account.",
+    );
+  }
+
+  if (error instanceof EmailTemplateUnavailableError) {
+    return invalidMessage(
+      "emailTemplateId: not one of the user's email templates. Use an id from list_email_templates.",
     );
   }
 
@@ -353,7 +367,7 @@ export function createPlaybookMcpActions(
 
           return { status: "saved", id: playbook.id, data: withUrl(playbook, platformUrl) };
         } catch (error) {
-          const outcome = describeAccountError(error);
+          const outcome = describeReferenceError(error);
 
           if (!outcome) {
             throw error;
@@ -421,7 +435,7 @@ export function createPlaybookMcpActions(
 
           return fromUpdate(result, platformUrl);
         } catch (error) {
-          const outcome = describeAccountError(error);
+          const outcome = describeReferenceError(error);
 
           if (!outcome) {
             throw error;

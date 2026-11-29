@@ -2,6 +2,7 @@ import type { Db } from "@leren/db";
 import type { QueueClient } from "@leren/queue";
 
 import type { JobDefinition } from "../job";
+import { createEmailCleanupJob } from "./email-cleanup/job";
 import { createEmailGateJob } from "./email-gate/job";
 import { createEmailPollJob } from "./email-poll/job";
 import type { EmailPollJobDependencies } from "./email-poll/job";
@@ -23,14 +24,16 @@ export type JobDependencies = {
   /** The `listener` role: reads mailboxes. */
   listener?: Pick<EmailPollJobDependencies, "channels" | "pollIntervalMs"> | undefined;
   /**
-   * The `processor` role: runs the gate, the reply pipeline, the reply deliverer and the agent
-   * jobs. Without `reply` the reply pipeline is disabled, and the messages that the gate queued
+   * The `processor` role: runs the gate, the reply pipeline, the reply deliverer, the cleaner and
+   * the agent jobs. Without `reply` the reply pipeline is disabled, and the messages that the gate queued
    * wait in the queue. `deliver` holds what the deliverer needs to reach the mailboxes.
    */
   processor?:
     | {
         reply?: ReplyRunJobDependencies | undefined;
         deliver: Pick<ReplyDeliverDependencies, "channels">;
+        /** How many days email data is kept before the cleaner deletes it (decision 0074). */
+        retentionDays: number;
       }
     | undefined;
   /** The `indexer` role: keeps the vector index of the knowledge up to date. */
@@ -60,6 +63,12 @@ export function createJobs({
       runAgentJob,
       createEmailGateJob({ db, queue }),
       createReplyDeliverJob({ db, ...processor.deliver }),
+      createEmailCleanupJob({
+        db,
+        queue,
+        retentionDays: processor.retentionDays,
+        requeueStuck: processor.reply !== undefined,
+      }),
     );
 
     if (processor.reply) {

@@ -210,6 +210,19 @@ describe("createOutlookDraft and sendOutlookReply", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it("sets an HTML body when the reply has HTML", async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(respond({ id: "draft-1" }, 201))
+      .mockResolvedValueOnce(respond({ id: "draft-1" }));
+
+    await createOutlookDraft(send, "token", { ...REPLY, html: "<p>We open at 9.</p>" });
+
+    expect(bodyOf(send, 1)).toMatchObject({
+      body: { contentType: "html", content: "<p>We open at 9.</p>" },
+    });
+  });
+
   it("deletes the draft and reports a delivery that did not happen when its content cannot be set", async () => {
     const send = vi
       .fn<typeof fetch>()

@@ -1,15 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { loadAccountsOrNone } from "../../../modules/channels/load-channel-accounts";
 import { PlaybookForm } from "../../../modules/playbooks/components/playbook-form";
+import { loadPlaybookFormOptions } from "../../../modules/playbooks/load-form-options";
 
 export const Route = createFileRoute("/_authed/playbooks/new")({
-  loader: loadAccountsOrNone,
+  loader: loadPlaybookFormOptions,
   component: NewPlaybookPage,
 });
 
 function NewPlaybookPage() {
-  const accounts = Route.useLoaderData();
+  const { accounts, emailTemplates } = Route.useLoaderData();
 
-  return <PlaybookForm accounts={accounts} />;
+  return <PlaybookForm accounts={accounts} emailTemplates={emailTemplates} />;
 }

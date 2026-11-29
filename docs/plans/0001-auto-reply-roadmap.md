@@ -119,8 +119,7 @@ Status: Done. Branch: `feat/10-assistant-agent`. PRs: [#24](https://github.com/a
 - [x] Add the `structure-knowledge` skill and the assistant prompt, tried in Anvia Studio (`pnpm studio:assistant`).
 - [x] Add the full-page chat, with New chat and the history in the sidebar, over Anvia's client protocol and memory (ADR 0034). The assistant confirms writes in the chat.
 - [x] Confirm the UI works fully without the assistant. The rules and knowledge screens do not call the assistant API.
-- [ ] Revisit write confirmation. The assistant confirms in the chat by following its prompt (ADR 0034), so a model that ignores the prompt, or text stored in a rule or knowledge item, could trigger a write without a yes. Decide whether to enforce confirmation in code, for example a runtime approval on the write tools or a write that takes effect only after the user clicks in the interface. Deferred: not part of F10.
-- [ ] Document upload and extraction (PDF, TXT, DOCX, up to 20 files). Deferred: not part of F10.
+- [ ] Later: document upload and extraction (PDF, TXT, DOCX, up to 20 files).
 
 ### F11 Routing rules
 
@@ -153,7 +152,7 @@ Status: Done. Branch: `feat/12b-email-listener`. PRs: [#31](https://github.com/a
 - [x] Decide the listener: poll Gmail from the worker, ingest only new mail, and move the provider and token code into `@leren/channels` (ADR 0040, superseded by ADR 0041).
 - [x] Move the channel provider, encryption and token code out of `apps/api` into `@leren/channels`, add it to `docs/rules/packages.md`, and add `sync_cursor` to `channel_accounts`. Connecting an account sets the cursor to the position of the mailbox at that moment (ADR 0041).
 - [x] Add the `EmailProvider` interface, the Gmail `fetchNewMail`, and the `email.poll` timer and job that record new mail. Write the cursor only if it is unchanged since it was read, skip a message that Gmail reports as not found, and read every page of the history.
-- [ ] Later: add Gmail push notifications in front of the same `email.poll` job, to cut the delay from up to a minute to a few seconds. It needs its own decision. It adds a Pub/Sub topic, a public HTTPS endpoint that verifies the OIDC token of each push, a renewal of `users.watch` at least every 7 days, and a fallback poll.
+- [ ] Later: add Gmail push notifications in front of the same `email.poll` job, to cut the delay from up to a minute to a few seconds. It needs its own decision. It adds a Pub/Sub topic, a public HTTPS endpoint that verifies the OIDC token of each push, a renewal of `users.watch` at least every 7 days, and a fallback poll. Zoho Mail has no push API: its outgoing webhooks are set up by hand in each mailbox's settings, so Zoho stays on polling.
 
 ### F13 Reply Agent and pipeline
 
@@ -173,7 +172,7 @@ Status: Done. Branch: `feat/13-reply-agent`. PR: [#33](https://github.com/aodihi
 - [x] Open the MCP session of a run in the worker (`openReplySession`): short-lived, bound to the owner of the message and to the message id, read-only, and revoked when the run ends.
 - [x] Add `MCP_SESSION_SECRET` and `MCP_URL` to the worker config. The worker does not consume `email.process` when the secret, the models or the prompt are not available.
 - [x] Create one observer in the worker, pass it to the pipeline, flush it after each message and close it in the worker's `shutdown`, so that the last batch of telemetry is delivered.
-- [ ] Later: reply instructions written by the user (needs a product decision) and reply templates.
+- [x] Email templates: the user writes them on the profile page with a `{reply}` placeholder, a playbook chooses one, and a reply is wrapped when every playbook it used chooses the same one (ADR 0072, product decision 0008).
 - [x] Require a channel account for an enabled playbook (ADR 0044): validate in the API schema and service, let the assistant tools take the account and default to the only one, update the assistant prompt, mark playbooks without a mailbox in the list, and add assistant eval cases. Found when a playbook created in the chat never handled an email, because the chat tool could not name a mailbox.
 
 ### F14 Reply delivery

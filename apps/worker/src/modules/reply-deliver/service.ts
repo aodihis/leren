@@ -8,7 +8,12 @@ import {
 import type { ChannelAccountsDependencies, EmailSender, OutboundReply } from "@leren/channels";
 import { channelAccounts, messages, replyDecisions } from "@leren/db";
 import type { Db } from "@leren/db";
-import { redactMessageText, transitionMessage } from "@leren/inbox";
+import {
+  formatDeliveryError,
+  parseDeliveryError,
+  redactMessageText,
+  transitionMessage,
+} from "@leren/inbox";
 import type { EmailDeliverMessage } from "@leren/inbox";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
@@ -87,7 +92,7 @@ export async function failDelivery(
     .update(replyDecisions)
     .set({
       deliveryState: "failed",
-      deliveryError: (error === reason ? reason : `${reason}: ${error}`).slice(0, ERROR_LENGTH),
+      deliveryError: formatDeliveryError(reason, error).slice(0, ERROR_LENGTH),
       deliveryFinishedAt: new Date(),
     })
     .where(
@@ -199,7 +204,7 @@ export async function deliverReply(
       db,
       message.id,
       "failed",
-      decision.deliveryError?.split(":")[0] ?? null,
+      decision.deliveryError ? parseDeliveryError(decision.deliveryError).code : null,
     );
 
     return "ignored";
@@ -258,6 +263,7 @@ export async function deliverReply(
     to: recipient,
     subject: withReplyPrefix(message.subject),
     body: decision.body,
+    html: decision.bodyHtml ?? undefined,
     providerMessageId: message.providerMessageId,
     threadId: message.providerThreadId,
     messageId: `<leren-${message.id}@${MESSAGE_ID_DOMAIN}>`,

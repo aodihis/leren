@@ -1,8 +1,7 @@
 import type { Db } from "@leren/db";
 import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
-import type { z } from "@hono/zod-openapi";
 
-import { errorSchema, fieldErrorsSchema, validationHook } from "../../validation";
+import { errorSchema, fieldErrorsSchema, json, validationHook } from "../../validation";
 import { requireUser } from "../auth/middleware";
 import type { AuthVariables } from "../auth/middleware";
 import type { Auth } from "../auth/service";
@@ -15,8 +14,7 @@ import {
   playbookSchema,
 } from "./schema";
 import {
-  ChannelAccountRequiredError,
-  ChannelAccountUnavailableError,
+  PlaybookReferenceError,
   createPlaybook,
   deletePlaybook,
   getPlaybook,
@@ -25,52 +23,39 @@ import {
   updatePlaybook,
 } from "./service";
 
-/**
- * Turns the error of a playbook whose account is missing or may not be used into its message, which
- * is written for the user, so that the route answers with a field error (decision 0044). Any other
- * error is thrown again.
- */
-function describeAccountError(error: unknown): string {
-  if (
-    error instanceof ChannelAccountRequiredError ||
-    error instanceof ChannelAccountUnavailableError
-  ) {
-    return error.message;
-  }
-
-  throw error;
-}
+/** A rejected reference of a playbook, as the field it belongs to and a message for the user. */
+type Rejection = Pick<PlaybookReferenceError, "field" | "message">;
 
 /**
- * The body of a 400 answer for a rejected account. It has the type of the field errors that request
- * validation returns, so that a client sees one shape for every 400 of a playbook route.
+ * The body of a 400 answer for a rejected reference. It has the type of the field errors that
+ * request validation returns, so that a client sees one shape for every 400 of a playbook route.
  */
-function accountFieldErrors(message: string): {
+function rejectionFieldErrors({ field, message }: Rejection): {
   fieldErrors: Record<string, string[] | undefined>;
 } {
-  return { fieldErrors: { channelAccountId: [message] } };
+  return { fieldErrors: { [field]: [message] } };
 }
 
-type Attempt<Value> = { ok: true; value: Value } | { ok: false; message: string };
+type Attempt<Value> = { ok: true; value: Value } | { ok: false; rejection: Rejection };
 
 /**
- * Runs a write and reports a rejected account as a message and not as an error, so that the route
+ * Runs a write and reports a rejected reference as a value and not as an error, so that the route
  * can answer with a field error. Any other failure is thrown again.
  */
 async function attempt<Value>(write: Promise<Value>): Promise<Attempt<Value>> {
   try {
     return { ok: true, value: await write };
   } catch (error) {
-    return { ok: false, message: describeAccountError(error) };
+    if (error instanceof PlaybookReferenceError) {
+      return { ok: false, rejection: { field: error.field, message: error.message } };
+    }
+
+    throw error;
   }
 }
 
 const tags = ["Playbooks"];
 const security = [{ cookieAuth: [] }];
-
-function json<Schema extends z.ZodType>(schema: Schema, description: string) {
-  return { description, content: { "application/json": { schema } } };
-}
 
 const unauthorized = json(errorSchema, "There is no valid session.");
 const notFound = json(errorSchema, "The playbook does not exist or belongs to another user.");
@@ -197,7 +182,7 @@ export function createPlaybooksRouter(
       const created = await attempt(createPlaybook(db, c.get("userId"), c.req.valid("json")));
 
       if (!created.ok) {
-        return c.json(accountFieldErrors(created.message), 400);
+        return c.json(rejectionFieldErrors(created.rejection), 400);
       }
 
       await requestIndex(created.value.id);
@@ -215,7 +200,7 @@ export function createPlaybooksRouter(
       );
 
       if (!updated.ok) {
-        return c.json(accountFieldErrors(updated.message), 400);
+        return c.json(rejectionFieldErrors(updated.rejection), 400);
       }
 
       if (updated.value.status !== "saved") {
@@ -237,7 +222,7 @@ export function createPlaybooksRouter(
       );
 
       if (!toggled.ok) {
-        return c.json(accountFieldErrors(toggled.message), 400);
+        return c.json(rejectionFieldErrors(toggled.rejection), 400);
       }
 
       if (toggled.value.status !== "saved") {

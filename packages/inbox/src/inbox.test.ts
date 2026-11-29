@@ -208,7 +208,7 @@ describe("the message record", () => {
       body: "Write to jane.doe@example.org or call +62 812 3456 7890.",
     };
 
-    it("redacts the subject and the body, and keeps the addresses, when a message ends", async () => {
+    it("redacts the body, and keeps the subject and the addresses, when a message ends", async () => {
       const { messageId } = await record({ ...personal, providerMessageId: "redact-1" });
 
       await transitionMessage(database.db, messageId, "queued");
@@ -216,7 +216,7 @@ describe("the message record", () => {
       await transitionMessage(database.db, messageId, "escalated", "No match");
 
       expect(await stored(messageId)).toMatchObject({
-        subject: "Call me on [redacted]",
+        subject: "Call me on +62 812 3456 7890",
         body: "Write to [redacted] or call [redacted].",
         fromAddress: "sender@example.com",
         toAddresses: ["me@example.com"],

@@ -473,14 +473,17 @@ async function deliveryAccount(
   }
 }
 
-/** The fields of a reply that a draft and a sent reply share: a plain-text mail from the account. */
+/**
+ * The fields of a reply that a draft and a sent reply share: a mail from the account, in HTML when
+ * an email template wrapped the reply and in plain text otherwise.
+ */
 function replyBody(account: ZohoAccount, reply: OutboundReply) {
   return {
     fromAddress: account.address,
     toAddress: reply.to,
     subject: reply.subject,
-    content: reply.body,
-    mailFormat: "plaintext",
+    content: reply.html ?? reply.body,
+    mailFormat: reply.html === undefined ? "plaintext" : "html",
   };
 }
 

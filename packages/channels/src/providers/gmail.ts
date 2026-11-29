@@ -260,12 +260,53 @@ function encodeHeader(value: string): string {
   return HEADER_VALUE.test(line) ? line : `=?UTF-8?B?${Buffer.from(line).toString("base64")}?=`;
 }
 
+/** Encodes a text as base64 in lines of 76 characters, so that no line can be mistaken for a header. */
+function base64Lines(text: string): string {
+  return (
+    Buffer.from(text)
+      .toString("base64")
+      .match(/.{1,76}/g) ?? []
+  ).join("\r\n");
+}
+
 /**
- * Builds the plain text message of a reply as RFC 2822 text, encoded as base64url, which is the
- * form that Gmail takes. The body is sent as base64 so that no line of it can be mistaken for a
- * header.
+ * The content headers and the body of a reply. A reply with HTML is `multipart/alternative`, with
+ * the plain text first, so a client that shows only text still shows the whole reply.
+ */
+function replyContent(reply: OutboundReply): { headers: string[]; body: string } {
+  if (reply.html === undefined) {
+    return {
+      headers: ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64"],
+      body: base64Lines(reply.body),
+    };
+  }
+
+  const boundary = `leren-${crypto.randomUUID()}`;
+
+  const part = (type: string, text: string) =>
+    [
+      `--${boundary}`,
+      `Content-Type: ${type}; charset=UTF-8`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      base64Lines(text),
+    ].join("\r\n");
+
+  return {
+    headers: [`Content-Type: multipart/alternative; boundary="${boundary}"`],
+    body: [part("text/plain", reply.body), part("text/html", reply.html), `--${boundary}--`].join(
+      "\r\n",
+    ),
+  };
+}
+
+/**
+ * Builds the message of a reply as RFC 2822 text, encoded as base64url, which is the form that
+ * Gmail takes. Each body part is sent as base64 so that no line of it can be mistaken for a header.
  */
 export function buildRawReply(reply: OutboundReply): string {
+  const content = replyContent(reply);
+
   const headers = [
     `To: ${singleLine(reply.to)}`,
     `Subject: ${encodeHeader(reply.subject)}`,
@@ -273,17 +314,10 @@ export function buildRawReply(reply: OutboundReply): string {
     ...(reply.inReplyTo ? [`In-Reply-To: ${singleLine(reply.inReplyTo)}`] : []),
     ...(reply.references ? [`References: ${singleLine(reply.references)}`] : []),
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
+    ...content.headers,
   ];
 
-  const body = (
-    Buffer.from(reply.body)
-      .toString("base64")
-      .match(/.{1,76}/g) ?? []
-  ).join("\r\n");
-
-  return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${body}\r\n`).toString("base64url");
+  return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${content.body}\r\n`).toString("base64url");
 }
 
 /**

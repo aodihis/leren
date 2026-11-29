@@ -1,4 +1,5 @@
-import { mcpAuditLog, playbooks, replyConditions, users } from "@leren/db";
+import { emailTemplates, mcpAuditLog, playbooks, replyConditions, users } from "@leren/db";
+import { eq } from "drizzle-orm";
 import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
 import { createFakeEmbedder } from "@leren/embedder/testing";
@@ -424,6 +425,28 @@ describe("MCP endpoint", () => {
           channelAccountId: null,
         },
       ]);
+    });
+
+    it("names each playbook's email template and lists only the user's own templates", async () => {
+      const [own] = await database.db
+        .insert(emailTemplates)
+        .values({ userId, name: "Footer", body: "<p>{reply}</p>" })
+        .returning({ id: emailTemplates.id });
+
+      await database.db
+        .insert(emailTemplates)
+        .values({ userId: otherUserId, name: "Other footer", body: "<p>{reply}</p>" });
+      await database.db
+        .update(playbooks)
+        .set({ emailTemplateId: own?.id })
+        .where(eq(playbooks.id, playbookId));
+
+      const token = await tokenFor();
+      const listed = parsed(await call(token, "list_playbooks"));
+      const templates = parsed(await call(token, "list_email_templates"));
+
+      expect(listed.playbooks[0].emailTemplate).toEqual({ id: own?.id, name: "Footer" });
+      expect(templates).toEqual({ emailTemplates: [{ id: own?.id, name: "Footer" }] });
     });
 
     it("filters the list by enabled and by usability", async () => {

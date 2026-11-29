@@ -6,7 +6,10 @@ import { z } from "zod";
 /** How a reply is delivered (decision 0046). */
 export type DeliveryMode = "draft" | "send";
 
-const isPlaybookId = (id: string) => z.uuid().safeParse(id).success;
+const playbookIdSchema = z.uuid();
+
+/** Whether an id that a run cites can be a playbook id, so it is safe to use in a uuid query. */
+export const isPlaybookId = (id: string) => playbookIdSchema.safeParse(id).success;
 
 const replyModeSchema = z.object({ replyMode: z.enum(["draft", "send"]) });
 

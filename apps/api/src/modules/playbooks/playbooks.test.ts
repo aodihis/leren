@@ -226,6 +226,7 @@ describe("playbooks API", () => {
           ...validBody,
           id: expect.any(String),
           conditions: [{ ...validEmail, channelAccountId: expect.any(String) }],
+          emailTemplateId: null,
           periodStatus: "active",
           usable: true,
         },

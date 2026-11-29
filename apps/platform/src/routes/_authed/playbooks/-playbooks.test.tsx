@@ -12,10 +12,18 @@ const playbooksApi = vi.hoisted(() => ({
 
 const channelAccountsApi = vi.hoisted(() => ({ $get: vi.fn() }));
 
+const emailTemplatesApi = vi.hoisted(() => ({ $get: vi.fn() }));
+
 vi.mock("../../../modules/auth/auth-client", () => ({ authClient }));
 
 vi.mock("../../../modules/api/api-client", () => ({
-  api: { api: { playbooks: playbooksApi, "channel-accounts": channelAccountsApi } },
+  api: {
+    api: {
+      playbooks: playbooksApi,
+      "channel-accounts": channelAccountsApi,
+      "email-templates": emailTemplatesApi,
+    },
+  },
 }));
 
 import { renderApp } from "../../../testing";
@@ -28,6 +36,8 @@ function jsonResponse(body: unknown, status: number) {
 }
 
 const ACCOUNT_ID = "88888888-8888-4888-8888-888888888888";
+
+const TEMPLATE_ID = "77777777-7777-4777-8777-777777777777";
 
 async function chooseAccount(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("tab", { name: "Rules" }));
@@ -98,6 +108,16 @@ describe("playbooks routes", () => {
       error: null,
     });
     playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [] }, 200));
+    emailTemplatesApi.$get.mockImplementation(() =>
+      jsonResponse(
+        {
+          emailTemplates: [
+            { id: TEMPLATE_ID, name: "Signature", body: "<p>{reply}</p>", playbooks: [] },
+          ],
+        },
+        200,
+      ),
+    );
     channelAccountsApi.$get.mockImplementation(() =>
       jsonResponse(
         {
@@ -282,13 +302,14 @@ describe("playbooks routes", () => {
   });
 
   describe("new playbook", () => {
-    it("sends the knowledge and the rules of one form and returns to the list", async () => {
+    it("sends the knowledge, the email template and the rules of one form and returns to the list", async () => {
       playbooksApi.$post.mockImplementation(() => jsonResponse({ playbook: scheduled }, 201));
       const user = userEvent.setup();
       const router = await renderApp("/playbooks/new");
 
       await user.type(await screen.findByLabelText("Topic"), "Project status");
       await user.type(screen.getByLabelText("Information"), "On track.");
+      await user.selectOptions(screen.getByLabelText("Email template"), TEMPLATE_ID);
       await chooseAccount(user);
       await user.click(await screen.findByRole("combobox", { name: "Senders" }));
       await user.click(screen.getByRole("button", { name: "Create playbook" }));
@@ -304,6 +325,7 @@ describe("playbooks routes", () => {
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           startsAt: null,
           endsAt: null,
+          emailTemplateId: TEMPLATE_ID,
           conditions: [email],
         },
       });

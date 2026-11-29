@@ -84,6 +84,8 @@ export const playbookSchema = z
     endsAt: z.iso.datetime({ offset: true }).nullable(),
     timezone: z.string().refine(isTimezone, "Choose a valid timezone"),
     conditions: z.array(replyConditionsSchema).min(1, "Choose at least one channel"),
+    /** Null removes the email template, and a missing value keeps it (decision 0072). */
+    emailTemplateId: z.uuid().nullable().optional(),
   })
   .refine(
     (playbook) =>

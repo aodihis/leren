@@ -1,6 +1,6 @@
 import { messages, replyDecisions, users } from "@leren/db";
 import type { Db } from "@leren/db";
-import { transitionMessage } from "@leren/inbox";
+import { renderEmailTemplate, transitionMessage } from "@leren/inbox";
 import type { EmailDeliverMessage, EmailProcessMessage, MessageStatus } from "@leren/inbox";
 import type { PipelineInput, ReplyResult } from "@leren/reply-agent";
 import { eq } from "drizzle-orm";
@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { closeReplySession, openReplySession } from "../reply-session/service";
 import type { ReplySessionDependencies } from "../reply-session/service";
 import { chooseDeliveryMode } from "./delivery-mode";
+import { chooseEmailTemplate } from "./email-template";
 
 /** What the pipeline needs to run for one message. */
 export type PipelineRun = {
@@ -66,9 +67,9 @@ function isReply(outcome: ReplyResult["outcome"]): boolean {
 }
 
 /**
- * Saves the result of the pipeline. A message has at most one decision, so a second save keeps the
- * first. A reply is saved with its delivery mode and the state `pending` in the same write
- * (decision 0046).
+ * Saves the result of the pipeline, at most once per message. A reply is saved with its delivery
+ * mode and the state `pending` (decision 0046), wrapped in its email template. The decision keeps
+ * the rendered reply and no reference to the template (decision 0072).
  */
 async function saveDecision(
   db: Db,
@@ -77,9 +78,15 @@ async function saveDecision(
 ): Promise<void> {
   const playbookIds = result.playbooks.map((playbook) => playbook.id);
 
-  const deliveryMode = isReply(result.outcome)
-    ? await chooseDeliveryMode(db, record, playbookIds)
-    : null;
+  const replied = isReply(result.outcome);
+  const reply = replied && result.body ? result.body : null;
+
+  const [deliveryMode, template] = await Promise.all([
+    replied ? chooseDeliveryMode(db, record, playbookIds) : null,
+    reply ? chooseEmailTemplate(db, record.userId, playbookIds) : null,
+  ]);
+
+  const rendered = reply && template ? renderEmailTemplate(template, reply) : null;
 
   await db
     .insert(replyDecisions)
@@ -87,7 +94,8 @@ async function saveDecision(
       messageId: record.id,
       userId: record.userId,
       outcome: result.outcome,
-      body: result.body ?? null,
+      body: rendered?.text ?? result.body ?? null,
+      bodyHtml: rendered?.html ?? null,
       category: result.triage?.category ?? null,
       citations: [...result.citations],
       playbookIds,

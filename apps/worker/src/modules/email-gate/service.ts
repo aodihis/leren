@@ -1,7 +1,7 @@
 import { evaluateEmailConditions } from "@leren/auto-reply";
 import { channelAccounts, messages, playbooks, replyConditions, users } from "@leren/db";
 import type { Db } from "@leren/db";
-import { deleteReceivedMessage, transitionMessage } from "@leren/inbox";
+import { deleteUnhandledMessage, transitionMessage } from "@leren/inbox";
 import type { EmailProcessMessage } from "@leren/inbox";
 import { isKnowledgeUsable } from "@leren/knowledge";
 import { and, eq } from "drizzle-orm";
@@ -15,11 +15,11 @@ export type EmailGateDependencies = {
 };
 
 /**
- * What the gate did. `queued` means that the message was published to `email.process`. `deleted`
- * means that no playbook handles it, so its record was deleted. `ignored` means that the record was
- * gone or had already left the gate, so nothing was done.
+ * What the gate did. `queued` published the message to `email.process`. `deleted` removed a message
+ * that no playbook handles or that the user's own account sent. `failed` ended a queued message whose
+ * account is no longer available. `ignored` found the record gone or already past the gate.
  */
-export type GateOutcome = "queued" | "deleted" | "ignored";
+export type GateOutcome = "queued" | "deleted" | "failed" | "ignored";
 
 /**
  * Returns the names that a mention of the user may use: the first name, the last name, both
@@ -35,20 +35,25 @@ function namesOf(user: {
   return [user.firstName, user.lastName, full, user.name].flatMap((name) => name?.trim() || []);
 }
 
+/** The reason that is stored on a queued message whose account is no longer available. */
+export const ACCOUNT_UNAVAILABLE = "account_unavailable";
+
 /**
- * Deletes the record of a message that no playbook handles. A record that has moved on, such as one
- * that was already queued and published, is left as it is and the outcome is `ignored`, so the
- * pipeline never loses a record that it was given.
+ * Deletes the record of a message that the gate skips, while its status is one of `statuses`. A
+ * record that has moved further is left as it is, and the outcome is `ignored`.
  */
-async function deleteSkipped(db: Db, messageId: string): Promise<GateOutcome> {
-  return (await deleteReceivedMessage(db, messageId)) ? "deleted" : "ignored";
+async function deleteSkipped(
+  db: Db,
+  messageId: string,
+  statuses?: readonly ("received" | "queued")[],
+): Promise<GateOutcome> {
+  return (await deleteUnhandledMessage(db, messageId, statuses)) ? "deleted" : "ignored";
 }
 
 /**
- * Decides, in code alone, whether a recorded message is handled. Only the user's playbooks that are
- * usable at `now` and name the receiving account count. An unhandled message is deleted, as is one
- * sent by the user's own account (decision 0065). Reading the current row makes redelivery
- * idempotent.
+ * Decides, in code alone, whether a recorded message is handled, counting only the user's usable
+ * playbooks that name the receiving account. An unhandled message and one sent by the user's own
+ * account are deleted (decisions 0064 and 0065). Redelivery is idempotent.
  */
 export async function gateMessage(
   { db, publishProcess }: EmailGateDependencies,
@@ -77,11 +82,17 @@ export async function gateMessage(
   const account = ownAccounts.find((candidate) => candidate.id === channelAccountId);
   const sender = message.fromAddress.toLowerCase();
 
-  if (!channelAccountId || !account || account.status !== "active") {
+  if (ownAccounts.some((candidate) => candidate.label.toLowerCase() === sender)) {
     return deleteSkipped(db, messageId);
   }
 
-  if (ownAccounts.some((candidate) => candidate.label.toLowerCase() === sender)) {
+  if (!channelAccountId || !account || account.status !== "active") {
+    if (message.status === "queued") {
+      return (await transitionMessage(db, messageId, "failed", ACCOUNT_UNAVAILABLE, ["queued"]))
+        ? "failed"
+        : "ignored";
+    }
+
     return deleteSkipped(db, messageId);
   }
 
@@ -130,7 +141,7 @@ export async function gateMessage(
   }
 
   if (verdicts.length === 0) {
-    return deleteSkipped(db, messageId);
+    return deleteSkipped(db, messageId, ["received", "queued"]);
   }
 
   const moved = await transitionMessage(db, messageId, "queued");

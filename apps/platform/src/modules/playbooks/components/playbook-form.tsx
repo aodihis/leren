@@ -15,8 +15,6 @@ import {
   Switch,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   Textarea,
 } from "@leren/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -25,10 +23,12 @@ import { useForm, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 
 import { api } from "../../api/api-client";
+import { PageTabsList } from "../../layout/components/page-tabs-list";
 import { StickyPageHeader } from "../../layout/components/sticky-page-header";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
 import { getNewPlaybookValues, toFormValues, toRequestBody } from "../form-values";
 import type { ChannelAccount } from "../../channels/types";
+import type { EmailTemplate } from "../../email-templates/types";
 import type { Playbook, PlaybookFormValues } from "../types";
 
 type SwitchName =
@@ -68,6 +68,7 @@ const ERROR_FIELDS = {
   endsAt: { field: "endsAt", tab: null },
   conditions: { field: "email.senderAllowlist", tab: "rules" },
   channelAccountId: { field: "email.channelAccountId", tab: "rules" },
+  emailTemplateId: { field: "emailTemplateId", tab: "knowledge" },
 } as const;
 
 const ACCOUNT_REQUIRED =
@@ -108,6 +109,7 @@ function SwitchField({ control, name, label, description }: SwitchFieldProps) {
 interface PlaybookFormProps {
   playbook?: Playbook;
   accounts?: readonly ChannelAccount[];
+  emailTemplates?: readonly EmailTemplate[];
 }
 
 /**
@@ -115,7 +117,7 @@ interface PlaybookFormProps {
  * The API's field errors are shown next to their fields, and the form opens the tab of the first
  * rejected field.
  */
-export function PlaybookForm({ playbook, accounts = [] }: PlaybookFormProps) {
+export function PlaybookForm({ playbook, accounts = [], emailTemplates = [] }: PlaybookFormProps) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabName>("knowledge");
 
@@ -195,20 +197,7 @@ export function PlaybookForm({ playbook, accounts = [] }: PlaybookFormProps) {
                 </Button>
               </div>
             </div>
-            <TabsList
-              variant="line"
-              className="group-data-[orientation=horizontal]/tabs:h-auto w-full justify-start gap-6 p-0"
-            >
-              {TABS.map(({ value, label }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="group-data-[orientation=horizontal]/tabs:after:bottom-0 h-auto flex-none rounded-none px-1 py-3 text-base after:bg-brand"
-                >
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            <PageTabsList tabs={TABS} />
           </StickyPageHeader>
           {form.formState.errors.root && (
             <Alert variant="destructive" className="mb-6">
@@ -262,6 +251,37 @@ export function PlaybookForm({ playbook, accounts = [] }: PlaybookFormProps) {
                           How to answer when this playbook is used, such as a tone or what must not
                           be said. It applies together with your default instruction and wins where
                           the two conflict.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="emailTemplateId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email template</FormLabel>
+                        <FormControl>
+                          <NativeSelect className="w-full" {...field}>
+                            <NativeSelectOption value="">None</NativeSelectOption>
+                            {field.value &&
+                              !emailTemplates.some(({ id }) => id === field.value) && (
+                                <NativeSelectOption value={field.value}>
+                                  Current email template
+                                </NativeSelectOption>
+                              )}
+                            {emailTemplates.map((emailTemplate) => (
+                              <NativeSelectOption key={emailTemplate.id} value={emailTemplate.id}>
+                                {emailTemplate.name}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                        </FormControl>
+                        <FormDescription>
+                          The frame that wraps the replies of this playbook. Write email templates
+                          in your profile. A reply that uses several playbooks is wrapped only when
+                          they all choose the same one.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

@@ -162,6 +162,13 @@
       "when": 1795815691049,
       "tag": "0022_reply_session_playbooks",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795957699083,
+      "tag": "0023_email_templates_and_retention",
+      "breakpoints": true
     }
   ]
 }

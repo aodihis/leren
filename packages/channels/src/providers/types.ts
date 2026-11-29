@@ -171,6 +171,8 @@ export type OutboundReply = {
   to: string;
   subject: string;
   body: string;
+  /** The HTML form of `body`, set when an email template wrapped the reply (decision 0072). */
+  html?: string | undefined;
   providerMessageId: string;
   threadId: string | null;
   messageId: string;
