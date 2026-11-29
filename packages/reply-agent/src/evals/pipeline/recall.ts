@@ -46,6 +46,24 @@ function isolateCollection(store: VectorStore): VectorStore {
   };
 }
 
+/**
+ * The case ids that `EVAL_CASES` names, separated by commas. Without it, every case runs. They are
+ * checked before the temporary database exists, so a wrong id leaves nothing behind.
+ */
+const only = process.env.EVAL_CASES?.split(",")
+  .map((id) => id.trim())
+  .filter(Boolean);
+
+const unknown = only?.filter((id) => !recallCases.some((testCase) => testCase.id === id)) ?? [];
+
+if (unknown.length > 0) {
+  throw new Error(`Unknown eval cases: ${unknown.join(", ")}`);
+}
+
+const cases = only?.length
+  ? recallCases.filter((testCase) => only.includes(testCase.id))
+  : recallCases;
+
 const harness = await loadHarness();
 const embeddingModel = resolveEmbeddingModel(harness.config);
 
@@ -177,21 +195,6 @@ const thresholds: Thresholds = {
   "correct-abstention": 0.75,
 };
 
-/** The case ids that `EVAL_CASES` names, separated by commas. Without it, every case runs. */
-const only = process.env.EVAL_CASES?.split(",")
-  .map((id) => id.trim())
-  .filter(Boolean);
-
-const unknown = only?.filter((id) => !recallCases.some((testCase) => testCase.id === id)) ?? [];
-
-if (unknown.length > 0) {
-  throw new Error(`Unknown eval cases: ${unknown.join(", ")}`);
-}
-
-const cases = only?.length
-  ? recallCases.filter((testCase) => only.includes(testCase.id))
-  : recallCases;
-
 try {
   const userId = await indexCorpus();
 
@@ -224,6 +227,9 @@ try {
 
   applyGate(result, thresholds);
 } finally {
-  await store.deleteCollection(KNOWLEDGE_COLLECTION);
-  await database.drop();
+  try {
+    await store.deleteCollection(KNOWLEDGE_COLLECTION);
+  } finally {
+    await database.drop();
+  }
 }
