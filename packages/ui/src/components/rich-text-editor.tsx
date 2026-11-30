@@ -310,52 +310,50 @@ function Toolbar({ editor, validateAddress, end }: ToolbarProps) {
   });
 
   return (
-    <div
-      role="toolbar"
-      aria-label="Formatting"
-      className="flex flex-wrap items-center gap-1 border-b p-1"
-    >
-      {FORMATS.map(({ label, icon: Icon, toggle }) => (
-        <Toggle
-          key={label}
-          size="sm"
-          aria-label={label}
-          pressed={Boolean(active[label])}
-          onPressedChange={() => toggle(editor.chain().focus()).run()}
-        >
-          <Icon />
-        </Toggle>
-      ))}
-      <AddressPopover
-        trigger={
-          <Toggle size="sm" aria-label="Link" pressed={Boolean(active.Link)}>
-            <LinkIcon />
+    <div role="toolbar" aria-label="Formatting" className="flex items-start gap-1 border-b p-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        {FORMATS.map(({ label, icon: Icon, toggle }) => (
+          <Toggle
+            key={label}
+            size="sm"
+            aria-label={label}
+            pressed={Boolean(active[label])}
+            onPressedChange={() => toggle(editor.chain().focus()).run()}
+          >
+            <Icon />
           </Toggle>
-        }
-        renderForm={(onDone) => (
-          <LinkForm editor={editor} validateAddress={validateAddress} onDone={onDone} />
-        )}
-      />
-      <AddressPopover
-        trigger={
-          <Button type="button" variant="ghost" size="sm" aria-label="Image">
-            <ImagePlus />
-          </Button>
-        }
-        renderForm={(onDone) => (
-          <ImageForm editor={editor} validateAddress={validateAddress} onDone={onDone} />
-        )}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-label="Divider"
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-      >
-        <Minus />
-      </Button>
-      {end && <div className="ml-auto flex items-center gap-1">{end}</div>}
+        ))}
+        <AddressPopover
+          trigger={
+            <Toggle size="sm" aria-label="Link" pressed={Boolean(active.Link)}>
+              <LinkIcon />
+            </Toggle>
+          }
+          renderForm={(onDone) => (
+            <LinkForm editor={editor} validateAddress={validateAddress} onDone={onDone} />
+          )}
+        />
+        <AddressPopover
+          trigger={
+            <Button type="button" variant="ghost" size="sm" aria-label="Image">
+              <ImagePlus />
+            </Button>
+          }
+          renderForm={(onDone) => (
+            <ImageForm editor={editor} validateAddress={validateAddress} onDone={onDone} />
+          )}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label="Divider"
+          onClick={() => editor.chain().focus().setHorizontalRule().run()}
+        >
+          <Minus />
+        </Button>
+      </div>
+      {end && <div className="flex shrink-0 items-center gap-1">{end}</div>}
     </div>
   );
 }
