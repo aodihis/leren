@@ -597,6 +597,7 @@ export const target: EvalTarget<AssistantEvalInput, AssistantEvalOutput> = async
     instructions,
     observer,
     timezone: input.timezone,
+    playbookCount: input.playbooks.length,
     tools: [...tools, ...(input.notion ? createFakeNotionTools(input.notion) : [])],
   });
 

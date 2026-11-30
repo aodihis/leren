@@ -15,6 +15,8 @@ import type { SessionDependencies } from "@leren/mcp-server";
 import type { Logger } from "@leren/logger";
 import type { Observer } from "@leren/observability";
 
+import { countPlaybooks } from "./service";
+
 /** One run of the Assistant Agent for a signed-in user. */
 export type AgentRunInput = {
   userId: string;
@@ -52,14 +54,12 @@ export function createAgent(options: AgentOptions): Agent {
     const minted = await mintSession(options.sessions, { userId: input.userId, role: "assistant" });
 
     try {
-      const connectors = await listConnectorSessions(
-        options.db,
-        options.connectors,
-        input.userId,
-        (connector, error) => {
+      const [connectors, playbookCount] = await Promise.all([
+        listConnectorSessions(options.db, options.connectors, input.userId, (connector, error) => {
           options.logger.warn("A connector is unavailable for this run", { connector, error });
-        },
-      );
+        }),
+        countPlaybooks(options.db, input.userId),
+      ]);
 
       yield* runAgent({
         instructions: options.instructions,
@@ -68,6 +68,7 @@ export function createAgent(options: AgentOptions): Agent {
         observer: options.observer,
         messages: input.messages,
         timezone: input.timezone,
+        playbookCount,
         memory: input.memory,
         abortSignal: input.abortSignal,
         mcp: { url: new URL(options.mcpUrl), token: minted.token },

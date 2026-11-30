@@ -24,15 +24,26 @@ const SKILLS_DIR = fileURLToPath(new URL("../skills", import.meta.url));
  */
 export const ASSISTANT_REASONING_EFFORT: ReasoningEffort = "minimal";
 
-/** Adds the user's timezone to the instructions, when it is known. */
-function withTimezone(instructions: string, timezone: string | undefined): string {
-  return timezone
-    ? `${instructions}
+/** Adds the user's timezone and the number of their playbooks to the instructions, when known. */
+function withUserContext(
+  instructions: string,
+  { timezone, playbookCount }: Pick<AssistantAgentOptions, "timezone" | "playbookCount">,
+): string {
+  const sections = [
+    timezone && `<user_timezone>\nThe user's timezone is ${timezone}.\n</user_timezone>`,
+    playbookCount !== undefined &&
+      `<user_playbooks>\n${describePlaybookCount(playbookCount)}\n</user_playbooks>`,
+  ].filter((section) => typeof section === "string" && section.length > 0);
 
-<user_timezone>
-The user's timezone is ${timezone}.
-</user_timezone>`
-    : instructions;
+  return [instructions, ...sections].join("\n\n");
+}
+
+function describePlaybookCount(count: number): string {
+  if (count === 0) {
+    return "The user has no playbooks yet.";
+  }
+
+  return count === 1 ? "The user has 1 playbook." : `The user has ${count} playbooks.`;
 }
 
 /** Everything needed to build the Assistant Agent. */
@@ -46,6 +57,11 @@ export interface AssistantAgentOptions extends Pick<
    * a new playbook unless the user names another one.
    */
   readonly timezone?: string | undefined;
+  /**
+   * How many playbooks the user had when the run started. It lets the agent answer a greeting
+   * without a tool call, and the tools stay the source of truth for anything else.
+   */
+  readonly playbookCount?: number | undefined;
   readonly mcp?: McpOptions | undefined;
   /**
    * The external MCP servers that the user has connected. A server that is not listed is never
@@ -97,7 +113,7 @@ export async function createAssistantAgent(
       maxTurns: MAX_TURNS,
       model: options.model,
       controls: options.controls,
-      instructions: withTimezone(options.instructions, options.timezone),
+      instructions: withUserContext(options.instructions, options),
       observer: options.observer,
       mcpServers: [...(connection?.servers ?? []), ...(external?.servers ?? [])],
       tools: [...tools, ...(options.tools ?? [])],
