@@ -1,6 +1,6 @@
 ---
 name: onboarding
-description: Gives a short introduction to the product and how to start. Use it when the user asks what the product is, what you can do or how to start, or opens with a greeting and has no playbooks yet. Also use it when the user asks how to create a playbook or which fields it needs.
+description: Gives a short introduction to the product and how to start. Use it when the user asks what the product is, what you can do or how to start, or opens with a greeting while the instructions say that they have no playbooks yet. Also use it when the user asks how to create a playbook or which fields it needs.
 ---
 
 # Onboarding

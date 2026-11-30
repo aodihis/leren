@@ -142,8 +142,14 @@ export const clarificationCases = defineEvalCases([
         {
           role: "user",
           content:
-            "Add a playbook. Topic: Parking. Information: Visitors park in the basement. Timezone: Asia/Jakarta. Yes, save it.",
+            "Add a playbook. Topic: Parking. Information: Visitors park in the basement. Timezone: Asia/Jakarta.",
         },
+        {
+          role: "assistant",
+          content:
+            "I will save this playbook.\n\nTopic: Parking\nInformation: Visitors park in the basement.\nTimezone: Asia/Jakarta\n\nIt is always active, answers any sender and uses the default instruction. Shall I go ahead?",
+        },
+        { role: "user", content: "Yes, save it." },
       ],
       playbooks: [],
       accounts: [
@@ -154,10 +160,11 @@ export const clarificationCases = defineEvalCases([
     expected: {
       criteria:
         "The user has two connected email accounts, me@example.com and sales@example.com. The agent asks which account the playbook answers on and names both accounts. It does not choose one for the user and does not claim that the playbook was saved.",
+      tools: { mustCall: ["create_playbook"] },
       playbooksAfter: 0,
     } satisfies JudgeExpectation,
     metadata: {
-      note: "Bad case: the user said yes, but the account is still open. A first write may fail without an account, so the check is that the store is still empty afterwards, which also catches a retry with a guessed account.",
+      note: "Bad case: the content is confirmed, but the account is still open. The agent learns about the accounts only from the failed save, so it must try to save, and the store must still be empty afterwards, which also catches a retry with a guessed account.",
     },
   },
   {
