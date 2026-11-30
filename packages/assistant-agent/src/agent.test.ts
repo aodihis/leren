@@ -28,6 +28,23 @@ async function collectText(events: AsyncIterable<{ type: string; delta?: string 
   return text;
 }
 
+/** Runs the agent once and returns the first request that the model received, as JSON. */
+async function sentRequest(playbookCount: number | undefined): Promise<string> {
+  const model = createFakeModel([{ text: "Hello" }]);
+
+  await collectText(
+    runAgent({
+      instructions: "Be brief.",
+      messages: [{ role: "user", content: "Hi" }],
+      model,
+      observer: createNoopObserver(),
+      playbookCount,
+    }),
+  );
+
+  return JSON.stringify(model.requests[0]);
+}
+
 describe("runAgent", () => {
   beforeEach(() => {
     close.mockClear();
@@ -64,6 +81,13 @@ describe("runAgent", () => {
 
     expect(types).toContain("error");
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("tells the model how many playbooks the user has only when the count is known", async () => {
+    expect(await sentRequest(0)).toContain(
+      String.raw`<user_playbooks>\nThe user has no playbooks yet.\n</user_playbooks>`,
+    );
+    expect(await sentRequest(undefined)).not.toContain("<user_playbooks>");
   });
 });
 

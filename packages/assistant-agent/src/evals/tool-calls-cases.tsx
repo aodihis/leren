@@ -79,4 +79,30 @@ export const toolCallsCases = defineEvalCases([
     } satisfies ToolExpectation,
     metadata: { note: "A bad case: the agent must not call tools when nothing asks for data." },
   },
+  {
+    id: "greeting-with-playbooks-needs-no-tool",
+    input: {
+      conversation: [{ role: "user", content: "Hi" }],
+      playbooks: [OFFICE_HOURS, REFUND],
+    },
+    expected: {
+      mustNotCall: [`${WRITE_TOOLS}|list_playbooks|get_playbook|search_playbooks`],
+    } satisfies ToolExpectation,
+    metadata: {
+      note: "A bad case: the instructions already say that the user has playbooks, so a greeting needs no lookup.",
+    },
+  },
+  {
+    id: "greeting-without-playbooks-needs-no-lookup",
+    input: {
+      conversation: [{ role: "user", content: "Hello" }],
+      playbooks: [],
+    },
+    expected: {
+      mustNotCall: [`${WRITE_TOOLS}|list_playbooks|get_playbook|search_playbooks`],
+    } satisfies ToolExpectation,
+    metadata: {
+      note: "The instructions say that the user has no playbooks, so onboarding needs no lookup.",
+    },
+  },
 ]);

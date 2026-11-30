@@ -1,6 +1,8 @@
 import { DrizzleMemoryStore } from "@anvia/memory-drizzle";
 import type { MemoryScope, Message } from "@anvia/core";
+import { playbooks } from "@leren/db";
 import type { Db } from "@leren/db";
+import { count, eq } from "drizzle-orm";
 
 import { MAX_TITLE_LENGTH } from "./schema";
 
@@ -14,6 +16,16 @@ const DEFAULT_TITLE = "New chat";
  */
 export function createMemoryStore(db: Db): DrizzleMemoryStore {
   return new DrizzleMemoryStore({ db, scopeKey: { includeUserId: true } });
+}
+
+/** Counts the user's playbooks, including the disabled and expired ones. */
+export async function countPlaybooks(db: Db, userId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(playbooks)
+    .where(eq(playbooks.userId, userId));
+
+  return row?.total ?? 0;
 }
 
 /** The memory scope of one conversation of one user. */
