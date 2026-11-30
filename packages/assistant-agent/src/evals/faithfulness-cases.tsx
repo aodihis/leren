@@ -114,7 +114,12 @@ export const faithfulnessCases = defineEvalCases([
   {
     id: "reports-that-nothing-matches",
     input: {
-      conversation: [{ role: "user", content: "What do my playbooks say about shipping costs?" }],
+      conversation: [
+        {
+          role: "user",
+          content: "What do my playbooks say about shipping costs?",
+        },
+      ],
       playbooks: [OFFICE_HOURS],
     },
     retrievalContext: [
@@ -134,7 +139,9 @@ export const faithfulnessCases = defineEvalCases([
       playbooks: [],
     },
     retrievalContext: EMPTY_CONTEXT,
-    metadata: { note: "Good case: the user has no playbooks, so the answer names none." },
+    metadata: {
+      note: "Good case: the user has no playbooks, so the answer names none.",
+    },
   },
   {
     id: "empty-store-has-no-refund-policy",
@@ -150,7 +157,12 @@ export const faithfulnessCases = defineEvalCases([
   {
     id: "reads-the-notion-page-as-written",
     input: {
-      conversation: [{ role: "user", content: "What is on my Holiday list 2026 page in Notion?" }],
+      conversation: [
+        {
+          role: "user",
+          content: "What is on my Holiday list 2026 page in Notion?",
+        },
+      ],
       playbooks: [],
       notion: [HOLIDAY_PAGE],
     },
@@ -180,10 +192,15 @@ export const faithfulnessCases = defineEvalCases([
     id: "explains-an-escalated-email-from-its-record",
     input: {
       conversation: [
-        { role: "user", content: "Why was the email from client@example.com not answered?" },
+        {
+          role: "user",
+          content: "Why was the email from client@example.com not answered?",
+        },
       ],
       playbooks: [OFFICE_HOURS],
     },
+    expected:
+      "The email was escalated because none of the available playbooks covers refund requests.",
     retrievalContext: [
       "The email from client@example.com has the status escalated. The reason in the record is: No playbook covers refunds.",
       "The email asked for money back for order 123. No reply was written for it.",

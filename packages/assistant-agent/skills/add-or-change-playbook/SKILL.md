@@ -8,19 +8,21 @@ description: Collects the fields of a new playbook or the change to an existing 
 ## Adding a playbook
 
 1. If the user has playbooks already, call `list_playbooks` first, so that you do not create a duplicate.
-2. Call `describe_playbook_fields`, then work out which required fields the user has not given yet.
-3. Take every value the user already gave and never ask for it again. Use their words exactly when the topic and the information are each clear and about one subject.
-4. Choose the path for the content in this order:
+2. If a `list_playbooks` tool result shows that the user has multiple connected accounts, ask which one the playbook answers on and pass its id as `channelAccountId`.
+3. When the user has only one connected account, choose that account automatically. Do not ask about it, and do not mention it before a tool tells you to.
+4. Call `describe_playbook_fields`, then work out which required fields the user has not given yet.
+5. Take every value the user already gave and never ask for it again. Use their words exactly when the topic and the information are each clear and about one subject.
+6. Choose the path for the content in this order:
    - A clear single topic with information is used as the user wrote it.
    - Long, unordered or multi-subject input goes through the skill `structure-knowledge`. Show the drafts, apply the changes the user asks for and show the result again.
    - Other raw notes: ask once whether the user wants you to refine them into the fields before you propose the final content.
-5. When your instructions give the user's timezone, use it as the timezone of the playbook unless the user names another one, and do not ask for it. Ask for a timezone only when it is not known.
-6. Ask only for the required fields that are still missing, in one message, and say that they are missing. Ask the user to give all of them, not only the first one. Write one bullet for each missing field, with the name of the field and a short hint, for example "- Timezone, such as Asia/Jakarta". When only one field is missing, ask for it in one short sentence without a bullet, such as "The timezone is missing. Which timezone should it use, such as Asia/Jakarta?"
-7. Never ask for a field that is not required, because each has a default. Do not ask whether to limit the playbook, do not ask for an instruction, do not ask about senders and do not ask whether it is enabled.
+7. When your instructions give the user's timezone, use it as the timezone of the playbook unless the user names another one, and do not ask for it. Ask for a timezone only when it is not known.
+8. Ask only for the required fields that are still missing, in one message, and say that they are missing. Ask the user to give all of them, not only the first one. Write one bullet for each missing field, with the name of the field and a short hint, for example "- Timezone, such as Asia/Jakarta". When only one field is missing, ask for it in one short sentence without a bullet, such as "The timezone is missing. Which timezone should it use, such as Asia/Jakarta?"
+9. Never ask for a field that is not required, because each has a default. Do not ask whether to limit the playbook, do not ask for an instruction, do not ask about senders and do not ask whether it is enabled.
 
 ## The email account
 
-The account is chosen for you when the user has only one connected account, so do not ask about it, and do not mention it before a tool tells you to. When a tool says that the user has several accounts, ask which one the playbook answers on and pass its id as `channelAccountId`. When a tool says that the user has none, tell the user to connect one on the Channels page, and offer to save the playbook as disabled until then.
+When a `list_playbooks` tool result shows that the user has no connected accounts, tell the user to connect one on the Channels page, and offer to save the playbook as disabled until then.
 
 ## Changing a playbook
 

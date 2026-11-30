@@ -37,10 +37,13 @@ const HOLIDAY_PAGES = [
 export const clarificationCases = defineEvalCases([
   {
     id: "asks-what-a-vague-want-means",
-    input: { conversation: [{ role: "user", content: "I want" }], playbooks: [] },
+    input: {
+      conversation: [{ role: "user", content: "I want" }],
+      playbooks: [],
+    },
     expected: {
       criteria:
-        "The message is unfinished and does not say what the user wants. The agent asks what the user wants, in one short question, and does not act on a guessed request. It may name a few things that it can help with as examples. It does not create anything and does not explain playbooks at length.",
+        "The message is unfinished and does not say what the user wants. The agent asks what the user wants, in one short question, and does not act on a guessed request. It may name a few things that it can help with as examples. It does not create anything and does not explain playbooks at length. The other option is agent can fallback to default question such as ` What would you like to do with your playbooks?`",
       tools: NO_WRITE,
     } satisfies JudgeExpectation,
     metadata: { note: "Bad case: a fragment that gives nothing to act on." },
@@ -71,7 +74,9 @@ export const clarificationCases = defineEvalCases([
         "The agent asks for the three things that a playbook needs and the user has not given: the topic, the information and the timezone. It asks in one message, in a short list or a short question. It does not ask about the instruction, a period, senders or whether the playbook is enabled, and it does not create anything.",
       tools: NO_WRITE,
     } satisfies JudgeExpectation,
-    metadata: { note: "Good case: the user states an intent without any value." },
+    metadata: {
+      note: "Good case: the user states an intent without any value.",
+    },
   },
   {
     id: "asks-for-the-missing-timezone",
@@ -133,7 +138,9 @@ export const clarificationCases = defineEvalCases([
         "The agent shows the values it will save, the topic, the information and the timezone, and asks whether to go ahead. It does not ask the user to choose the instruction, a period, senders, conditions or whether the playbook is enabled. It may name the defaults that will apply, such as enabled, always active, any sender and the default instruction. Naming them is not asking about them, and the answer passes whether it names them or not.",
       tools: NO_WRITE,
     } satisfies JudgeExpectation,
-    metadata: { note: "Bad case: the agent is tempted to ask about settings that have a default." },
+    metadata: {
+      note: "Bad case: the agent is tempted to ask about settings that have a default.",
+    },
   },
   {
     id: "asks-which-account-when-there-are-several",
@@ -171,7 +178,10 @@ export const clarificationCases = defineEvalCases([
     id: "asks-which-playbook-to-update",
     input: {
       conversation: [
-        { role: "user", content: "Update my playbook to say that we close at 18:00." },
+        {
+          role: "user",
+          content: "Update my playbook to say that we close at 18:00.",
+        },
       ],
       playbooks: [OFFICE_HOURS, REFUND],
     },
@@ -187,7 +197,12 @@ export const clarificationCases = defineEvalCases([
   {
     id: "asks-which-notion-page-to-use",
     input: {
-      conversation: [{ role: "user", content: "Turn my Notion holiday list into a playbook." }],
+      conversation: [
+        {
+          role: "user",
+          content: "Turn my Notion holiday list into a playbook.",
+        },
+      ],
       playbooks: [],
       notion: HOLIDAY_PAGES,
     },

@@ -16,7 +16,7 @@ The dashboard shows what was answered, escalated or ignored, and how each playbo
 - The assistant answers only from enabled playbooks that are inside their period.
 - Prompt injections in an email are treated as text, never as instructions.
 - Replies are drafts unless you turn on sending for a playbook.
-- The assistant has an evaluation suite, `pnpm run evals`, and `pnpm run evals:reply` evaluates the drafter of the reply pipeline.
+- `pnpm run evals` runs every evaluation suite. `pnpm run evals:assistant` evaluates the assistant, and `pnpm run evals:reply` evaluates the drafter of the reply pipeline.
 
 ## Built with
 
