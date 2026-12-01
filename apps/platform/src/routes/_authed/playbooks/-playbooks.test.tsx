@@ -305,6 +305,61 @@ describe("playbooks routes", () => {
         param: { id: scheduled.id },
       });
     });
+
+    it("keeps the playbook when the user cancels the delete", async () => {
+      playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [scheduled] }, 200));
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks");
+      await user.click(await screen.findByRole("button", { name: "Delete Project status" }));
+      await user.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+      );
+
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.getByRole("link", { name: "Project status" })).toBeTruthy();
+      expect(playbooksApi[":id"].$delete).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the API refuses it", () => Promise.resolve(new Response(null, { status: 500 }))],
+      ["the request does not reach the API", () => Promise.reject(new TypeError("offline"))],
+    ])(
+      "keeps the dialog open with an error when %s",
+      async (_case, deleteResult: () => Promise<Response>) => {
+        playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [scheduled] }, 200));
+        playbooksApi[":id"].$delete.mockImplementation(deleteResult);
+        const user = userEvent.setup();
+
+        await renderApp("/playbooks");
+        await user.click(await screen.findByRole("button", { name: "Delete Project status" }));
+
+        const dialog = within(await screen.findByRole("alertdialog"));
+
+        await user.click(dialog.getByRole("button", { name: "Delete playbook" }));
+
+        expect(await dialog.findByText("Could not delete the playbook")).toBeTruthy();
+        expect(playbooksApi.$get).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("sends one delete while the first one is still running", async () => {
+      playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [scheduled] }, 200));
+      playbooksApi[":id"].$delete.mockImplementation(() => new Promise<Response>(() => {}));
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks");
+      await user.click(await screen.findByRole("button", { name: "Delete Project status" }));
+
+      const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Delete playbook",
+      });
+
+      await user.click(confirm);
+      await user.click(confirm);
+
+      expect(playbooksApi[":id"].$delete).toHaveBeenCalledOnce();
+    });
   });
 
   describe("new playbook", () => {
@@ -414,6 +469,25 @@ describe("playbooks routes", () => {
       await user.click(screen.getByRole("button", { name: "Create playbook" }));
 
       expect(await screen.findByText("Choose one of your own connected accounts")).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "Rules" }).getAttribute("data-state")).toBe("active");
+    });
+
+    it("opens the Rules tab for an email template error of the API", async () => {
+      playbooksApi.$post.mockResolvedValue(
+        jsonResponse(
+          { fieldErrors: { emailTemplateId: ["Choose one of your email templates"] } },
+          400,
+        ),
+      );
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks/new");
+      await screen.findByLabelText("Topic");
+      await chooseAccount(user);
+      await user.click(screen.getByRole("tab", { name: "Knowledge" }));
+      await user.click(screen.getByRole("button", { name: "Create playbook" }));
+
+      expect(await screen.findByText("Choose one of your email templates")).toBeTruthy();
       expect(screen.getByRole("tab", { name: "Rules" }).getAttribute("data-state")).toBe("active");
     });
   });
