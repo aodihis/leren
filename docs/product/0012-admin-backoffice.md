@@ -1,8 +1,9 @@
 # 0012. Admins see usage and pipeline health, never the content of mail
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-01
 - Affects: backoffice, users, apps/backoffice, apps/api, apps/worker
+- Superseded by: [0013](0013-admin-backoffice-without-trace-links.md)
 
 ## Context
 

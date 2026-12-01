@@ -35,7 +35,7 @@ function refuse(c: Context, refusal: AdminRefusal) {
 /**
  * Mounts the backoffice routes under `/api/admin` (decision 0076). They are the one exception to
  * scoping queries by the signed-in user, so every route sits behind `requireAdmin`, and every
- * response leaves out what product decision 0012 keeps from admins.
+ * response leaves out what product decision 0013 keeps from admins.
  */
 export function createAdminRouter(
   auth: Auth,

@@ -19,7 +19,7 @@ type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 type Target = { id: string; email: string };
 
-/** Who acts on whom. An admin never acts on their own account (product decision 0012). */
+/** Who acts on whom. An admin never acts on their own account (product decision 0013). */
 export type AdminActionInput = { adminUserId: string; userId: string };
 
 /** Why an admin action did not run: the target is missing, or is the admin. */
@@ -27,7 +27,7 @@ export type AdminRefusal = { status: "not_found" } | { status: "self" };
 
 const DONE = { status: "done" } as const;
 
-/** The columns of a user that an admin may see (product decision 0012). */
+/** The columns of a user that an admin may see (product decision 0013). */
 const USER_COLUMNS = {
   id: users.id,
   email: users.email,

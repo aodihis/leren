@@ -4,11 +4,6 @@ import type { api } from "../api/api-client";
 
 type Emails = InferResponseType<typeof api.api.admin.overview.$get, 200>["emails"];
 
-type Playbook = InferResponseType<
-  (typeof api.api.admin.users)[":id"]["$get"],
-  200
->["playbooks"][number];
-
 /** How each status of an email is named in the backoffice. */
 export const STATUS_LABELS = {
   received: "Received",
@@ -27,10 +22,3 @@ export const OUTCOME_LABELS = {
   escalate: "Escalated",
   ignore: "Ignored",
 } as const satisfies Record<keyof Emails["byOutcome"], string>;
-
-/** The status of a playbook's period, which decides whether the pipeline may use it. */
-export const PERIOD_LABELS = {
-  scheduled: "Scheduled",
-  active: "Active",
-  expired: "Expired",
-} as const satisfies Record<Playbook["periodStatus"], string>;

@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_admin/pipelines")({
 
 /**
  * The emails that are waiting or in progress across all users, and the failed emails grouped by
- * reason. Emails are named by their id only, so an admin never sees their content (0012).
+ * reason. Emails are named by their id only, so an admin never sees their content (0013).
  */
 function PipelinesPage() {
   const { inProgress, inProgressTotal, failures } = Route.useLoaderData();

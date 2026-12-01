@@ -50,7 +50,7 @@ export const Route = createFileRoute("/_admin/users/")({
 
 /**
  * Every user, newest first, with how much they use Leren. The search and the page are in the
- * address, so a view survives a reload. Admins see counts only (product decision 0012).
+ * address, so a view survives a reload. Admins see counts only (product decision 0013).
  */
 function UsersPage() {
   const { users, total } = Route.useLoaderData();

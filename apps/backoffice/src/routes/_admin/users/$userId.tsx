@@ -45,7 +45,7 @@ import { useForm, useWatch } from "react-hook-form";
 
 import { api } from "../../../modules/api/api-client";
 import { Stat } from "../../../modules/layout/components/stat";
-import { OUTCOME_LABELS, PERIOD_LABELS } from "../../../modules/pipelines/labels";
+import { OUTCOME_LABELS } from "../../../modules/pipelines/labels";
 import { UserStatusBadge } from "../../../modules/users/components/user-status-badge";
 import { formatTime } from "../../../modules/users/format-time";
 
@@ -90,6 +90,13 @@ function BackLink() {
 
 type PlaybookStats = User["playbooks"][number];
 
+/** The status of a playbook's period, which decides whether the pipeline may use it. */
+const PERIOD_LABELS = {
+  scheduled: "Scheduled",
+  active: "Active",
+  expired: "Expired",
+} as const satisfies Record<PlaybookStats["periodStatus"], string>;
+
 /**
  * A playbook's period as its first and last day in the playbook's time zone, which is the zone its
  * user set the period in, or "Always" when it has neither bound.
@@ -130,7 +137,7 @@ type OpenDialog = "none" | "ban" | "unban" | "sign-out" | "delete";
 
 /**
  * One user: their profile, usage and mailboxes, and the actions an admin can take. An admin cannot
- * act on their own account, so their own page has no actions (product decision 0012).
+ * act on their own account, so their own page has no actions (product decision 0013).
  */
 function UserPage() {
   const user = Route.useLoaderData();

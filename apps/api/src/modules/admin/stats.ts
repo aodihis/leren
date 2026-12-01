@@ -179,7 +179,7 @@ export async function getPipelines(db: Db, now = new Date()) {
 
 /**
  * The playbooks of a user with their period status, how often the reply pipeline used each one,
- * when it last did, and the outcomes of those emails. Only the topic is shown, never the text (0012).
+ * when it last did, and the outcomes of those emails. Only the topic is shown, never the text (0013).
  */
 export async function listPlaybookStats(db: Db, userId: string, now = new Date()) {
   const used = db

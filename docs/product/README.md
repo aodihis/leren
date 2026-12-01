@@ -12,4 +12,5 @@ The `Affects` field lists the product areas and the apps or packages involved.
 - [0006 A partly answered email is answered, and the questions left out are recorded](0006-a-partly-answered-email-is-answered.md)
 - [0010 The assistant may set the reply mode of a playbook](0010-assistant-may-set-the-reply-mode.md)
 - [0011 A message to the user in To is always considered](0011-messages-to-the-user-in-to-are-always-answered.md)
-- [0012 Admins see usage and pipeline health, never the content of mail](0012-admin-backoffice.md)
+- [0012 Admins see usage and pipeline health, never the content of mail](0012-admin-backoffice.md) (superseded)
+- [0013 Admins see usage and pipeline health, never the content of mail, and failures without traces](0013-admin-backoffice-without-trace-links.md)
