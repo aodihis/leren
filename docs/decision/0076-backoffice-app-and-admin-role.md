@@ -12,7 +12,7 @@ Leren has no admin. Every route is scoped to the signed-in user, so nobody can s
 
 ### Roles and bans
 
-- Better Auth's `admin` plugin stores the role and the ban. Migration `0024_admin_role_and_audit_log` adds `role` (default `user`), `banned`, `ban_reason` and `ban_expires` to `users`, and `impersonated_by` to `sessions` because the plugin requires it.
+- Better Auth's `admin` plugin stores the role and the ban. Migration `0025_admin_role_and_audit_log` adds `role` (default `user`), `banned`, `ban_reason` and `ban_expires` to `users`, and `impersonated_by` to `sessions` because the plugin requires it.
 - The plugin refuses a new session to a banned user. Its own HTTP routes under `/api/auth/admin/*` answer `404`, so impersonation, role changes and password routes are not reachable. Admin actions go only through the API's admin module.
 - The admin role is granted only by the command `pnpm admin:create <email>`, which creates the user when it does not exist. There is no route that changes a role.
 

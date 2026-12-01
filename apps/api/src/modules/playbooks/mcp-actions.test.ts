@@ -141,9 +141,7 @@ describe("playbook MCP actions", () => {
         usable: true,
         startsAt: null,
         endsAt: null,
-        conditions: [
-          { channel: "email", senderMode: "any", replyWhenTo: true, channelAccountId: accountId },
-        ],
+        conditions: [{ channel: "email", senderMode: "any", channelAccountId: accountId }],
       });
       expect(requestIndex).toHaveBeenCalledWith(created.id);
     });
@@ -221,7 +219,7 @@ describe("playbook MCP actions", () => {
       })) as Saved;
 
       expect(created.data).toMatchObject({
-        conditions: [{ channel: "email", senderMode: "allowlist", replyWhenTo: true }],
+        conditions: [{ channel: "email", senderMode: "allowlist" }],
       });
     });
 
@@ -272,6 +270,17 @@ describe("playbook MCP actions", () => {
       expect(updated.data).toMatchObject({
         conditions: [{ channel: "email", senderMode: "allowlist", replyMode: "send" }],
       });
+    });
+
+    it("sets the reply mode that the caller names", async () => {
+      const created = await newPlaybook();
+
+      const updated = (await run(actions.updatePlaybook, userId, {
+        playbookId: created.id,
+        conditions: [{ channel: "email", replyMode: "send" }],
+      })) as Saved;
+
+      expect(updated.data).toMatchObject({ conditions: [{ channel: "email", replyMode: "send" }] });
     });
 
     it("rejects a change that makes the playbook invalid and keeps the stored text", async () => {

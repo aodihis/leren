@@ -20,7 +20,6 @@ const playbook: Playbook = {
       channel: "email",
       senderMode: "allowlist",
       senderAllowlist: ["boss@acme.com", "@partner.org"],
-      replyWhenTo: true,
       replyWhenCc: false,
       replyWhenBcc: false,
       requireSoleRecipient: false,

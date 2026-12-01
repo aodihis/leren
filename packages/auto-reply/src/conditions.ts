@@ -13,7 +13,6 @@ export type ThreadMode = "new" | "reply" | "both";
 export interface EmailConditions {
   senderMode: SenderMode;
   senderAllowlist: readonly string[];
-  replyWhenTo: boolean;
   replyWhenCc: boolean;
   replyWhenBcc: boolean;
   requireSoleRecipient: boolean;
@@ -133,7 +132,8 @@ function findHardSkip(conditions: EmailConditions, email: EmailFacts): SkipReaso
 
 /**
  * Checks the recipient conditions: whether the user's role is answered and, for the To role,
- * whether the user must be the only recipient. Returns the reason for skipping, or `null`.
+ * whether the user must be the only recipient. The To role is always answered (product decision
+ * 0011). Returns the reason for skipping, or `null`.
  */
 function findRecipientSkip(
   conditions: EmailConditions,
@@ -141,7 +141,7 @@ function findRecipientSkip(
   role: RecipientRole,
 ): SkipReason | null {
   const allowedByRole = {
-    to: conditions.replyWhenTo,
+    to: true,
     cc: conditions.replyWhenCc,
     bcc: conditions.replyWhenBcc,
   }[role];
