@@ -11,6 +11,7 @@ const USAGE = `Usage: leren <command> [options]
 Commands:
   admin create <email> [--first-name <name>] [--last-name <name>]
       Makes <email> a backoffice admin, and creates the user when it does not exist.
+      The names apply only to a new user.
   admin grant <email>
       Makes an existing user a backoffice admin. Fails when no user has <email>.
 
@@ -20,6 +21,10 @@ Locally: pnpm cli <command>. In the production image: node dist/cli.js <command>
 class UsageError extends Error {}
 
 type Options = { "first-name"?: string | undefined; "last-name"?: string | undefined };
+
+function hasNames(options: Options): boolean {
+  return options["first-name"] !== undefined || options["last-name"] !== undefined;
+}
 
 type Command = (db: Db, email: string, options: Options) => Promise<string>;
 
@@ -37,9 +42,17 @@ const COMMANDS: Record<string, Command> = {
       unchanged: `${email} is already an admin. Nothing changed.`,
     };
 
-    return messages[result.outcome];
+    const namesIgnored = result.outcome !== "created" && hasNames(options);
+
+    return namesIgnored
+      ? `${messages[result.outcome]} The user already existed, so the names were not changed.`
+      : messages[result.outcome];
   },
-  "admin grant": async (db, email) => {
+  "admin grant": async (db, email, options) => {
+    if (hasNames(options)) {
+      throw new UsageError(`"admin grant" does not take --first-name or --last-name.\n\n${USAGE}`);
+    }
+
     const result = await grantAdmin(db, email);
 
     if (!result) {

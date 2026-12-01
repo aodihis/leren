@@ -1,6 +1,6 @@
 # Frontend rules
 
-Applies to `apps/platform` and `apps/backoffice` ([0076](../decision/0076-backoffice-app-and-admin-role.md)). Background: [0002](../decision/0002-frontend-module-driven-structure.md).
+Applies to `apps/platform`. Background: [0002](../decision/0002-frontend-module-driven-structure.md).
 
 ## Structure
 
