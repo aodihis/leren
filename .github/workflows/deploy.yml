@@ -60,6 +60,7 @@ jobs:
     needs: publish
     permissions:
       contents: read
+      packages: read
 
     env:
       APP_DOMAIN: ${{ vars.APP_DOMAIN }}
