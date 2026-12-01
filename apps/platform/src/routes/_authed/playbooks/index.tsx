@@ -15,6 +15,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api } from "../../../modules/api/api-client";
+import { DeleteDialog } from "../../../modules/layout/components/delete-dialog";
 import { PlaybookStatusBadge } from "../../../modules/playbooks/components/playbook-status-badge";
 import { getPlaybookStatus, hasNoMailbox } from "../../../modules/playbooks/status";
 import { loadChannelAccounts } from "../../../modules/channels/load-channel-accounts";
@@ -81,6 +82,7 @@ function PlaybooksPage() {
   const { playbooks, activeAccountIds } = Route.useLoaderData();
   const router = useRouter();
   const [failure, setFailure] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Playbook | null>(null);
 
   async function handleToggle(playbook: Playbook) {
     const enabled = !playbook.enabled;
@@ -109,14 +111,11 @@ function PlaybooksPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    const response = await api.api.playbooks[":id"].$delete({ param: { id } });
-
-    setFailure(response.ok ? null : "Could not delete the playbook");
-
-    if (response.ok) {
-      await router.invalidate();
-    }
+  async function handleDeleted() {
+    setDeleting(null);
+    setFailure(null);
+    toast.success("Playbook deleted");
+    await router.invalidate();
   }
 
   return (
@@ -200,7 +199,7 @@ function PlaybooksPage() {
                     variant="outline"
                     size="sm"
                     aria-label={`Delete ${playbook.topic}`}
-                    onClick={() => handleDelete(playbook.id)}
+                    onClick={() => setDeleting(playbook)}
                   >
                     Delete
                   </Button>
@@ -209,6 +208,17 @@ function PlaybooksPage() {
             ))}
           </TableBody>
         </Table>
+      )}
+      {deleting && (
+        <DeleteDialog
+          title={`Delete ${deleting.topic}?`}
+          description="The assistant stops using this playbook. This cannot be undone."
+          confirmLabel="Delete playbook"
+          failureMessage="Could not delete the playbook"
+          onDelete={() => api.api.playbooks[":id"].$delete({ param: { id: deleting.id } })}
+          onClose={() => setDeleting(null)}
+          onDeleted={handleDeleted}
+        />
       )}
     </div>
   );

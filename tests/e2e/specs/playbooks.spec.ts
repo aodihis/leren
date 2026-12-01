@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { signInAsNewUser } from "../support/auth";
-import { seedChannelAccount } from "../support/seed";
+import { seedChannelAccount, seedEmailTemplate } from "../support/seed";
 
 /**
  * Registers a new user who has an email account connected, because a playbook that is enabled has to
@@ -16,7 +16,7 @@ async function signInWithAccount(page: Page): Promise<string> {
   return email;
 }
 
-type PlaybookOptions = { startsAt?: string; endsAt?: string };
+type PlaybookOptions = { startsAt?: string; endsAt?: string; emailTemplate?: string };
 
 async function createPlaybook(
   page: Page,
@@ -30,6 +30,10 @@ async function createPlaybook(
 
   await page.getByRole("tab", { name: "Rules" }).click();
   await page.getByLabel("Email account").selectOption({ label: account });
+
+  if (options.emailTemplate) {
+    await page.getByLabel("Email template").selectOption({ label: options.emailTemplate });
+  }
 
   if (options.startsAt) {
     await page.getByLabel("Starts").fill(options.startsAt);
@@ -100,11 +104,62 @@ test("saves an edited playbook and keeps it enabled", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("deletes a playbook", async ({ page }) => {
+test("deletes a playbook after the user confirms", async ({ page }) => {
   const account = await signInWithAccount(page);
 
   await createPlaybook(page, account, "Opening hours");
   await page.getByRole("button", { name: "Delete Opening hours" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete playbook" }).click();
 
   await expect(page.getByText(/You have no playbooks yet/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(/You have no playbooks yet/)).toBeVisible();
+});
+
+test("keeps a playbook when the delete is cancelled", async ({ page }) => {
+  const account = await signInWithAccount(page);
+
+  await createPlaybook(page, account, "Opening hours");
+  await page.getByRole("button", { name: "Delete Opening hours" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole("row", { name: /Opening hours/ })).toBeVisible();
+});
+
+test("saves the email template chosen on the Rules tab", async ({ page }) => {
+  const account = await signInWithAccount(page);
+
+  await seedEmailTemplate(account, "Signature");
+  await createPlaybook(page, account, "Opening hours", { emailTemplate: "Signature" });
+
+  await page.getByRole("link", { name: "Opening hours" }).click();
+  await page.getByRole("tab", { name: "Rules" }).click();
+
+  await expect(page.getByLabel("Email template").locator("option:checked")).toHaveText("Signature");
+});
+
+test("names the playbooks that use an email template before deleting it", async ({ page }) => {
+  const account = await signInWithAccount(page);
+
+  await seedEmailTemplate(account, "Signature");
+  await createPlaybook(page, account, "Opening hours", { emailTemplate: "Signature" });
+
+  await page.goto("/profile?tab=email-templates");
+  await page.getByRole("button", { name: "Delete Signature" }).click();
+
+  const dialog = page.getByRole("alertdialog");
+
+  await expect(dialog.getByRole("listitem")).toHaveText(["Opening hours"]);
+  await dialog.getByRole("button", { name: "Delete email template" }).click();
+  await expect(page.getByText("You have no email templates yet.")).toBeVisible();
+
+  await page.goto("/playbooks");
+  await page.getByRole("link", { name: "Opening hours" }).click();
+  await page.getByRole("tab", { name: "Rules" }).click();
+
+  await expect(page.getByLabel("Email template").locator("option:checked")).toHaveText("None");
 });

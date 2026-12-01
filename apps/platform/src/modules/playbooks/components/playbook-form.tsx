@@ -68,7 +68,7 @@ const ERROR_FIELDS = {
   endsAt: { field: "endsAt", tab: null },
   conditions: { field: "email.senderAllowlist", tab: "rules" },
   channelAccountId: { field: "email.channelAccountId", tab: "rules" },
-  emailTemplateId: { field: "emailTemplateId", tab: "knowledge" },
+  emailTemplateId: { field: "emailTemplateId", tab: "rules" },
 } as const;
 
 const ACCOUNT_REQUIRED =
@@ -257,37 +257,6 @@ export function PlaybookForm({ playbook, accounts = [], emailTemplates = [] }: P
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="emailTemplateId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email template</FormLabel>
-                        <FormControl>
-                          <NativeSelect className="w-full" {...field}>
-                            <NativeSelectOption value="">None</NativeSelectOption>
-                            {field.value &&
-                              !emailTemplates.some(({ id }) => id === field.value) && (
-                                <NativeSelectOption value={field.value}>
-                                  Current email template
-                                </NativeSelectOption>
-                              )}
-                            {emailTemplates.map((emailTemplate) => (
-                              <NativeSelectOption key={emailTemplate.id} value={emailTemplate.id}>
-                                {emailTemplate.name}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        </FormControl>
-                        <FormDescription>
-                          The frame that wraps the replies of this playbook. Write email templates
-                          in your profile. A reply that uses several playbooks is wrapped only when
-                          they all choose the same one.
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                 </div>
               </TabsContent>
               <TabsContent value="rules" className="space-y-6">
@@ -469,6 +438,45 @@ export function PlaybookForm({ playbook, accounts = [], emailTemplates = [] }: P
                     name="email.skipBulkMail"
                     label="Skip mailing lists and automatic messages"
                     description="Never reply to newsletters, list mail or messages sent by a machine."
+                  />
+                </div>
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="text-title-sm font-semibold">Reply format</h2>
+                    <p className="text-body-sm text-ink-muted">
+                      How the replies of this playbook look.
+                    </p>
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="emailTemplateId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email template</FormLabel>
+                        <FormControl>
+                          <NativeSelect className="w-full" {...field}>
+                            <NativeSelectOption value="">None</NativeSelectOption>
+                            {field.value &&
+                              !emailTemplates.some(({ id }) => id === field.value) && (
+                                <NativeSelectOption value={field.value}>
+                                  Current email template
+                                </NativeSelectOption>
+                              )}
+                            {emailTemplates.map((emailTemplate) => (
+                              <NativeSelectOption key={emailTemplate.id} value={emailTemplate.id}>
+                                {emailTemplate.name}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                        </FormControl>
+                        <FormDescription>
+                          The frame that wraps the replies of this playbook. Write email templates
+                          in your profile. A reply that uses several playbooks is wrapped only when
+                          they all choose the same one.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
                 </div>
               </TabsContent>
