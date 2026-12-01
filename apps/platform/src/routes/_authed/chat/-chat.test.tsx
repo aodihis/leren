@@ -215,6 +215,39 @@ describe("chat page", () => {
     expect(screen.getAllByText("Which rules exist?")).toHaveLength(1);
   });
 
+  it("keeps checking after a reload that still lists the chat as running", async () => {
+    const question = { role: "user", content: "Which rules exist?" };
+    const runningOnCall = new Set([1, 3]);
+
+    assistantApi.$get.mockImplementation(async () => {
+      const running = runningOnCall.has(assistantApi.$get.mock.calls.length);
+
+      return Response.json({
+        available: true,
+        conversations: [
+          { ...history[0], running },
+          { ...history[1], running: false },
+        ],
+      });
+    });
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json(
+        assistantApi.$get.mock.calls.length >= 4
+          ? {
+              messages: [question, { role: "assistant", content: "There are two." }],
+              running: false,
+              runStatusKnown: true,
+            }
+          : { messages: [question], running: true, runStatusKnown: true },
+      ),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+
+    expect(await screen.findByText("There are two.", {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  }, 15000);
+
   it("shows the answer of a running chat that the history does not list as running", async () => {
     const question = { role: "user", content: "Which rules exist?" };
     const conversation = assistantApi.conversations[":sessionId"].$get;

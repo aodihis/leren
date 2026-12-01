@@ -7,8 +7,8 @@ const POLL_INTERVAL_MS = 2000;
 
 /**
  * While the conversations in `runningIds` run on the server, checks the history every two seconds
- * and reloads the route data once when one of them has ended, so the page shows its answer. A
- * reload that fails is retried on the next check.
+ * and reloads the route data whenever one of them is no longer running. A failed reload is retried
+ * on the next check, and polling ends when the running set changes.
  */
 export function useRefreshWhenRunsEnd(runningIds: readonly string[]) {
   const router = useRouter();
@@ -40,7 +40,6 @@ export function useRefreshWhenRunsEnd(runningIds: readonly string[]) {
 
         if (!state.stopped && watched.split(",").some((id) => !stillRunning.has(id))) {
           await router.invalidate();
-          state.stopped = true;
         }
       } catch {
         return;
