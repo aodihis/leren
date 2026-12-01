@@ -6,9 +6,16 @@ import { validate } from "../../validation";
 import { requireAdmin } from "../auth/middleware";
 import type { AdminVariables } from "../auth/middleware";
 import type { Auth } from "../auth/service";
-import { banBodySchema, deleteBodySchema, listUsersQuerySchema, userParamsSchema } from "./schema";
+import {
+  banBodySchema,
+  deleteBodySchema,
+  listUsersQuerySchema,
+  pageQuerySchema,
+  userParamsSchema,
+} from "./schema";
 import { banUser, deleteUser, getUser, listUsers, signOutUser, unbanUser } from "./service";
 import type { AdminActionInput, AdminRefusal } from "./service";
+import { getOverview, getPipelines, listAuditLog } from "./stats";
 
 type AdminContext = Context<{ Variables: AdminVariables }>;
 
@@ -28,7 +35,7 @@ function refuse(c: Context, refusal: AdminRefusal) {
 /**
  * Mounts the backoffice routes under `/api/admin` (decision 0076). They are the one exception to
  * scoping queries by the signed-in user, so every route sits behind `requireAdmin`, and every
- * response leaves out what product decision 0012 keeps from admins.
+ * response leaves out what product decision 0013 keeps from admins.
  */
 export function createAdminRouter(
   auth: Auth,
@@ -37,6 +44,15 @@ export function createAdminRouter(
 ) {
   return new Hono<{ Variables: AdminVariables }>()
     .use("/api/admin/*", requireAdmin(auth))
+    .get("/api/admin/overview", async (c) => {
+      return c.json(await getOverview(db), 200);
+    })
+    .get("/api/admin/pipelines", async (c) => {
+      return c.json(await getPipelines(db), 200);
+    })
+    .get("/api/admin/audit-log", validate("query", pageQuerySchema), async (c) => {
+      return c.json(await listAuditLog(db, c.req.valid("query")), 200);
+    })
     .get("/api/admin/users", validate("query", listUsersQuerySchema), async (c) => {
       return c.json(await listUsers(db, c.req.valid("query")), 200);
     })

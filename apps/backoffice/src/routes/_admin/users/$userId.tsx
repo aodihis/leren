@@ -44,6 +44,8 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { api } from "../../../modules/api/api-client";
+import { Stat } from "../../../modules/layout/components/stat";
+import { OUTCOME_LABELS } from "../../../modules/pipelines/labels";
 import { UserStatusBadge } from "../../../modules/users/components/user-status-badge";
 import { formatTime } from "../../../modules/users/format-time";
 
@@ -86,6 +88,39 @@ function BackLink() {
   );
 }
 
+type PlaybookStats = User["playbooks"][number];
+
+/** The status of a playbook's period, which decides whether the pipeline may use it. */
+const PERIOD_LABELS = {
+  scheduled: "Scheduled",
+  active: "Active",
+  expired: "Expired",
+} as const satisfies Record<PlaybookStats["periodStatus"], string>;
+
+/**
+ * A playbook's period as its first and last day in the playbook's time zone, which is the zone its
+ * user set the period in, or "Always" when it has neither bound.
+ */
+function formatPeriod({ startsAt, endsAt, timezone }: PlaybookStats): string {
+  if (!startsAt && !endsAt) {
+    return "Always";
+  }
+
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: timezone });
+  const format = (value: string | null) => (value ? day.format(new Date(value)) : "Open");
+
+  return `${format(startsAt)} – ${format(endsAt)}`;
+}
+
+/** The outcomes of the emails that used a playbook, such as "2 answered, 1 escalated". */
+function formatOutcomes(byOutcome: PlaybookStats["byOutcome"]): string {
+  const parts = (Object.keys(OUTCOME_LABELS) as (keyof typeof OUTCOME_LABELS)[])
+    .filter((outcome) => byOutcome[outcome])
+    .map((outcome) => `${byOutcome[outcome]} ${OUTCOME_LABELS[outcome].toLowerCase()}`);
+
+  return parts.length > 0 ? parts.join(", ") : "—";
+}
+
 /**
  * Sends a request and returns `null` when it does not reach the server, so a dialog shows an error
  * instead of staying busy.
@@ -102,7 +137,7 @@ type OpenDialog = "none" | "ban" | "unban" | "sign-out" | "delete";
 
 /**
  * One user: their profile, usage and mailboxes, and the actions an admin can take. An admin cannot
- * act on their own account, so their own page has no actions (product decision 0012).
+ * act on their own account, so their own page has no actions (product decision 0013).
  */
 function UserPage() {
   const user = Route.useLoaderData();
@@ -157,7 +192,7 @@ function UserPage() {
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-3 gap-4">
-              <Stat label="Playbooks" value={user.playbooks} />
+              <Stat label="Playbooks" value={user.playbooks.length} />
               <Stat label="Emails" value={user.emails} />
               <Stat label="Failed emails" value={user.failedEmails} />
               <Stat label="Mailboxes" value={user.mailboxes.length} />
@@ -192,6 +227,53 @@ function UserPage() {
                     <TableCell>{mailbox.status === "active" ? "Active" : "Revoked"}</TableCell>
                     <TableCell className="text-ink-muted">
                       {formatTime(mailbox.createdAt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-title-sm">Playbooks</CardTitle>
+          <CardDescription>
+            How often the reply pipeline used each playbook, and what it decided. Only the topic is
+            shown.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {user.playbooks.length === 0 ? (
+            <p className="text-body-sm text-ink-muted">No playbook yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Topic</TableHead>
+                  <TableHead>State</TableHead>
+                  <TableHead>Period</TableHead>
+                  <TableHead className="text-right">Uses</TableHead>
+                  <TableHead>Outcomes</TableHead>
+                  <TableHead>Last used</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {user.playbooks.map((playbook) => (
+                  <TableRow key={playbook.id}>
+                    <TableCell className="max-w-56 truncate font-medium">
+                      {playbook.topic}
+                    </TableCell>
+                    <TableCell>
+                      {playbook.enabled ? PERIOD_LABELS[playbook.periodStatus] : "Off"}
+                    </TableCell>
+                    <TableCell className="text-ink-muted">{formatPeriod(playbook)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{playbook.uses}</TableCell>
+                    <TableCell className="text-ink-muted">
+                      {formatOutcomes(playbook.byOutcome)}
+                    </TableCell>
+                    <TableCell className="text-ink-muted">
+                      {formatTime(playbook.lastUsedAt)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -259,20 +341,6 @@ function UserPage() {
         />
       )}
       {dialog === "delete" && <DeleteDialog user={user} onClose={close} />}
-    </div>
-  );
-}
-
-interface StatProps {
-  label: string;
-  value: number;
-}
-
-function Stat({ label, value }: StatProps) {
-  return (
-    <div>
-      <dt className="text-body-sm text-ink-muted">{label}</dt>
-      <dd className="text-title font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }

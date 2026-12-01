@@ -11,6 +11,8 @@ export {
 export type { EmailReceivedMessage, InboundEmail, RecordResult } from "./record";
 
 export {
+  IN_PROGRESS_STATUSES,
+  STUCK_AFTER_MILLISECONDS,
   canTransition,
   deleteUnhandledMessage,
   redactMessageText,

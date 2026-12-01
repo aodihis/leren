@@ -195,12 +195,19 @@ describe("admin API", () => {
     await database.drop();
   });
 
-  it("refuses a user who is not an admin", async () => {
+  it.each([
+    "/api/admin/users",
+    "/api/admin/overview",
+    "/api/admin/pipelines",
+    "/api/admin/audit-log",
+  ])("refuses %s to a user who is not an admin, and serves it to an admin", async (path) => {
     const { cookie } = await signIn("plain@example.com");
 
-    const response = await send("GET", "/api/admin/users", undefined, { cookie });
+    const refused = await send("GET", path, undefined, { cookie });
+    const served = await asAdmin("GET", path);
 
-    expect(response.status).toBe(403);
+    expect(refused.status).toBe(403);
+    expect(served.status).toBe(200);
   });
 
   describe("users list", () => {
@@ -272,6 +279,16 @@ describe("admin API", () => {
             provider: "google",
             status: "active",
             createdAt: expect.any(String),
+          },
+        ],
+        playbooks: [
+          {
+            id: expect.any(String),
+            topic: "Refunds",
+            enabled: true,
+            periodStatus: "active",
+            uses: 0,
+            lastUsedAt: null,
           },
         ],
         activeSessions: 1,

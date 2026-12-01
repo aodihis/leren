@@ -4,6 +4,8 @@ import * as schema from "./schema";
 
 export * from "./bans";
 
+export * from "./playbooks";
+
 export * from "./schema";
 
 /**

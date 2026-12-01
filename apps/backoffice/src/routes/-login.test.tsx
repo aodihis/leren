@@ -11,12 +11,15 @@ const authClient = vi.hoisted(() => ({
 
 const usersApi = vi.hoisted(() => ({ $get: vi.fn() }));
 
+const overviewApi = vi.hoisted(() => ({ $get: vi.fn() }));
+
 vi.mock("../modules/auth/auth-client", () => ({ authClient }));
 
 vi.mock("../modules/api/api-client", () => ({
-  api: { api: { admin: { users: usersApi } } },
+  api: { api: { admin: { users: usersApi, overview: overviewApi } } },
 }));
 
+import { OVERVIEW } from "../fixtures";
 import { renderApp } from "../testing";
 
 const ADMIN_SESSION = {
@@ -31,6 +34,7 @@ describe("backoffice sign-in", () => {
     usersApi.$get.mockImplementation(async () =>
       Response.json({ users: [], total: 0, page: 1, pageSize: 25 }),
     );
+    overviewApi.$get.mockImplementation(async () => Response.json(OVERVIEW));
   });
 
   it("sends a visitor without a session to the sign-in page", async () => {
@@ -56,7 +60,7 @@ describe("backoffice sign-in", () => {
     ).toBeTruthy();
   });
 
-  it("opens the users list after a valid code", async () => {
+  it("opens the overview after a valid code", async () => {
     const user = userEvent.setup();
 
     authClient.emailOtp.sendVerificationOtp.mockResolvedValue({ error: null });
@@ -72,8 +76,8 @@ describe("backoffice sign-in", () => {
     await user.click(screen.getByRole("button", { name: "Send code" }));
     await user.type(await screen.findByLabelText("Sign-in code"), "123456");
 
-    expect(await screen.findByRole("heading", { name: "Users" })).toBeTruthy();
-    expect(router.state.location.pathname).toBe("/users");
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("shows the error of an invalid code", async () => {

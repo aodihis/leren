@@ -2,11 +2,17 @@ import { z } from "zod";
 
 const MAX_PAGE_SIZE = 100;
 
-/** The search and the page of the users list. `page` counts from 1. */
-export const listUsersQuerySchema = z.object({
-  search: z.string().trim().max(320).optional(),
+/** A page of a list. `page` counts from 1. */
+export const pageQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+});
+
+export type PageQuery = z.infer<typeof pageQuerySchema>;
+
+/** The search and the page of the users list. */
+export const listUsersQuerySchema = pageQuerySchema.extend({
+  search: z.string().trim().max(320).optional(),
 });
 
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
