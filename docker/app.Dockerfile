@@ -1,7 +1,7 @@
 # The image of the API and the worker (decision 0056). The first stage builds the bundles and the
 # second stage copies only the build output, so the image holds no source, no development
 # dependencies and no `node_modules`. The container command selects the process: `dist/api.js`,
-# `dist/worker.js` or, for a one-off run, `dist/migrate.js`.
+# `dist/worker.js`, or for a one-off run `dist/migrate.js` or the operator command line `dist/cli.js`.
 FROM node:24-slim AS build
 
 RUN corepack enable

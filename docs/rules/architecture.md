@@ -29,5 +29,6 @@ docs/       decisions and rules
 - [0005 RabbitMQ for background queues](../decision/0005-rabbitmq-for-queues.md)
 - [0012 Worker module-driven structure](../decision/0012-worker-module-driven-structure.md)
 - [0017 Hono RPC for API types](../decision/0017-hono-rpc-for-api-types.md)
+- [0076 Backoffice app and admin role](../decision/0076-backoffice-app-and-admin-role.md)
 
 See also [backend](backend.md), [frontend](frontend.md), [packages](packages.md) and [general](general.md).
