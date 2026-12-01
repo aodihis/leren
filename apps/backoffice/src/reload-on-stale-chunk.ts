@@ -24,14 +24,13 @@ export function reloadOnStaleChunk(
       return;
     }
 
-    event.preventDefault();
-
     try {
       window.sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
     } catch {
       return;
     }
 
+    event.preventDefault();
     reload();
   };
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a deploy on the host (decision 0078): pulls the images of one commit, migrates the database,
+# Runs a deploy on the host (decision 0083): pulls the images of one commit, migrates the database,
 # starts the stack and removes old images. It reads the GHCR token from stdin and logs in with a
 # Docker config of its own, deleted on exit, so the token never stays on the host and the host's own
 # registry logins are left alone. That config links the host's CLI plugins and contexts, so Compose

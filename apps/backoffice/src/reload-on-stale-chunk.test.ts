@@ -44,4 +44,18 @@ describe("reloading on a stale chunk", () => {
 
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it("lets the error surface when the reload time cannot be stored", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+
+    const reload = vi.fn();
+
+    cleanups.push(reloadOnStaleChunk(reload));
+
+    expect(failChunk().defaultPrevented).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
 });
