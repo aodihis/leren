@@ -9,7 +9,7 @@ Leren is an AI email assistant for people whose inbox fills up while they are aw
 3. **Leren handles the mail.** Each new email is checked against your rules, classified, and matched to the playbooks that cover it. The reply is written only from your playbooks, so it does not invent facts.
 4. **You stay in control.** By default the reply is saved as a draft in your own mailbox, in the right thread, and you edit and send it. A playbook can instead send replies on its own. An email that no playbook covers is escalated to you with the reason.
 
-The dashboard shows what was answered, escalated or ignored, and how each playbook performs. An optional assistant chat can look up, suggest and edit playbooks for you, but it cannot send mail or change a reply mode.
+The dashboard shows what was answered, escalated or ignored, and how each playbook performs. An optional assistant chat can look up, suggest and edit playbooks for you, but it cannot send mail, and it switches a playbook to sending only when you ask.
 
 ## What keeps it safe
 

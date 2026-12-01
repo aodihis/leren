@@ -1,3 +1,4 @@
+import { toast } from "@leren/ui";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
@@ -28,10 +29,26 @@ vi.stubGlobal(
 );
 
 /**
- * Unmounts the components that a test rendered, so that the next test starts with an empty
- * document. Testing Library registers this itself only when the runner exposes global hooks, and
- * this repository's Vitest configuration does not.
+ * The toaster reads the colour scheme with `matchMedia`, and jsdom does not implement it. This
+ * query never matches and never changes, which is what a browser reports for a light scheme.
+ */
+window.matchMedia = (query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  dispatchEvent: () => false,
+});
+
+/**
+ * Unmounts the rendered components after each test, because Testing Library registers this only
+ * when the runner exposes global hooks. It also dismisses the toasts, which live in a store outside
+ * React, so that the next toaster does not show them again.
  */
 afterEach(() => {
   cleanup();
+  toast.dismiss();
 });

@@ -9,6 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  toast,
 } from "@leren/ui";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -103,6 +104,7 @@ function PlaybooksPage() {
     setFailure(response.ok ? null : failed);
 
     if (response.ok) {
+      toast.success(`Playbook ${enabled ? "enabled" : "disabled"}`);
       await router.invalidate();
     }
   }
@@ -147,11 +149,12 @@ function PlaybooksPage() {
           <TableBody>
             {playbooks.map((playbook) => (
               <TableRow key={playbook.id}>
-                <TableCell className="font-medium">
+                <TableCell className="min-w-48 font-medium whitespace-normal">
                   <Link
                     to="/playbooks/$playbookId"
                     params={{ playbookId: playbook.id }}
-                    className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    title={playbook.topic}
+                    className="line-clamp-2 rounded-sm break-words underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {playbook.topic}
                   </Link>
@@ -170,7 +173,9 @@ function PlaybooksPage() {
                     ) : null}
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{describePeriod(playbook)}</TableCell>
+                <TableCell className="min-w-40 whitespace-normal text-muted-foreground">
+                  {describePeriod(playbook)}
+                </TableCell>
                 <TableCell className="space-x-2 text-right">
                   {hasEnded(playbook) ? (
                     <Button asChild variant="outline" size="sm">

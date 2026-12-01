@@ -8,7 +8,6 @@ const user: EmailRecipient = { email: "me@example.com", names: ["Iqbal"] };
 const permissive: EmailConditions = {
   senderMode: "any",
   senderAllowlist: [],
-  replyWhenTo: true,
   replyWhenCc: true,
   replyWhenBcc: true,
   requireSoleRecipient: false,
@@ -104,10 +103,6 @@ describe("evaluateEmailConditions", () => {
       const email = { to: ["a@acme.com"], cc: ["b@acme.com"] };
       expect(evaluate(toOnly, email)).toEqual({ outcome: "skip", reason: "recipient_role" });
       expect(evaluate({ replyWhenCc: false, replyWhenBcc: true }, email).outcome).toBe("handle");
-    });
-
-    it("skips a To recipient when To is off", () => {
-      expect(evaluate({ replyWhenTo: false }, {}).reason).toBe("recipient_role");
     });
   });
 

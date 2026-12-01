@@ -4,9 +4,17 @@ import { api } from "../../../modules/api/api-client";
 import { PlaybookForm } from "../../../modules/playbooks/components/playbook-form";
 import { loadPlaybookFormOptions } from "../../../modules/playbooks/load-form-options";
 
+/**
+ * The form reads the playbook only when it mounts, so the route keeps no cached data. A cached
+ * playbook would be shown again on the next visit while a fresh one loads in the background.
+ */
 export const Route = createFileRoute("/_authed/playbooks/$playbookId")({
+  gcTime: 0,
   loader: async ({ params }) => {
-    const response = await api.api.playbooks[":id"].$get({ param: { id: params.playbookId } });
+    const [response, options] = await Promise.all([
+      api.api.playbooks[":id"].$get({ param: { id: params.playbookId } }),
+      loadPlaybookFormOptions(),
+    ]);
 
     if (response.status === 404) {
       throw notFound();
@@ -18,7 +26,7 @@ export const Route = createFileRoute("/_authed/playbooks/$playbookId")({
 
     const { playbook } = await response.json();
 
-    return { playbook, ...(await loadPlaybookFormOptions()) };
+    return { playbook, ...options };
   },
   notFoundComponent: () => <p className="text-muted-foreground">This playbook does not exist.</p>,
   component: EditPlaybookPage,

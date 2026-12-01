@@ -3,7 +3,7 @@
 - Status: Superseded
 - Date: 2026-11-22
 - Affects: packages/db, packages/inbox, packages/auto-reply, apps/api, apps/worker, apps/platform, docs/overview/README.md, docs/plans/0001-auto-reply-roadmap.md
-- Superseded by: [0064](0064-skipped-emails-are-not-kept.md)
+- Superseded by: [0064](0064-skipped-emails-are-not-kept.md), [0075](0075-assistant-sets-the-reply-mode-and-to-is-always-answered.md)
 
 ## Context
 
