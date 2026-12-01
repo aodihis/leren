@@ -1,14 +1,12 @@
 import { messages } from "@leren/db";
 import type { Db } from "@leren/db";
+import { STUCK_AFTER_MILLISECONDS } from "@leren/inbox";
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 /** The number of records that one statement deletes, so no delete holds its locks for long. */
 const BATCH_SIZE = 1000;
-
-/** How long a message may stay `queued` before the gate is asked to look at it again. */
-const STUCK_AFTER_MILLISECONDS = 60 * 60 * 1000;
 
 /** The instant before which an email recorded is deleted, `retentionDays` before `now`. */
 export function retentionCutoff(retentionDays: number, now: Date = new Date()): Date {

@@ -1,0 +1,1 @@
+CREATE INDEX "reply_decisions_user_id_idx" ON "reply_decisions" USING btree ("user_id");

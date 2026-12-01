@@ -17,6 +17,7 @@ export interface AutoReplyWindow {
 /**
  * Computes the period status of a playbook at `now`. A playbook is active from `startsAt` to
  * `endsAt`, and both bounds are inclusive. Whether the playbook is enabled is separate and is not considered.
+ * `isActivePlaybook` in `@leren/db` is the same rule in SQL, together with being enabled.
  */
 export function getAutoReplyStatus(period: AutoReplyWindow, now: Date): AutoReplyStatus {
   if (period.startsAt && now < period.startsAt) {

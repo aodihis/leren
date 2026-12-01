@@ -1,4 +1,4 @@
-import { eq, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, or } from "drizzle-orm";
 
 import { users } from "./schema";
 
@@ -14,6 +14,11 @@ export function isBanInForce(
   now = new Date(),
 ): boolean {
   return user.banned === true && (!user.banExpires || user.banExpires > now);
+}
+
+/** Matches the users whose ban is in force, by the same rule as `isBanInForce`. */
+export function hasBanInForce(now = new Date()) {
+  return and(eq(users.banned, true), or(isNull(users.banExpires), gt(users.banExpires, now)));
 }
 
 /** Matches the users whose ban is not in force, by the same rule as `isBanInForce`. */

@@ -8,11 +8,12 @@ import {
   sessions,
   users,
 } from "@leren/db";
-import type { Db } from "@leren/db";
+import type { AdminAuditAction, Db } from "@leren/db";
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { isActiveAccessToken } from "../mcp/service";
 import type { ListUsersQuery } from "./schema";
+import { countWhere, listPlaybookStats } from "./stats";
 
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -66,9 +67,7 @@ async function countUsage(db: Db, userIds: string[]) {
             .select({
               userId: messages.userId,
               value: count(),
-              failed: sql<number>`count(*) filter (where ${messages.status} = 'failed')`.mapWith(
-                Number,
-              ),
+              failed: countWhere(eq(messages.status, "failed")),
             })
             .from(messages)
             .where(inArray(messages.userId, userIds))
@@ -129,42 +128,46 @@ export async function listUsers(db: Db, { search, page, pageSize }: ListUsersQue
 }
 
 /**
- * One user with their usage, their mailboxes by provider and state, and the number of their
- * browser sessions and access tokens that are still valid. Returns `null` for an unknown user.
+ * One user with their usage, their mailboxes by provider and state, their playbooks with how they
+ * were used, and the number of their browser sessions and access tokens that are still valid.
+ * Returns `null` for an unknown user.
  */
 export async function getUser(db: Db, id: string, now = new Date()) {
-  const [[row], usageOf, mailboxes, [activeSessions], [accessTokens]] = await Promise.all([
-    db.select(USER_COLUMNS).from(users).where(eq(users.id, id)),
-    countUsage(db, [id]),
-    db
-      .select({
-        id: channelAccounts.id,
-        channel: channelAccounts.channel,
-        provider: channelAccounts.provider,
-        status: channelAccounts.status,
-        createdAt: channelAccounts.createdAt,
-      })
-      .from(channelAccounts)
-      .where(eq(channelAccounts.userId, id))
-      .orderBy(asc(channelAccounts.createdAt)),
-    db
-      .select({ value: count() })
-      .from(sessions)
-      .where(and(eq(sessions.userId, id), gt(sessions.expiresAt, now))),
-    db.select({ value: count() }).from(mcpSessions).where(isActiveAccessToken(id, now)),
-  ]);
+  const [[row], [emailCounts], mailboxes, playbookStats, [activeSessions], [accessTokens]] =
+    await Promise.all([
+      db.select(USER_COLUMNS).from(users).where(eq(users.id, id)),
+      db
+        .select({ value: count(), failed: countWhere(eq(messages.status, "failed")) })
+        .from(messages)
+        .where(eq(messages.userId, id)),
+      db
+        .select({
+          id: channelAccounts.id,
+          channel: channelAccounts.channel,
+          provider: channelAccounts.provider,
+          status: channelAccounts.status,
+          createdAt: channelAccounts.createdAt,
+        })
+        .from(channelAccounts)
+        .where(eq(channelAccounts.userId, id))
+        .orderBy(asc(channelAccounts.createdAt)),
+      listPlaybookStats(db, id, now),
+      db
+        .select({ value: count() })
+        .from(sessions)
+        .where(and(eq(sessions.userId, id), gt(sessions.expiresAt, now))),
+      db.select({ value: count() }).from(mcpSessions).where(isActiveAccessToken(id, now)),
+    ]);
 
   if (!row) {
     return null;
   }
 
-  const usage = usageOf(id);
-
   return {
     ...withBanInForce(row),
-    playbooks: usage.playbooks,
-    emails: usage.emails,
-    failedEmails: usage.failedEmails,
+    playbooks: playbookStats,
+    emails: emailCounts?.value ?? 0,
+    failedEmails: emailCounts?.failed ?? 0,
     mailboxes,
     activeSessions: activeSessions?.value ?? 0,
     accessTokens: accessTokens?.value ?? 0,
@@ -184,7 +187,7 @@ async function lockTarget(tx: Transaction, userId: string): Promise<Target | und
 function audit(
   tx: Transaction,
   adminUserId: string,
-  action: string,
+  action: AdminAuditAction,
   target: Target,
   reason: string | null = null,
 ) {

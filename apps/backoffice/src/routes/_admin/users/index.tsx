@@ -12,6 +12,8 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
 import { api } from "../../../modules/api/api-client";
+import { Pager } from "../../../modules/layout/components/pager";
+import { parsePage } from "../../../modules/layout/parse-page";
 import { UserStatusBadge } from "../../../modules/users/components/user-status-badge";
 import { formatTime } from "../../../modules/users/format-time";
 
@@ -23,14 +25,10 @@ interface UsersSearch {
 }
 
 export const Route = createFileRoute("/_admin/users/")({
-  validateSearch: (search: Record<string, unknown>): UsersSearch => {
-    const page = Number(search.page);
-
-    return {
-      search: typeof search.search === "string" && search.search ? search.search : undefined,
-      page: Number.isInteger(page) && page > 1 ? page : undefined,
-    };
-  },
+  validateSearch: (search: Record<string, unknown>): UsersSearch => ({
+    search: typeof search.search === "string" && search.search ? search.search : undefined,
+    page: parsePage(search.page),
+  }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const response = await api.api.admin.users.$get({
@@ -144,23 +142,7 @@ function UsersPage() {
           </TableBody>
         </Table>
       )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-          {page > 1 && (
-            <Link to="/users" search={{ search, page: page - 1 }} className="underline">
-              Previous page
-            </Link>
-          )}
-          <span className="text-ink-muted">
-            Page {page} of {pages}
-          </span>
-          {page < pages && (
-            <Link to="/users" search={{ search, page: page + 1 }} className="underline">
-              Next page
-            </Link>
-          )}
-        </nav>
-      )}
+      <Pager page={page} pages={pages} />
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import { Button, cn } from "@leren/ui";
 import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router";
-import { LogOutIcon, UsersIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  ScrollTextIcon,
+  UsersIcon,
+} from "lucide-react";
 
 import { authClient } from "../modules/auth/auth-client";
 import { useSignOut } from "../modules/auth/hooks/use-sign-out";
@@ -8,7 +14,12 @@ import { Logo } from "../modules/layout/components/logo";
 
 const ADMIN_ROLE = "admin";
 
-const NAV_ITEMS = [{ to: "/users", label: "Users", icon: UsersIcon }] as const;
+const NAV_ITEMS = [
+  { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
+  { to: "/users", label: "Users", icon: UsersIcon, exact: false },
+  { to: "/pipelines", label: "Pipelines", icon: ActivityIcon, exact: false },
+  { to: "/audit-log", label: "Audit log", icon: ScrollTextIcon, exact: false },
+] as const;
 
 export const Route = createFileRoute("/_admin")({
   beforeLoad: async () => {
@@ -66,10 +77,11 @@ function SidebarContent() {
         <span className="max-md:sr-only">Backoffice</span>
       </div>
       <nav aria-label="Primary" className="flex flex-1 gap-0.5 md:flex-none md:flex-col md:pt-3">
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {NAV_ITEMS.map(({ to, label, icon: Icon, exact }) => (
           <Link
             key={to}
             to={to}
+            activeOptions={{ exact }}
             className={cn(
               "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-ink-muted outline-none",
               "hover:bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -77,7 +89,7 @@ function SidebarContent() {
             )}
           >
             <Icon className="size-4.5 flex-none" strokeWidth={1.75} aria-hidden="true" />
-            {label}
+            <span className="max-sm:sr-only">{label}</span>
           </Link>
         ))}
       </nav>

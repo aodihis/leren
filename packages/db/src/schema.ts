@@ -377,6 +377,7 @@ export const replyDecisions = pgTable(
       "reply_decisions_delivery_completed_has_id",
       sql`${table.deliveryState} IS DISTINCT FROM 'completed' OR ${table.mailboxDraftId} IS NOT NULL OR ${table.sentMessageId} IS NOT NULL`,
     ),
+    index("reply_decisions_user_id_idx").on(table.userId),
   ],
 );
 
@@ -426,6 +427,20 @@ export const mcpAuditLog = pgTable(
   (table) => [index("mcp_audit_log_user_id_idx").on(table.userId)],
 );
 
+/** The actions of the admin audit log that the command line records. They have no admin. */
+export const COMMAND_LINE_AUDIT_ACTIONS = ["admin.created_by_cli", "admin.granted_by_cli"] as const;
+
+/** Every action that the admin audit log records. */
+export const ADMIN_AUDIT_ACTIONS = [
+  ...COMMAND_LINE_AUDIT_ACTIONS,
+  "user.banned",
+  "user.unbanned",
+  "user.signed_out",
+  "user.deleted",
+] as const;
+
+export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
+
 /**
  * One row for each action an admin takes in the backoffice, and for each admin the command line
  * creates. `adminUserId` is null for the command line. `targetEmail` is copied at the time of the
@@ -436,7 +451,7 @@ export const adminAuditLog = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     adminUserId: uuid("admin_user_id").references(() => users.id, { onDelete: "set null" }),
-    action: text("action").notNull(),
+    action: text("action").$type<AdminAuditAction>().notNull(),
     targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "set null" }),
     targetEmail: text("target_email").notNull(),
     reason: text("reason"),

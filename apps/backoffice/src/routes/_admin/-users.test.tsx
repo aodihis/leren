@@ -54,6 +54,32 @@ const DETAIL = {
       createdAt: "2026-11-02T09:05:00.000Z",
     },
   ],
+  playbooks: [
+    {
+      id: "p1",
+      topic: "Refunds",
+      enabled: true,
+      startsAt: null,
+      endsAt: null,
+      timezone: "UTC",
+      periodStatus: "active",
+      uses: 3,
+      lastUsedAt: "2026-11-30T10:00:00.000Z",
+      byOutcome: { answer: 2, escalate: 1 },
+    },
+    {
+      id: "p2",
+      topic: "Holiday hours",
+      enabled: false,
+      startsAt: "2026-12-20T00:00:00.000Z",
+      endsAt: null,
+      timezone: "UTC",
+      periodStatus: "scheduled",
+      uses: 0,
+      lastUsedAt: null,
+      byOutcome: {},
+    },
+  ],
   activeSessions: 1,
   accessTokens: 0,
 };
@@ -105,6 +131,18 @@ describe("users", () => {
 
     expect(await screen.findByText(/This page has no users/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to the first page" })).toBeTruthy();
+  });
+
+  it("shows how the pipeline used each of the user's playbooks", async () => {
+    await renderApp(`/users/${MEMBER_ID}`);
+
+    const refunds = (await screen.findByText("Refunds")).closest("tr") as HTMLElement;
+    const holidays = screen.getByText("Holiday hours").closest("tr") as HTMLElement;
+
+    expect(within(refunds).getByText("Active")).toBeTruthy();
+    expect(within(refunds).getByText("2 answered, 1 escalated")).toBeTruthy();
+    expect(within(holidays).getByText("Off")).toBeTruthy();
+    expect(within(holidays).getByText("0")).toBeTruthy();
   });
 
   it("shows an error when an action does not reach the server", async () => {
