@@ -50,6 +50,26 @@ async function readEvents(response: Response): Promise<StreamEvent[]> {
     .flatMap((frame) => (frame.type === "stream_event" && frame.event ? [frame.event] : []));
 }
 
+/** Reads a framed JSONL chat response until its `run_end` event, without waiting for its end. */
+async function readUntilRunEnd(response: Response): Promise<void> {
+  if (!response.body) {
+    throw new Error("The response has no body");
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+
+  while (!text.includes('"type":"run_end"')) {
+    const { value, done } = await reader.read();
+
+    if (done) {
+      throw new Error("The response ended without run_end");
+    }
+
+    text += value;
+  }
+}
+
 function textOf(events: StreamEvent[]): string {
   return events.flatMap((event) => (event.type === "text_delta" ? [event.delta] : [])).join("");
 }
@@ -67,6 +87,38 @@ function createScriptedAgent(steps: readonly FakeStep[]): Agent {
       memory: input.memory,
       abortSignal: input.abortSignal,
     });
+}
+
+/** A promise that a test settles by calling `resolve`. */
+function createDeferred(): { promise: Promise<void>; resolve: () => void } {
+  const handle: { resolve?: () => void } = {};
+
+  const promise = new Promise<void>((resolve) => {
+    handle.resolve = resolve;
+  });
+
+  return { promise, resolve: () => handle.resolve?.() };
+}
+
+/**
+ * A scripted agent that waits until `release` is called before it starts, so a test can act while
+ * the run is in progress. A cancelled run ends without answering.
+ */
+function createGatedAgent(steps: readonly FakeStep[]): { agent: Agent; release: () => void } {
+  const scripted = createScriptedAgent(steps);
+  const gate = createDeferred();
+
+  return {
+    agent: async function* (input) {
+      input.abortSignal?.addEventListener("abort", gate.resolve);
+      await gate.promise;
+
+      if (!input.abortSignal?.aborted) {
+        yield* scripted(input);
+      }
+    },
+    release: gate.resolve,
+  };
 }
 
 describe("assistant chat API", () => {
@@ -235,8 +287,87 @@ describe("assistant chat API", () => {
     const list = await (await get(app, "/api/assistant", cookie)).json();
 
     expect(list.conversations).toEqual([
-      { id: sessionId, title: "Greeting", updatedAt: expect.any(String) },
+      { id: sessionId, title: "Greeting", updatedAt: expect.any(String), running: false },
     ]);
+  });
+
+  it("finishes and saves a run after the client disconnects", async () => {
+    const { agent, release } = createGatedAgent([{ text: "Done" }]);
+    const app = buildApp(agent);
+    const cookie = await signIn(app, "disconnect@example.com");
+    const sessionId = randomUUID();
+
+    const response = await send(app, chatPath(sessionId), userMessage("Hi"), cookie);
+
+    await response.body?.cancel();
+    release();
+
+    await vi.waitFor(async () => {
+      const stored = await (await get(app, conversationPath(sessionId), cookie)).json();
+
+      expect(stored).toMatchObject({ running: false });
+      expect(stored.messages).toMatchObject([
+        { role: "user", content: "Hi" },
+        { role: "assistant" },
+      ]);
+    });
+  });
+
+  it("reports a run in progress with its prompt until the run saves it", async () => {
+    const { agent, release } = createGatedAgent([{ text: "Done" }]);
+    const app = buildApp(agent);
+    const cookie = await signIn(app, "in-progress@example.com");
+    const sessionId = randomUUID();
+
+    const response = await send(app, chatPath(sessionId), userMessage("Hi", "Greeting"), cookie);
+
+    expect(await (await get(app, conversationPath(sessionId), cookie)).json()).toEqual({
+      messages: [{ role: "user", content: "Hi" }],
+      running: true,
+    });
+    expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([
+      { id: sessionId, title: "Greeting", updatedAt: expect.any(String), running: true },
+    ]);
+
+    release();
+    await readEvents(response);
+
+    const stored = await (await get(app, conversationPath(sessionId), cookie)).json();
+
+    expect(stored.running).toBe(false);
+    expect(stored.messages.map((message: { role: string }) => message.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([
+      { id: sessionId, title: "Greeting", updatedAt: expect.any(String), running: false },
+    ]);
+  });
+
+  it("reports the chat as idle once its answer is saved, while the run still cleans up", async () => {
+    const scripted = createScriptedAgent([{ text: "Done" }]);
+    const cleanup = createDeferred();
+
+    const app = buildApp(async function* (input) {
+      try {
+        yield* scripted(input);
+      } finally {
+        await cleanup.promise;
+      }
+    });
+
+    const cookie = await signIn(app, "cleanup@example.com");
+    const sessionId = randomUUID();
+    const response = await send(app, chatPath(sessionId), userMessage("Hi"), cookie);
+
+    await readUntilRunEnd(response);
+
+    const stored = await (await get(app, conversationPath(sessionId), cookie)).json();
+
+    expect(stored.running).toBe(false);
+    expect(stored.messages).toHaveLength(2);
+
+    cleanup.resolve();
   });
 
   it("passes a known browser timezone to the run and drops an unknown one", async () => {
@@ -285,6 +416,7 @@ describe("assistant chat API", () => {
 
     expect(await (await get(app, conversationPath(sessionId), other)).json()).toEqual({
       messages: [],
+      running: false,
     });
     expect((await (await get(app, "/api/assistant", other)).json()).conversations).toEqual([]);
 
@@ -302,6 +434,29 @@ describe("assistant chat API", () => {
     expect((await get(app, conversationPath(sessionId), owner)).status).toBe(200);
   });
 
+  it("cancels the run of a conversation that is deleted while it answers", async () => {
+    const { agent } = createGatedAgent([{ text: "Too late" }]);
+    const app = buildApp(agent);
+    const cookie = await signIn(app, "delete-running@example.com");
+    const sessionId = randomUUID();
+
+    const response = await send(app, chatPath(sessionId), userMessage("Hi"), cookie);
+
+    await response.body?.cancel();
+
+    const deleted = await app.request(conversationPath(sessionId), {
+      method: "DELETE",
+      headers: { cookie },
+    });
+
+    expect(deleted.status).toBe(204);
+    expect(await (await get(app, conversationPath(sessionId), cookie)).json()).toEqual({
+      messages: [],
+      running: false,
+    });
+    expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
+  });
+
   it("deletes a conversation with its history", async () => {
     const app = buildApp(createScriptedAgent([{ text: "Hello" }]));
     const cookie = await signIn(app, "deleter@example.com");
@@ -317,6 +472,7 @@ describe("assistant chat API", () => {
     expect(deleted.status).toBe(204);
     expect(await (await get(app, conversationPath(sessionId), cookie)).json()).toEqual({
       messages: [],
+      running: false,
     });
     expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
   });

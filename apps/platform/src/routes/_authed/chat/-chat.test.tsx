@@ -24,8 +24,8 @@ const SESSION_ID = "33333333-3333-4333-8333-333333333333";
 const OTHER_ID = "44444444-4444-4444-8444-444444444444";
 
 const history = [
-  { id: SESSION_ID, title: "Vacation rules", updatedAt: "2026-11-21" },
-  { id: OTHER_ID, title: "Launch dates", updatedAt: "2026-11-20" },
+  { id: SESSION_ID, title: "Vacation rules", updatedAt: "2026-11-21", running: false },
+  { id: OTHER_ID, title: "Launch dates", updatedAt: "2026-11-20", running: false },
 ];
 
 /**
@@ -65,7 +65,7 @@ describe("chat page", () => {
       Response.json({ available: true, conversations: history }),
     );
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [] }),
+      Response.json({ messages: [], running: false }),
     );
     authClient.getSession.mockResolvedValue({
       data: {
@@ -90,7 +90,10 @@ describe("chat page", () => {
 
   it("lists the history under the menu and marks the open chat", async () => {
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [{ role: "user", content: "Which rules exist?" }] }),
+      Response.json({
+        messages: [{ role: "user", content: "Which rules exist?" }],
+        running: false,
+      }),
     );
 
     await renderApp(`/chat/${SESSION_ID}`);
@@ -154,6 +157,126 @@ describe("chat page", () => {
     });
     await vi.waitFor(() => expect(router.state.location.pathname).not.toBe(`/chat/${SESSION_ID}`));
     expect(router.state.location.pathname).toMatch(/^\/chat\/[\w-]{36}$/);
+  });
+
+  it("shows a chat that is still answering on the server, then its answer when the run ends", async () => {
+    const question = { role: "user", content: "Which rules exist?" };
+    let finished = false;
+
+    assistantApi.$get.mockImplementation(async () => {
+      const running = assistantApi.$get.mock.calls.length === 1;
+
+      finished = !running;
+
+      return Response.json({
+        available: true,
+        conversations: [
+          { ...history[0], running },
+          { ...history[1], running: false },
+        ],
+      });
+    });
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json(
+        finished
+          ? {
+              messages: [question, { role: "assistant", content: "There are two." }],
+              running: false,
+            }
+          : { messages: [question], running: true },
+      ),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+
+    expect(await screen.findByText("Which rules exist?")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("The assistant is working…");
+    expect(
+      within(screen.getByRole("region", { name: "Chats" })).getByLabelText("Answering"),
+    ).toBeTruthy();
+
+    expect(await screen.findByText("There are two.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByLabelText("Answering")).toBeNull();
+    expect(screen.getAllByText("Which rules exist?")).toHaveLength(1);
+  });
+
+  it("shows the answer of a running chat that the history does not list as running", async () => {
+    const question = { role: "user", content: "Which rules exist?" };
+    const conversation = assistantApi.conversations[":sessionId"].$get;
+
+    conversation.mockImplementation(async () =>
+      Response.json(
+        conversation.mock.calls.length === 1
+          ? { messages: [question], running: true }
+          : {
+              messages: [question, { role: "assistant", content: "There are two." }],
+              running: false,
+            },
+      ),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(await screen.findByText("There are two.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps a reply that is streaming when the route reloads and reports the chat as running", async () => {
+    const user = userEvent.setup();
+    const respond = stubChatEndpoint([{ text: "Hi there" }]);
+    const gate: { open?: () => void } = {};
+
+    const opened = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        await opened;
+
+        return respond(url, init);
+      }),
+    );
+
+    const router = await renderApp(`/chat/${SESSION_ID}`);
+
+    await user.type(await screen.findByLabelText("Message"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("status");
+
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json({ messages: [{ role: "user", content: "Hello" }], running: true }),
+    );
+    await router.invalidate();
+    gate.open?.();
+
+    expect(await screen.findByText("Hi there")).toBeTruthy();
+  });
+
+  it("reloads the history when the user leaves a chat that is still answering", async () => {
+    const user = userEvent.setup();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+
+    const router = await renderApp(`/chat/${SESSION_ID}`);
+
+    await user.type(await screen.findByLabelText("Message"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("status")).toBeTruthy();
+
+    const loadsBefore = assistantApi.$get.mock.calls.length;
+
+    await router.navigate({ to: "/chat/$sessionId", params: { sessionId: OTHER_ID } });
+
+    await vi.waitFor(() =>
+      expect(assistantApi.$get.mock.calls.length).toBeGreaterThan(loadsBefore),
+    );
   });
 
   it("disables the composer when the assistant is not available", async () => {

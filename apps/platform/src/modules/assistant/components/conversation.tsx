@@ -61,27 +61,37 @@ interface ConversationProps {
   id: string;
   /** The title that was stored with an existing conversation. */
   title: string | undefined;
+  /** The stored messages. They replace the shown ones when a server run of this chat ends. */
   initialMessages: readonly UIMessage[];
+  /** Whether a run of this conversation is answering on the server, as the route last loaded it. */
+  running: boolean;
   /** Whether the server has an assistant to talk to. */
   available: boolean;
   /** The name the welcome screen greets. */
   userName: string;
   /** Called when a run ends, so that the history list can show the conversation. */
   onRunEnd: () => void;
+  /**
+   * Called when the conversation unmounts while the assistant is answering, so that the history
+   * list can show the run that continues on the server.
+   */
+  onLeaveWhileWorking: () => void;
 }
 
 /**
  * One full-page conversation of the assistant chat, driven by Anvia's `useChat`. It shows starter
  * cards while empty. Mount it with a new `key` for each conversation, because the hook reads its
- * initial messages only once.
+ * initial messages only once. A server run that this page is not streaming shows as working.
  */
 export function Conversation({
   id,
   title,
   initialMessages,
+  running,
   available,
   userName,
   onRunEnd,
+  onLeaveWhileWorking,
 }: ConversationProps) {
   const transport = useMemo(
     () => createHttpClientTransport({ endpoint: `/api/assistant/chat?sessionId=${id}` }),
@@ -102,12 +112,33 @@ export function Conversation({
     },
   });
 
-  const working = chat.status === "submitted" || chat.status === "streaming";
+  const streaming = chat.status === "submitted" || chat.status === "streaming";
+  const serverRunning = running && !streaming;
+  const working = serverRunning || streaming;
   const canSend = available && !working;
   const empty = chat.messages.length === 0;
   const last = chat.messages.at(-1);
   const lastPart = last?.parts.at(-1);
   const answering = last?.role === "assistant" && lastPart?.type === "text" && lastPart.text !== "";
+
+  const { setMessages } = chat;
+  const wasRunning = useRef(running);
+
+  useEffect(() => {
+    if (wasRunning.current && !running) {
+      setMessages([...initialMessages]);
+    }
+
+    wasRunning.current = running;
+  }, [running, initialMessages, setMessages]);
+
+  const leaveRef = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    leaveRef.current = working ? onLeaveWhileWorking : undefined;
+  }, [working, onLeaveWhileWorking]);
+
+  useEffect(() => () => leaveRef.current?.(), []);
 
   useEffect(() => {
     if (chat.messages.length === 0 || !following) {
@@ -243,7 +274,7 @@ export function Conversation({
           {chat.messages.map((message) => (
             <Message key={message.id} message={message} />
           ))}
-          {working && !answering && (
+          {(serverRunning || (streaming && !answering)) && (
             <p role="status" className="text-body-sm text-ink-muted">
               The assistant is working…
             </p>

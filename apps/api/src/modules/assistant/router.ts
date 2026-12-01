@@ -11,6 +11,7 @@ import { requireUser } from "../auth/middleware";
 import type { AuthVariables } from "../auth/middleware";
 import type { Auth } from "../auth/service";
 import type { Agent } from "./agent";
+import { detach } from "./detach";
 import {
   MAX_MESSAGE_LENGTH,
   chatMetadataSchema,
@@ -18,6 +19,7 @@ import {
   sessionParamsSchema,
 } from "./schema";
 import {
+  conversationTitle,
   createMemoryStore,
   deleteConversation,
   listConversations,
@@ -35,6 +37,22 @@ export type AssistantRouterDependencies = {
 
 const MAX_BODY_BYTES = 256 * 1024;
 
+/**
+ * A chat run in progress. `storedCount` is how many messages the conversation held when the run
+ * started, so a reader can tell whether the run has saved its prompt yet, and it is undefined until
+ * they are counted. `controller` cancels the run, and `stopped` settles when the run has stopped.
+ */
+type ActiveRun = {
+  userId: string;
+  sessionId: string;
+  title: string;
+  prompt: string;
+  startedAt: string;
+  storedCount: number | undefined;
+  controller: AbortController;
+  stopped: Promise<void>;
+};
+
 /** The plain text of a message, or `null` when it has parts other than text. */
 function textOf(content: Message["content"]): string | null {
   if (typeof content === "string") {
@@ -46,14 +64,17 @@ function textOf(content: Message["content"]): string | null {
   return texts.includes(null) ? null : texts.join("");
 }
 
+function keyOf(userId: string, sessionId: string): string {
+  return `${userId}:${sessionId}`;
+}
+
 /**
- * Mounts the assistant chat routes under `/api/assistant`. Every route requires a session and is
- * scoped to its user. `POST /chat?sessionId=` speaks Anvia's client stream protocol, and the
- * conversation is the agent's memory. The status is 200 before the agent runs, so every failed run
- * is logged here.
+ * Mounts the assistant chat routes under `/api/assistant`, each requiring a session and scoped to
+ * its user. `POST /chat?sessionId=` speaks Anvia's client stream protocol and answers 200 before the
+ * agent runs, so failed runs are logged here. A run outlives its request (decision 0079).
  */
 export function createAssistantRouter({ auth, db, logger, agent }: AssistantRouterDependencies) {
-  const running = new Set<string>();
+  const running = new Map<string, ActiveRun>();
   let memory: ReturnType<typeof createMemoryStore> | undefined;
 
   const getStore = () => (memory ??= createMemoryStore(db));
@@ -62,7 +83,23 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
     .use("/api/assistant/*", requireUser(auth))
     .use("/api/assistant", requireUser(auth))
     .get("/api/assistant", async (c) => {
-      const conversations = await listConversations(getStore(), c.get("userId"));
+      const userId = c.get("userId");
+      const stored = await listConversations(getStore(), userId);
+      const storedIds = new Set(stored.map((conversation) => conversation.id));
+
+      const unsaved = [...running.values()].flatMap((run) =>
+        run.userId === userId && !storedIds.has(run.sessionId)
+          ? [{ id: run.sessionId, title: run.title, updatedAt: run.startedAt, running: true }]
+          : [],
+      );
+
+      const conversations = [
+        ...unsaved,
+        ...stored.map((conversation) => ({
+          ...conversation,
+          running: running.has(keyOf(userId, conversation.id)),
+        })),
+      ];
 
       return c.json({ available: agent !== undefined, conversations }, 200);
     })
@@ -70,20 +107,32 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
       "/api/assistant/conversations/:sessionId",
       validate("param", sessionParamsSchema),
       async (c) => {
-        const messages = await loadMessages(
-          getStore(),
-          c.get("userId"),
-          c.req.valid("param").sessionId,
-        );
+        const userId = c.get("userId");
+        const { sessionId } = c.req.valid("param");
+        const messages = await loadMessages(getStore(), userId, sessionId);
+        const run = running.get(keyOf(userId, sessionId));
 
-        return c.json({ messages }, 200);
+        if (run && (run.storedCount === undefined || run.storedCount === messages.length)) {
+          messages.push({ role: "user", content: run.prompt });
+        }
+
+        return c.json({ messages, running: run !== undefined }, 200);
       },
     )
     .delete(
       "/api/assistant/conversations/:sessionId",
       validate("param", sessionParamsSchema),
       async (c) => {
-        await deleteConversation(getStore(), c.get("userId"), c.req.valid("param").sessionId);
+        const userId = c.get("userId");
+        const { sessionId } = c.req.valid("param");
+        const run = running.get(keyOf(userId, sessionId));
+
+        if (run) {
+          run.controller.abort();
+          await run.stopped;
+        }
+
+        await deleteConversation(getStore(), userId, sessionId);
 
         return c.body(null, 204);
       },
@@ -120,17 +169,48 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
         const { sessionId } = c.req.valid("query");
         const { title, timezone } = chatMetadataSchema.safeParse(last.metadata ?? {}).data ?? {};
 
-        const key = `${userId}:${sessionId}`;
+        const key = keyOf(userId, sessionId);
         const runLogger = logger.child({ userId, sessionId });
 
         if (running.has(key)) {
           return c.json({ error: "This chat is already answering" }, 409);
         }
 
-        running.add(key);
+        const session = scopeFor(userId, sessionId, title);
+        const stop: { settle?: () => void } = {};
+
+        const active: ActiveRun = {
+          userId,
+          sessionId,
+          title: conversationTitle(title),
+          prompt: text,
+          startedAt: new Date().toISOString(),
+          storedCount: undefined,
+          controller: new AbortController(),
+          stopped: new Promise<void>((resolve) => {
+            stop.settle = resolve;
+          }),
+        };
+
+        running.set(key, active);
+
+        try {
+          active.storedCount = (await loadMessages(getStore(), userId, sessionId)).length;
+        } catch (error) {
+          running.delete(key);
+          stop.settle?.();
+
+          throw error;
+        }
 
         const { messages } = body;
         const run = agent;
+
+        const end = () => {
+          if (running.get(key) === active) {
+            running.delete(key);
+          }
+        };
 
         async function* untilDone() {
           try {
@@ -138,25 +218,47 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
               userId,
               messages,
               timezone,
-              memory: { store: getStore(), session: scopeFor(userId, sessionId, title) },
-              abortSignal: c.req.raw.signal,
+              memory: { store: getStore(), session },
+              abortSignal: active.controller.signal,
             })) {
-              if (event.type === "error") {
+              if (event.type === "error" && !active.controller.signal.aborted) {
                 runLogger.error("The assistant run reported an error", { error: event.error });
               }
 
               yield event;
             }
           } catch (error) {
+            if (active.controller.signal.aborted) {
+              runLogger.info("The assistant run was cancelled");
+
+              return;
+            }
+
             runLogger.error("The assistant run failed", { error });
 
             throw error;
           } finally {
-            running.delete(key);
+            end();
+            stop.settle?.();
           }
         }
 
-        const events = agentToClientStream({ events: untilDone() });
+        /**
+         * Anvia's agent stream stops the run when its reader stops, so `detach` keeps reading it.
+         * The entry ends at `run_end`, which Anvia emits after it saves the turn. Only this run's
+         * entry is removed, because the chat's next run may start before these generators finish.
+         */
+        async function* endAtRunEnd() {
+          for await (const event of agentToClientStream({ events: untilDone() })) {
+            if (event.type === "run_end") {
+              end();
+            }
+
+            yield event;
+          }
+        }
+
+        const events = detach(endAtRunEnd());
 
         return createClientStreamResponse({ events });
       },

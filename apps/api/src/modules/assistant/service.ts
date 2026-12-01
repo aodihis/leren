@@ -28,13 +28,14 @@ export async function countPlaybooks(db: Db, userId: string): Promise<number> {
   return row?.total ?? 0;
 }
 
+/** The title that a conversation is stored with. */
+export function conversationTitle(title?: string): string {
+  return (title ?? DEFAULT_TITLE).slice(0, MAX_TITLE_LENGTH);
+}
+
 /** The memory scope of one conversation of one user. */
 export function scopeFor(userId: string, sessionId: string, title?: string): MemoryScope {
-  return {
-    sessionId,
-    userId,
-    metadata: { agent: AGENT, title: (title ?? DEFAULT_TITLE).slice(0, MAX_TITLE_LENGTH) },
-  };
+  return { sessionId, userId, metadata: { agent: AGENT, title: conversationTitle(title) } };
 }
 
 /** The user's most recent assistant conversations, newest first. */

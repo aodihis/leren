@@ -1,6 +1,6 @@
 import { cn } from "@leren/ui";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Trash2Icon } from "lucide-react";
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 
 import { api } from "../../api/api-client";
 import type { ConversationSummary } from "../types";
@@ -14,8 +14,8 @@ interface ChatHistoryProps {
 
 /**
  * The user's earlier conversations, newest first, for the sidebar. The open conversation is shown
- * in bold on a subtle background and no navigation item is highlighted with it. Deleting the open
- * conversation starts a new one.
+ * in bold on a subtle background and no navigation item is highlighted with it. A conversation that
+ * is answering on the server shows a spinner. Deleting the open conversation starts a new one.
  */
 export function ChatHistory({ conversations, activeId, onNavigate }: ChatHistoryProps) {
   const router = useRouter();
@@ -55,6 +55,13 @@ export function ChatHistory({ conversations, activeId, onNavigate }: ChatHistory
                 conversation.id === activeId && "bg-subtle font-semibold text-ink",
               )}
             >
+              {conversation.running && (
+                <LoaderCircleIcon
+                  className="mr-1.5 inline size-3.5 animate-spin align-[-0.125em] text-brand"
+                  strokeWidth={2}
+                  aria-label="Answering"
+                />
+              )}
               {conversation.title}
             </Link>
             <button

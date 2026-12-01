@@ -33,6 +33,7 @@ import { useState } from "react";
 
 import { api } from "../modules/api/api-client";
 import { ChatHistory } from "../modules/assistant/components/chat-history";
+import { useRefreshWhenRunsEnd } from "../modules/assistant/use-refresh-when-runs-end";
 import { authClient } from "../modules/auth/auth-client";
 import { Logo } from "../modules/layout/components/logo";
 
@@ -82,6 +83,10 @@ export const Route = createFileRoute("/_authed")({
  * never does. The page wrapper follows the page on screen, not the one being loaded.
  */
 function AuthedLayout() {
+  const { conversations } = Route.useLoaderData();
+
+  useRefreshWhenRunsEnd(conversations.flatMap((c) => (c.running ? [c.id] : [])));
+
   const requestedPathname = useLocation({ select: (location) => location.pathname });
 
   const pathname = useRouterState({
