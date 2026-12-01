@@ -2,12 +2,13 @@ import { createHttpClientTransport } from "@anvia/client";
 import type { UIMessage } from "@anvia/client";
 import { useChat } from "@anvia/react";
 import { Alert, AlertDescription, Button, Textarea } from "@leren/ui";
-import { ArrowDownIcon, ArrowUpIcon, SparklesIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, UIEvent } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 
+import { api } from "../../api/api-client";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
 
 const STARTERS = [
@@ -69,8 +70,11 @@ interface ConversationProps {
   available: boolean;
   /** The name the welcome screen greets. */
   userName: string;
-  /** Called when a run ends, so that the history list can show the conversation. */
-  onRunEnd: () => void;
+  /**
+   * Called when a run ends, so that the history list can show the conversation. It settles once the
+   * route has reloaded.
+   */
+  onRunEnd: () => Promise<void>;
   /**
    * Called when the conversation unmounts while the assistant is answering, so that the history
    * list can show the run that continues on the server.
@@ -107,14 +111,16 @@ export function Conversation({
     initialMessages,
     onEvent: (event) => {
       if (event.type === "run_end") {
-        onRunEnd();
+        void onRunEnd();
       }
     },
   });
 
+  const [stopping, setStopping] = useState(false);
+  const [stopFailed, setStopFailed] = useState(false);
   const streaming = chat.status === "submitted" || chat.status === "streaming";
   const serverRunning = running && !streaming;
-  const working = serverRunning || streaming;
+  const working = serverRunning || streaming || stopping;
   const canSend = available && !working;
   const empty = chat.messages.length === 0;
   const last = chat.messages.at(-1);
@@ -123,12 +129,26 @@ export function Conversation({
 
   const { setMessages } = chat;
   const wasRunning = useRef(running);
+  const stoppedByUser = useRef(false);
 
+  /**
+   * Shows the stored messages when a server run ends, and after a stop when the run had already
+   * saved its answer. After a stop that cut the answer short, the shown partial answer stays.
+   */
   useEffect(() => {
-    if (wasRunning.current && !running) {
+    const finished = wasRunning.current && !running;
+    const lastStored = initialMessages.at(-1);
+    const answeredBeforeStop = stoppedByUser.current && lastStored?.role === "assistant";
+
+    if (finished || answeredBeforeStop) {
       setMessages([...initialMessages]);
     }
 
+    if (finished) {
+      setStopFailed(false);
+    }
+
+    stoppedByUser.current = false;
     wasRunning.current = running;
   }, [running, initialMessages, setMessages]);
 
@@ -172,6 +192,7 @@ export function Conversation({
 
     const first = chat.messages.find((item) => item.role === "user");
 
+    setStopFailed(false);
     setDraft("");
     setFollowing(true);
     await chat.sendMessage({
@@ -181,6 +202,25 @@ export function Conversation({
         timezone: getBrowserTimezone(),
       },
     });
+  }
+
+  /**
+   * Stops the answer. The page detaches from its stream first, so the cancelled run is not shown as
+   * a failure, and sending stays blocked until the server has stopped the run.
+   */
+  async function stop() {
+    setStopping(true);
+    setStopFailed(false);
+    chat.stop();
+
+    const response = await api.api.assistant.conversations[":sessionId"].stop
+      .$post({ param: { sessionId: id } })
+      .catch(() => null);
+
+    setStopFailed(!response?.ok);
+    stoppedByUser.current = true;
+    await onRunEnd();
+    setStopping(false);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -212,15 +252,28 @@ export function Conversation({
         className="min-h-0 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
       />
       <div className="flex items-center justify-end gap-2 px-1 pt-1">
-        <Button
-          type="submit"
-          size="icon"
-          aria-label="Send"
-          disabled={!canSend || !draft.trim()}
-          className="rounded-full"
-        >
-          <ArrowUpIcon strokeWidth={2} />
-        </Button>
+        {working ? (
+          <Button
+            type="button"
+            size="icon"
+            aria-label="Stop"
+            disabled={stopping || chat.status === "submitted"}
+            onClick={() => void stop()}
+            className="rounded-full"
+          >
+            <SquareIcon className="fill-current" strokeWidth={2} />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send"
+            disabled={!canSend || !draft.trim()}
+            className="rounded-full"
+          >
+            <ArrowUpIcon strokeWidth={2} />
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -284,6 +337,11 @@ export function Conversation({
               <AlertDescription>
                 The assistant could not finish. Try again in a moment.
               </AlertDescription>
+            </Alert>
+          )}
+          {stopFailed && (
+            <Alert variant="destructive">
+              <AlertDescription>Could not stop the answer. Try again.</AlertDescription>
             </Alert>
           )}
           {unavailable}

@@ -59,7 +59,7 @@ function ChatPage() {
         running={running}
         available={available}
         userName={user.firstName || user.name || user.email}
-        onRunEnd={() => void router.invalidate()}
+        onRunEnd={() => router.invalidate()}
         onLeaveWhileWorking={() =>
           void router.invalidate({ filter: (match) => match.routeId === "/_authed" })
         }

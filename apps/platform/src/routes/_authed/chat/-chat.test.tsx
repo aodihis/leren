@@ -11,7 +11,7 @@ const authClient = vi.hoisted(() => ({ getSession: vi.fn() }));
 
 const assistantApi = vi.hoisted(() => ({
   $get: vi.fn(),
-  conversations: { ":sessionId": { $get: vi.fn(), $delete: vi.fn() } },
+  conversations: { ":sessionId": { $get: vi.fn(), $delete: vi.fn(), stop: { $post: vi.fn() } } },
 }));
 
 vi.mock("../../../modules/auth/auth-client", () => ({ authClient }));
@@ -56,6 +56,12 @@ function stubChatEndpoint(steps: readonly FakeStep[]) {
   vi.stubGlobal("fetch", fetchStub);
 
   return fetchStub;
+}
+
+/** Agent events that never arrive, for an answer that is still being written. */
+async function* endless(): AsyncGenerator<never> {
+  yield* [];
+  await new Promise<never>(() => {});
 }
 
 describe("chat page", () => {
@@ -254,6 +260,112 @@ describe("chat page", () => {
     gate.open?.();
 
     expect(await screen.findByText("Hi there")).toBeTruthy();
+  });
+
+  it("turns Send into Stop while answering and stops the run on the server", async () => {
+    const user = userEvent.setup();
+    const stop = assistantApi.conversations[":sessionId"].stop.$post;
+
+    stop.mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        createClientStreamResponse({
+          events: agentToClientStream({ events: endless() }),
+        }),
+      ),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+    await user.type(await screen.findByLabelText("Message"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+
+    const loadsBefore = assistantApi.$get.mock.calls.length;
+
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+
+    expect(stop).toHaveBeenCalledExactlyOnceWith({ param: { sessionId: SESSION_ID } });
+    expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
+    expect(screen.getByText("Hello")).toBeTruthy();
+    expect(screen.queryByText(/could not finish/)).toBeNull();
+    await vi.waitFor(() =>
+      expect(assistantApi.$get.mock.calls.length).toBeGreaterThan(loadsBefore),
+    );
+  });
+
+  it("stops a run that is answering on the server and shows the saved question", async () => {
+    const user = userEvent.setup();
+    const question = { role: "user", content: "Which rules exist?" };
+    const stop = assistantApi.conversations[":sessionId"].stop.$post;
+    let stopped = false;
+
+    stop.mockImplementation(async () => {
+      stopped = true;
+
+      return new Response(null, { status: 204 });
+    });
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json({ messages: [question], running: !stopped }),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+
+    expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getAllByText("Which rules exist?")).toHaveLength(1);
+  });
+
+  it("shows the saved answer when a stop arrives after the answer was saved", async () => {
+    const user = userEvent.setup();
+    const conversation = assistantApi.conversations[":sessionId"].$get;
+
+    assistantApi.conversations[":sessionId"].stop.$post.mockImplementation(async () => {
+      conversation.mockImplementation(async () =>
+        Response.json({
+          messages: [
+            { role: "user", content: "Hello" },
+            { role: "assistant", content: "Hi there" },
+          ],
+          running: false,
+        }),
+      );
+
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        createClientStreamResponse({ events: agentToClientStream({ events: endless() }) }),
+      ),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+    await user.type(await screen.findByLabelText("Message"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+
+    expect(await screen.findByText("Hi there")).toBeTruthy();
+    expect(screen.getAllByText("Hello")).toHaveLength(1);
+  });
+
+  it("says so when the server could not stop the answer", async () => {
+    const user = userEvent.setup();
+
+    assistantApi.conversations[":sessionId"].stop.$post.mockResolvedValue(
+      new Response(null, { status: 500 }),
+    );
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json({ messages: [{ role: "user", content: "Which rules exist?" }], running: true }),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+
+    expect(await screen.findByText("Could not stop the answer. Try again.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
   });
 
   it("reloads the history when the user leaves a chat that is still answering", async () => {

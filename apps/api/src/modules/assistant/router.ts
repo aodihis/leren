@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 import { agentToClientStream, parseClientStreamRequest } from "@anvia/client";
 import { createClientStreamResponse } from "@anvia/server";
-import type { Message } from "@anvia/core";
+import type { MemoryScope, Message } from "@anvia/core";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import { Hono } from "hono";
@@ -24,6 +26,7 @@ import {
   deleteConversation,
   listConversations,
   loadMessages,
+  savePrompt,
   scopeFor,
 } from "./service";
 
@@ -39,12 +42,14 @@ const MAX_BODY_BYTES = 256 * 1024;
 
 /**
  * A chat run in progress. `storedCount` is how many messages the conversation held when the run
- * started, so a reader can tell whether the run has saved its prompt yet, and it is undefined until
- * they are counted. `controller` cancels the run, and `stopped` settles when the run has stopped.
+ * started, undefined until counted. `stopped` settles when the run has stopped, has kept the question
+ * of a cancelled run and has left the registry, so a delete that waits for it clears everything.
  */
 type ActiveRun = {
+  id: string;
   userId: string;
   sessionId: string;
+  session: MemoryScope;
   title: string;
   prompt: string;
   startedAt: string;
@@ -52,6 +57,12 @@ type ActiveRun = {
   controller: AbortController;
   stopped: Promise<void>;
 };
+
+/** Cancels a run and settles once it has stopped. */
+async function stopRun(run: ActiveRun): Promise<void> {
+  run.controller.abort();
+  await run.stopped;
+}
 
 /** The plain text of a message, or `null` when it has parts other than text. */
 function textOf(content: Message["content"]): string | null {
@@ -69,9 +80,10 @@ function keyOf(userId: string, sessionId: string): string {
 }
 
 /**
- * Mounts the assistant chat routes under `/api/assistant`, each requiring a session and scoped to
- * its user. `POST /chat?sessionId=` speaks Anvia's client stream protocol and answers 200 before the
- * agent runs, so failed runs are logged here. A run outlives its request (decision 0079).
+ * Mounts the assistant chat routes under `/api/assistant`, each scoped to the signed-in user.
+ * `POST /chat?sessionId=` speaks Anvia's client stream protocol and answers 200 before the agent
+ * runs, so failed runs are logged here. A run outlives its request and ends early only through the
+ * stop and delete routes (0079, 0080).
  */
 export function createAssistantRouter({ auth, db, logger, agent }: AssistantRouterDependencies) {
   const running = new Map<string, ActiveRun>();
@@ -128,11 +140,25 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
         const run = running.get(keyOf(userId, sessionId));
 
         if (run) {
-          run.controller.abort();
-          await run.stopped;
+          await stopRun(run);
         }
 
         await deleteConversation(getStore(), userId, sessionId);
+
+        return c.body(null, 204);
+      },
+    )
+    .post(
+      "/api/assistant/conversations/:sessionId/stop",
+      validate("param", sessionParamsSchema),
+      async (c) => {
+        const userId = c.get("userId");
+        const { sessionId } = c.req.valid("param");
+        const run = running.get(keyOf(userId, sessionId));
+
+        if (run) {
+          await stopRun(run);
+        }
 
         return c.body(null, 204);
       },
@@ -180,8 +206,10 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
         const stop: { settle?: () => void } = {};
 
         const active: ActiveRun = {
+          id: randomUUID(),
           userId,
           sessionId,
+          session,
           title: conversationTitle(title),
           prompt: text,
           startedAt: new Date().toISOString(),
@@ -212,6 +240,22 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
           }
         };
 
+        /**
+         * Saves the question of a stopped run that has not saved it, before the run leaves the
+         * registry, so no later run of the chat starts in between.
+         */
+        const keepStoppedPrompt = async () => {
+          try {
+            const stored = await loadMessages(getStore(), userId, sessionId);
+
+            if (stored.length === active.storedCount) {
+              await savePrompt(getStore(), session, active);
+            }
+          } catch (error) {
+            runLogger.error("Could not keep the question of a stopped run", { error });
+          }
+        };
+
         async function* untilDone() {
           try {
             for await (const event of run({
@@ -238,6 +282,10 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
 
             throw error;
           } finally {
+            if (active.controller.signal.aborted) {
+              await keepStoppedPrompt();
+            }
+
             end();
             stop.settle?.();
           }
@@ -245,12 +293,12 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
 
         /**
          * Anvia's agent stream stops the run when its reader stops, so `detach` keeps reading it.
-         * The entry ends at `run_end`, which Anvia emits after it saves the turn. Only this run's
-         * entry is removed, because the chat's next run may start before these generators finish.
+         * A finished run's entry ends at `run_end`, which Anvia emits after it saves the turn, and a
+         * cancelled run's entry ends in `untilDone`. Only this run's entry is removed.
          */
         async function* endAtRunEnd() {
           for await (const event of agentToClientStream({ events: untilDone() })) {
-            if (event.type === "run_end") {
+            if (event.type === "run_end" && !active.controller.signal.aborted) {
               end();
             }
 

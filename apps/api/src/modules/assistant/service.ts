@@ -64,6 +64,24 @@ export function loadMessages(
   return store.load({ scope: { sessionId, userId } });
 }
 
+/**
+ * Saves the user message of a run that stopped before it saved its first turn, so the conversation
+ * keeps the question. The run id is the write's idempotency key, so a run's prompt is saved once.
+ */
+export async function savePrompt(
+  store: DrizzleMemoryStore,
+  scope: MemoryScope,
+  run: { id: string; prompt: string },
+): Promise<void> {
+  await store.append({
+    scope,
+    runId: run.id,
+    turn: 1,
+    messages: [{ role: "user", content: run.prompt }],
+    idempotencyKey: `prompt:${run.id}`,
+  });
+}
+
 /** Deletes a conversation's history. */
 export function deleteConversation(
   store: DrizzleMemoryStore,

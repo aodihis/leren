@@ -434,6 +434,55 @@ describe("assistant chat API", () => {
     expect((await get(app, conversationPath(sessionId), owner)).status).toBe(200);
   });
 
+  it("stops a running chat for its owner only and keeps the question", async () => {
+    const { agent } = createGatedAgent([{ text: "Too late" }]);
+    const app = buildApp(agent);
+    const cookie = await signIn(app, "stopper@example.com");
+    const other = await signIn(app, "not-the-owner@example.com");
+    const sessionId = randomUUID();
+    const stopPath = `${conversationPath(sessionId)}/stop`;
+
+    const response = await send(app, chatPath(sessionId), userMessage("Hi", "Greeting"), cookie);
+
+    expect((await send(app, stopPath, {}, other)).status).toBe(204);
+    expect((await (await get(app, conversationPath(sessionId), cookie)).json()).running).toBe(true);
+
+    expect((await send(app, stopPath, {}, cookie)).status).toBe(204);
+    expect((await readEvents(response)).at(-1)).toMatchObject({ type: "run_end" });
+    expect((await send(app, stopPath, {}, cookie)).status).toBe(204);
+
+    expect(await (await get(app, conversationPath(sessionId), cookie)).json()).toMatchObject({
+      messages: [{ role: "user", content: "Hi" }],
+      running: false,
+    });
+    expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([
+      { id: sessionId, title: "Greeting", updatedAt: expect.any(String), running: false },
+    ]);
+  });
+
+  it("keeps a conversation deleted when it is stopped and deleted at the same time", async () => {
+    const { agent } = createGatedAgent([{ text: "Too late" }]);
+    const app = buildApp(agent);
+    const cookie = await signIn(app, "stop-and-delete@example.com");
+    const sessionId = randomUUID();
+
+    const response = await send(app, chatPath(sessionId), userMessage("Hi"), cookie);
+
+    await response.body?.cancel();
+
+    const [stopped, deleted] = await Promise.all([
+      send(app, `${conversationPath(sessionId)}/stop`, {}, cookie),
+      app.request(conversationPath(sessionId), { method: "DELETE", headers: { cookie } }),
+    ]);
+
+    expect([stopped.status, deleted.status]).toEqual([204, 204]);
+    expect(await (await get(app, conversationPath(sessionId), cookie)).json()).toEqual({
+      messages: [],
+      running: false,
+    });
+    expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
+  });
+
   it("cancels the run of a conversation that is deleted while it answers", async () => {
     const { agent } = createGatedAgent([{ text: "Too late" }]);
     const app = buildApp(agent);

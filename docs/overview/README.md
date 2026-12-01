@@ -94,7 +94,7 @@ User ─▶ platform chat ─▶ api ─▶ Assistant Agent
                             MCP server (in api) ─▶ services ─▶ PostgreSQL / Qdrant
 ```
 
-The UI is the primary path. The assistant reads saved data and, after the user confirms, creates and changes playbooks through the same services the UI uses. The assistant asks for confirmation in the chat before it saves anything. That is a rule in its prompt and code does not enforce it (decisions 0034 and 0036). The chat is a full page that the sidebar opens with New chat. The sidebar lists earlier chats below the menu, and a chat's history is the agent's memory (decision 0034). An answer keeps running on the server when the user leaves the chat, and the chat shows it as working until it is saved (decision 0079).
+The UI is the primary path. The assistant reads saved data and, after the user confirms, creates and changes playbooks through the same services the UI uses. The assistant asks for confirmation in the chat before it saves anything. That is a rule in its prompt and code does not enforce it (decisions 0034 and 0036). The chat is a full page that the sidebar opens with New chat. The sidebar lists earlier chats below the menu, and a chat's history is the agent's memory (decision 0034). An answer keeps running on the server when the user leaves the chat, and the chat shows it as working until it is saved (decision 0079). The Stop button ends an answer, and the chat keeps the question (decision 0080).
 
 ## Flow B: incoming email
 
