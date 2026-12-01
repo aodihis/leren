@@ -16,8 +16,8 @@ import {
 /**
  * Application users, following Better Auth's `user` model with `firstName` and `lastName` added.
  * Users sign in with an emailed code and have no password. `name` stays empty until a profile is
- * saved. `replyInstruction` is the default instruction for replies, empty when unset (decision
- * 0051).
+ * saved. `replyInstruction` is the default reply instruction (0051). Roles and bans come from
+ * Better Auth's admin plugin (0076).
  */
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -28,6 +28,10 @@ export const users = pgTable("users", {
   lastName: text("last_name"),
   image: text("image"),
   replyInstruction: text("reply_instruction").notNull().default(""),
+  role: text("role").notNull().default("user"),
+  banned: boolean("banned").notNull().default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -47,6 +51,7 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at").notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    impersonatedBy: text("impersonated_by"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -417,6 +422,29 @@ export const mcpAuditLog = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("mcp_audit_log_user_id_idx").on(table.userId)],
+);
+
+/**
+ * One row for each action an admin takes in the backoffice, and for each admin the command line
+ * creates. `adminUserId` is null for the command line. `targetEmail` is copied at the time of the
+ * action, so the record of a deleted user still names who was deleted.
+ */
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    adminUserId: uuid("admin_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    targetEmail: text("target_email").notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("admin_audit_log_created_idx").on(table.createdAt),
+    index("admin_audit_log_admin_user_id_idx").on(table.adminUserId),
+    index("admin_audit_log_target_user_id_idx").on(table.targetUserId),
+  ],
 );
 
 /**

@@ -36,7 +36,9 @@
     "services:down": "podman compose -f docker-compose.dev.yml down",
     "test:e2e": "pnpm --filter @leren/e2e test",
     "db:migrate": "pnpm --filter @leren/db db:migrate",
-    "db:generate": "pnpm --filter @leren/db db:generate"
+    "db:generate": "pnpm --filter @leren/db db:generate",
+    "admin:create": "pnpm --filter @leren/api admin:create",
+    "admin:create:secure": "dotenvx run -f .env -- pnpm admin:create"
   },
   "devDependencies": {
     "@anvia/core": "^1.21.0",

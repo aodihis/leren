@@ -169,6 +169,13 @@
       "when": 1795957699083,
       "tag": "0023_email_templates_and_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796098705250,
+      "tag": "0024_admin_role_and_audit_log",
+      "breakpoints": true
     }
   ]
 }

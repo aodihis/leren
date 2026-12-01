@@ -44,6 +44,7 @@ pnpm --filter @leren/worker dev
 ```
 
 - Sign-in codes arrive in Mailpit at http://localhost:58025.
+- Create a backoffice admin with `pnpm admin:create you@example.com`. It creates the user when it does not exist.
 - API reference (Scalar): http://localhost:3000/scalar. The raw OpenAPI document is at `/openapi.json`.
 - Walkthrough of the success criteria with simulated emails: `pnpm demo`.
 - Checks: `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm test:e2e`.

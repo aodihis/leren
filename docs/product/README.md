@@ -10,3 +10,4 @@ The `Affects` field lists the product areas and the apps or packages involved.
 - [0004 A request to change data is escalated](0004-escalate-a-request-to-change-data.md) (superseded)
 - [0005 The gate decides which senders a playbook serves](0005-the-gate-decides-which-senders-a-playbook-serves.md)
 - [0006 A partly answered email is answered, and the questions left out are recorded](0006-a-partly-answered-email-is-answered.md)
+- [0012 Admins see usage and pipeline health, never the content of mail](0012-admin-backoffice.md)

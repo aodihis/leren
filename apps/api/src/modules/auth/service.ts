@@ -1,11 +1,14 @@
 import { createVerificationCodeEmail } from "@leren/email";
 import type { EmailSender } from "@leren/email";
-import { accounts, sessions, users, verifications } from "@leren/db";
+import { accounts, adminAuditLog, sessions, users, verifications } from "@leren/db";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import { eq } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { admin } from "better-auth/plugins/admin";
 import { emailOTP } from "better-auth/plugins/email-otp";
 
 import type { UpdateProfileInput } from "./schema";
@@ -13,6 +16,12 @@ import type { UpdateProfileInput } from "./schema";
 const CODE_LENGTH = 6;
 const CODE_LIFETIME_SECONDS = 10 * 60;
 const CODE_MAX_ATTEMPTS = 3;
+
+/** The request header that the backoffice sends with every auth request, and its value. */
+export const CLIENT_HEADER = "x-leren-client";
+export const BACKOFFICE_CLIENT = "backoffice";
+
+export const ADMIN_ROLE = "admin";
 
 export type CreateAuthOptions = {
   db: Db;
@@ -39,10 +48,45 @@ function textOrFallback(value: unknown, fallback: unknown): string {
   return typeof fallback === "string" ? fallback : "";
 }
 
+/** Returns whether a ban is in force: the user is banned and the ban has not expired. */
+export function isBanInForce(user: { banned?: boolean | null; banExpires?: Date | null }) {
+  return user.banned === true && (!user.banExpires || user.banExpires.getTime() > Date.now());
+}
+
+/** Returns whether the user that `where` selects has the admin role and no ban in force. */
+async function isActiveAdmin(db: Db, where: SQL) {
+  const [row] = await db
+    .select({ role: users.role, banned: users.banned, banExpires: users.banExpires })
+    .from(users)
+    .where(where);
+
+  return row?.role === ADMIN_ROLE && !isBanInForce(row);
+}
+
+/**
+ * Returns whether a request comes from the backoffice. Such a sign-in never registers anyone, and
+ * gives an address that is not an active admin no email and no session.
+ */
+function isFromBackoffice(headers: Headers | null | undefined): boolean {
+  return headers?.get(CLIENT_HEADER) === BACKOFFICE_CLIENT;
+}
+
+function invalidCode() {
+  return new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
+}
+
+/** Refuses the admin plugin's HTTP routes, so admin actions go only through the API's admin module. */
+const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
+  if (ctx.request && ctx.path.startsWith("/admin/")) {
+    throw new APIError("NOT_FOUND");
+  }
+});
+
 /**
  * Creates the Better Auth instance. Users sign in, and register, with a one-time code sent to their
  * email address, and there are no passwords. The code email is sent without awaiting delivery, so
- * the response time does not reveal whether an address is deliverable.
+ * the response time does not reveal whether an address is deliverable. A banned user cannot
+ * sign in.
  */
 export function createAuth(options: CreateAuthOptions) {
   return betterAuth({
@@ -63,7 +107,26 @@ export function createAuth(options: CreateAuthOptions) {
       },
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            if (
+              isFromBackoffice(context?.headers) &&
+              !(await isActiveAdmin(options.db, eq(users.id, session.userId)))
+            ) {
+              throw invalidCode();
+            }
+          },
+        },
+      },
       user: {
+        create: {
+          before: async (_user, context) => {
+            if (isFromBackoffice(context?.headers)) {
+              throw invalidCode();
+            }
+          },
+        },
         update: {
           before: async (data, context) => {
             const { firstName, lastName } = data;
@@ -87,12 +150,21 @@ export function createAuth(options: CreateAuthOptions) {
         },
       },
     },
+    hooks: { before: refuseAdminPluginRoutes },
     plugins: [
+      admin({ defaultRole: "user", adminRoles: [ADMIN_ROLE] }),
       emailOTP({
         otpLength: CODE_LENGTH,
         expiresIn: CODE_LIFETIME_SECONDS,
         allowedAttempts: CODE_MAX_ATTEMPTS,
-        sendVerificationOTP: async ({ email, otp }) => {
+        sendVerificationOTP: async ({ email, otp }, context) => {
+          if (
+            isFromBackoffice(context?.headers) &&
+            !(await isActiveAdmin(options.db, eq(users.email, email.toLowerCase())))
+          ) {
+            return;
+          }
+
           options.emailSender.send(createVerificationCodeEmail(email, otp)).catch((error) => {
             options.logger.error("Could not send the sign-in code", { error });
           });
@@ -146,4 +218,82 @@ export async function updateProfile(db: Db, userId: string, input: UpdateProfile
     .returning(profileColumns);
 
   return profile ?? null;
+}
+
+export type CreateAdminInput = {
+  email: string;
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+};
+
+export type CreateAdminResult = { userId: string; outcome: "created" | "promoted" | "unchanged" };
+
+/**
+ * Makes `email` an admin who may sign in to the backoffice, and records it in the admin audit log.
+ * A missing user is created with a verified email. An existing user gets the admin role and loses
+ * any ban. An active admin is left unchanged and nothing is recorded.
+ */
+export async function createAdmin(db: Db, input: CreateAdminInput): Promise<CreateAdminResult> {
+  const email = input.email.trim().toLowerCase();
+
+  return db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(users)
+      .values({
+        email,
+        emailVerified: true,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        name: formatDisplayName(input.firstName, input.lastName),
+        role: ADMIN_ROLE,
+      })
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+
+    let result: CreateAdminResult;
+
+    if (created) {
+      result = { userId: created.id, outcome: "created" };
+    } else {
+      const [existing] = await tx
+        .select({
+          id: users.id,
+          role: users.role,
+          banned: users.banned,
+          banExpires: users.banExpires,
+        })
+        .from(users)
+        .where(eq(users.email, email))
+        .for("update");
+
+      if (!existing) {
+        throw new Error(`Could not create the admin ${email}`);
+      }
+
+      if (existing.role === ADMIN_ROLE && !isBanInForce(existing)) {
+        return { userId: existing.id, outcome: "unchanged" };
+      }
+
+      await tx
+        .update(users)
+        .set({
+          role: ADMIN_ROLE,
+          banned: false,
+          banReason: null,
+          banExpires: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, existing.id));
+
+      result = { userId: existing.id, outcome: "promoted" };
+    }
+
+    await tx.insert(adminAuditLog).values({
+      action: "admin.created_by_cli",
+      targetUserId: result.userId,
+      targetEmail: email,
+    });
+
+    return result;
+  });
 }
