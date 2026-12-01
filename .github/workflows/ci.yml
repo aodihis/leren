@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, format and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - id: install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+
+      - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm format:check
+
+      - name: Lint rule tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:lint-rules
+
+      - name: Build the web apps and generate their route trees
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @leren/platform --filter @leren/backoffice exec vite build
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm typecheck
+
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: leren
+          POSTGRES_PASSWORD: leren
+          POSTGRES_DB: leren
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U leren -d leren"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+      rabbitmq:
+        image: rabbitmq:4.1-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: leren
+          RABBITMQ_DEFAULT_PASS: leren
+        ports:
+          - 56720:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 56379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+      qdrant:
+        image: qdrant/qdrant:v1.20.0
+        ports:
+          - 16333:6333
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the web apps and generate their route trees
+        run: pnpm --filter @leren/platform --filter @leren/backoffice exec vite build
+
+      - name: Wait for Qdrant
+        run: timeout 60 bash -c 'until curl -fs http://localhost:16333/readyz; do sleep 1; done'
+
+      - run: pnpm test
