@@ -3,9 +3,9 @@ import { defineConfig } from "vitest/config";
 /**
  * Runs the unit tests of every app and package from the repository root.
  *
- * `apps/platform` is its own project because its component tests need a DOM. Coverage thresholds
- * apply to the combined source. The agent packages are excluded because agents are evaluated with
- * evals, and generated or vendored files are excluded.
+ * The web apps are separate projects because their component tests need a DOM. Coverage thresholds
+ * apply to the combined source. Agent packages are excluded because evals cover them, and generated
+ * or vendored files are excluded.
  */
 export default defineConfig({
   test: {
@@ -17,7 +17,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: "node",
-          include: ["apps/!(platform)/src/**/*.test.{ts,tsx}", "packages/*/src/**/*.test.{ts,tsx}"],
+          include: [
+            "apps/!(platform|backoffice)/src/**/*.test.{ts,tsx}",
+            "packages/*/src/**/*.test.{ts,tsx}",
+          ],
           environment: "node",
         },
       },
@@ -28,6 +31,15 @@ export default defineConfig({
           include: ["apps/platform/src/**/*.test.{ts,tsx}"],
           environment: "jsdom",
           setupFiles: ["apps/platform/vitest.setup.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "backoffice",
+          include: ["apps/backoffice/src/**/*.test.{ts,tsx}"],
+          environment: "jsdom",
+          setupFiles: ["apps/backoffice/vitest.setup.ts"],
         },
       },
     ],
@@ -41,6 +53,7 @@ export default defineConfig({
         "packages/assistant-agent/**",
         "packages/reply-agent/**",
         "apps/platform/src/routeTree.gen.ts",
+        "apps/backoffice/src/routeTree.gen.ts",
         "packages/ui/src/components/ui/**",
         "packages/ui/src/hooks/**",
         "packages/ui/src/lib/utils.ts",

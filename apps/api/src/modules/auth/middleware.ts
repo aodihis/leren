@@ -1,6 +1,7 @@
+import { isBanInForce } from "@leren/db";
 import { createMiddleware } from "hono/factory";
 
-import { ADMIN_ROLE, isBanInForce } from "./service";
+import { ADMIN_ROLE } from "./service";
 import type { Auth } from "./service";
 
 export type AuthVariables = { userId: string };

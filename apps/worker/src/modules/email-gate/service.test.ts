@@ -105,6 +105,7 @@ describe("the email gate", () => {
   beforeEach(async () => {
     await database.db.delete(messages);
     await database.db.delete(playbooks);
+    await database.db.update(users).set({ banned: false }).where(eq(users.id, userId));
     await database.db
       .update(channelAccounts)
       .set({ status: "active" })
@@ -314,6 +315,22 @@ describe("the email gate", () => {
       .update(channelAccounts)
       .set({ status: "active" })
       .where(eq(channelAccounts.id, accountId));
+  });
+
+  it.each([
+    ["deletes a received message", "received", "deleted"],
+    ["fails a queued message", "queued", "failed"],
+  ] as const)("%s of a banned user", async (_label, status, outcome) => {
+    const messageId = await addMessage({ status });
+
+    await addPlaybook();
+    await database.db.update(users).set({ banned: true }).where(eq(users.id, userId));
+
+    expect(await gate(messageId)).toBe(outcome);
+    expect(publishProcess).not.toHaveBeenCalled();
+    expect(await stored(messageId)).toEqual(
+      outcome === "deleted" ? undefined : expect.objectContaining({ statusReason: "user_banned" }),
+    );
   });
 
   it("publishes a queued record again, which repairs a lost publish", async () => {

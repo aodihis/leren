@@ -183,6 +183,13 @@
       "when": 1796101004666,
       "tag": "0025_admin_role_and_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796104627449,
+      "tag": "0026_user_last_sign_in",
+      "breakpoints": true
     }
   ]
 }

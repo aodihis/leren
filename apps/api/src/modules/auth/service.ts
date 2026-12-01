@@ -1,6 +1,6 @@
 import { createVerificationCodeEmail } from "@leren/email";
 import type { EmailSender } from "@leren/email";
-import { accounts, adminAuditLog, sessions, users, verifications } from "@leren/db";
+import { accounts, adminAuditLog, isBanInForce, sessions, users, verifications } from "@leren/db";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import { eq } from "drizzle-orm";
@@ -46,11 +46,6 @@ function textOrFallback(value: unknown, fallback: unknown): string {
   }
 
   return typeof fallback === "string" ? fallback : "";
-}
-
-/** Returns whether a ban is in force: the user is banned and the ban has not expired. */
-export function isBanInForce(user: { banned?: boolean | null; banExpires?: Date | null }) {
-  return user.banned === true && (!user.banExpires || user.banExpires.getTime() > Date.now());
 }
 
 /** Returns whether the user that `where` selects has the admin role and no ban in force. */
@@ -115,6 +110,19 @@ export function createAuth(options: CreateAuthOptions) {
               !(await isActiveAdmin(options.db, eq(users.id, session.userId)))
             ) {
               throw invalidCode();
+            }
+          },
+          after: async (session) => {
+            try {
+              await options.db
+                .update(users)
+                .set({ lastSignInAt: session.createdAt })
+                .where(eq(users.id, session.userId));
+            } catch (error) {
+              options.logger.warn("Could not record the sign-in time", {
+                userId: session.userId,
+                error,
+              });
             }
           },
         },

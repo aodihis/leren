@@ -3,7 +3,7 @@
 ## Layout
 
 ```
-apps/       deployable applications (api, platform, worker)
+apps/       deployable applications (api, backoffice, platform, worker)
 packages/   shared libraries (agents, ui, observability, db)
 tests/      end-to-end tests (Playwright)
 tooling/    development tooling (oxlint rules)
@@ -13,7 +13,7 @@ docs/       decisions and rules
 ## Dependency direction
 
 - Apps may depend on packages. Packages never depend on apps.
-- Apps do not import from each other. Share code through a package. The one exception is the type-only entry point `@leren/api/client`, which the platform imports with `import type` for Hono RPC. See [0017](../decision/0017-hono-rpc-for-api-types.md).
+- Apps do not import from each other. Share code through a package. The one exception is the type-only entry point `@leren/api/client`, which the platform and the backoffice import with `import type` for Hono RPC. See [0017](../decision/0017-hono-rpc-for-api-types.md) and [0076](../decision/0076-backoffice-app-and-admin-role.md).
 - Packages should depend on as few other packages as possible.
 - `tooling/` is not imported by application code.
 

@@ -183,6 +183,18 @@ describe("deliverReply", () => {
   });
 
   describe("with a usable account", () => {
+    it("refuses the reply of a banned user without calling the provider", async () => {
+      await insertReply({ mode: "send" });
+      await database.db.update(users).set({ banned: true }).where(eq(users.id, userId));
+
+      expect(await run()).toBe("refused");
+
+      await database.db.update(users).set({ banned: false }).where(eq(users.id, userId));
+
+      expect(await status()).toEqual({ status: "failed", reason: "user_banned" });
+      expect(sender.sendReply).not.toHaveBeenCalled();
+    });
+
     it("creates a draft, stores its id and the whole answer, and leaves the message drafted", async () => {
       await insertReply({ mode: "draft" });
 

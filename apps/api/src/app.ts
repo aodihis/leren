@@ -11,6 +11,7 @@ import type { McpToolDependencies } from "@leren/mcp-server";
 import { fieldErrorsSchema, validationHook } from "./validation";
 import { NO_CONNECTORS, createConnectorsRouter } from "./modules/connectors/router";
 import type { ConnectorsRouterDependencies } from "./modules/connectors/router";
+import { createAdminRouter } from "./modules/admin/router";
 import { createAssistantRouter } from "./modules/assistant/router";
 import type { Agent } from "./modules/assistant/agent";
 import { createAuthRouter } from "./modules/auth/router";
@@ -181,6 +182,7 @@ export function createApp({
     .route("/", createDashboardRouter(auth, db))
     .route("/", createMcpRouter({ auth, db, sessions, endpoint }))
     .route("/", createAssistantRouter({ auth, db, logger, agent: assistant }))
+    .route("/", createAdminRouter(auth, db, requestKnowledgeIndex))
     .onError((error, c) => {
       if (error instanceof HTTPException) {
         return error.getResponse();

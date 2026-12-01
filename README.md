@@ -20,12 +20,13 @@ The dashboard shows what was answered, escalated or ignored, and how each playbo
 
 ## Built with
 
-| Part       | Role                                                              |
-| ---------- | ----------------------------------------------------------------- |
-| `platform` | React web app: playbooks, message log, dashboard, chat            |
-| `api`      | Hono API with OpenAPI docs and an MCP server for the agent        |
-| `worker`   | Queue consumers: email listener, pipeline, reply delivery         |
-| Infra      | PostgreSQL, Qdrant, RabbitMQ, Redis, Anvia agents and Lens traces |
+| Part         | Role                                                              |
+| ------------ | ----------------------------------------------------------------- |
+| `platform`   | React web app: playbooks, message log, dashboard, chat            |
+| `backoffice` | Admin web app: users, bans and deletion, under `/_backoffice/`    |
+| `api`        | Hono API with OpenAPI docs and an MCP server for the agent        |
+| `worker`     | Queue consumers: email listener, pipeline, reply delivery         |
+| Infra        | PostgreSQL, Qdrant, RabbitMQ, Redis, Anvia agents and Lens traces |
 
 Read the [user guide](docs/overview/guide.md), the [high-level design](docs/overview/README.md) and the [decisions](docs/README.md) for details.
 
@@ -40,6 +41,7 @@ pnpm services:up       # PostgreSQL, Qdrant, RabbitMQ, Redis, Mailpit
 pnpm --filter @leren/db db:migrate
 pnpm --filter @leren/api dev
 pnpm --filter @leren/platform dev
+pnpm --filter @leren/backoffice dev   # http://localhost:5173/_backoffice/
 pnpm --filter @leren/worker dev
 ```
 

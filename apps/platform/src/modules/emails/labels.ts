@@ -80,6 +80,7 @@ export const STATUS_REASON_LABELS = {
   delivery_refused: "Not delivered to a mailing list or your own address",
   delivery_unknown: "The provider did not confirm the delivery",
   delivery_error: "The provider returned an error",
+  user_banned: "Your account was banned when this email was handled",
 } as const;
 
 /**

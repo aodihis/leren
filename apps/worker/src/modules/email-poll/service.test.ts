@@ -68,6 +68,9 @@ describe("the email poll", () => {
   const setAccount = (values: Partial<typeof channelAccounts.$inferInsert>) =>
     database.db.update(channelAccounts).set(values).where(eq(channelAccounts.id, accountId));
 
+  const setUser = (values: Partial<typeof users.$inferInsert>) =>
+    database.db.update(users).set(values).where(eq(users.id, userId));
+
   beforeAll(async () => {
     database = await createTestDatabase();
 
@@ -103,6 +106,7 @@ describe("the email poll", () => {
     fetchNewMail.mockResolvedValue({ emails: [], cursor: "10", baseline: false, unreadable: [] });
 
     await setAccount({ status: "active", syncCursor: null, credentials });
+    await setUser({ banned: false, banExpires: null });
   });
 
   afterAll(async () => {
@@ -249,6 +253,13 @@ describe("the email poll", () => {
 
       expect(await pollAccount(enabled(), accountId)).toEqual({ kind: "skipped" });
     });
+
+    it("whose user is banned", async () => {
+      await setUser({ banned: true });
+
+      expect(await pollAccount(enabled(), accountId)).toEqual({ kind: "skipped" });
+      expect(fetchNewMail).not.toHaveBeenCalled();
+    });
   });
 
   describe("lists the accounts to poll", () => {
@@ -268,6 +279,18 @@ describe("the email poll", () => {
       await setAccount({ status: "revoked" });
 
       expect(await listPollableAccountIds(database.db, enabled().channels.providers)).toEqual([]);
+    });
+
+    it("leaves out the accounts of a banned user until the ban expires", async () => {
+      const providers = enabled().channels.providers;
+
+      await setUser({ banned: true });
+
+      expect(await listPollableAccountIds(database.db, providers)).toEqual([]);
+
+      await setUser({ banExpires: new Date(Date.now() - 60_000) });
+
+      expect(await listPollableAccountIds(database.db, providers)).toEqual([accountId]);
     });
   });
 });

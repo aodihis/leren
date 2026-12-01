@@ -32,6 +32,8 @@ export const users = pgTable("users", {
   banned: boolean("banned").notNull().default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
+  /** When the user last got a session. It outlives the session, which signing out deletes. */
+  lastSignInAt: timestamp("last_sign_in_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
