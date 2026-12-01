@@ -1,4 +1,12 @@
-import { channelAccounts, createDb, messages, playbooks, replyDecisions, users } from "@leren/db";
+import {
+  channelAccounts,
+  createDb,
+  emailTemplates,
+  messages,
+  playbooks,
+  replyDecisions,
+  users,
+} from "@leren/db";
 import type { Db } from "@leren/db";
 import { eq } from "drizzle-orm";
 
@@ -51,6 +59,16 @@ async function insertAccount(db: Db, userId: string, email: string) {
  */
 export async function seedChannelAccount(email: string): Promise<void> {
   await withUser(email, (db, user) => insertAccount(db, user.id, email));
+}
+
+/**
+ * Writes an email template named `name` for the user `email`. Its body is the reply placeholder in a
+ * paragraph, which is the smallest body that the API accepts.
+ */
+export async function seedEmailTemplate(email: string, name: string): Promise<void> {
+  await withUser(email, (db, user) =>
+    db.insert(emailTemplates).values({ userId: user.id, name, body: "<p>{reply}</p>" }),
+  );
 }
 
 type SeededMessage = {

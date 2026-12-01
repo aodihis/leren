@@ -1,14 +1,6 @@
 import {
   Alert,
   AlertDescription,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Dialog,
   DialogContent,
@@ -45,6 +37,7 @@ import { useForm } from "react-hook-form";
 import { api } from "../../modules/api/api-client";
 import { loadEmailTemplatesOrNone } from "../../modules/email-templates/load-email-templates";
 import type { EmailTemplate } from "../../modules/email-templates/types";
+import { DeleteDialog } from "../../modules/layout/components/delete-dialog";
 import { PageTabsList } from "../../modules/layout/components/page-tabs-list";
 import { StickyPageHeader } from "../../modules/layout/components/sticky-page-header";
 
@@ -269,60 +262,32 @@ function DeleteEmailTemplateDialog({
   onClose,
   onDeleted,
 }: DeleteEmailTemplateDialogProps) {
-  const [failed, setFailed] = useState(false);
   const inUse = emailTemplate.playbooks.filter((playbook) => playbook.inUse);
 
-  async function handleDelete() {
-    const response = await api.api["email-templates"][":id"].$delete({
-      param: { id: emailTemplate.id },
-    });
-
-    if (!response.ok) {
-      setFailed(true);
-
-      return;
-    }
-
-    await onDeleted();
-  }
-
   return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {emailTemplate.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {inUse.length > 0
-              ? "These playbooks are enabled and use this email template. They will reply without one."
-              : "Playbooks that chose this email template will reply without one."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {inUse.length > 0 && (
-          <ul className="list-disc space-y-1 pl-6 text-body-sm">
-            {inUse.map((playbook) => (
-              <li key={playbook.id}>{playbook.topic}</li>
-            ))}
-          </ul>
-        )}
-        {failed && (
-          <Alert variant="destructive">
-            <AlertDescription>Could not delete the email template</AlertDescription>
-          </Alert>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={(event) => {
-              event.preventDefault();
-              void handleDelete();
-            }}
-          >
-            Delete email template
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <DeleteDialog
+      title={`Delete ${emailTemplate.name}?`}
+      description={
+        inUse.length > 0
+          ? "These playbooks are enabled and use this email template. They will reply without one."
+          : "Playbooks that chose this email template will reply without one."
+      }
+      confirmLabel="Delete email template"
+      failureMessage="Could not delete the email template"
+      onDelete={() =>
+        api.api["email-templates"][":id"].$delete({ param: { id: emailTemplate.id } })
+      }
+      onClose={onClose}
+      onDeleted={onDeleted}
+    >
+      {inUse.length > 0 && (
+        <ul className="list-disc space-y-1 pl-6 text-body-sm">
+          {inUse.map((playbook) => (
+            <li key={playbook.id}>{playbook.topic}</li>
+          ))}
+        </ul>
+      )}
+    </DeleteDialog>
   );
 }
 
