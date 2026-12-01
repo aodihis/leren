@@ -226,14 +226,54 @@ export type CreateAdminInput = {
   lastName?: string | undefined;
 };
 
-export type CreateAdminResult = { userId: string; outcome: "created" | "promoted" | "unchanged" };
+export type AdminGrantResult = { userId: string; outcome: "created" | "promoted" | "unchanged" };
+
+type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /**
- * Makes `email` an admin who may sign in to the backoffice, and records it in the admin audit log.
- * A missing user is created with a verified email. An existing user gets the admin role and loses
- * any ban. An active admin is left unchanged and nothing is recorded.
+ * Gives the existing user with `email` the admin role and lifts any ban, recording the promotion in
+ * the admin audit log. Returns `null` when no user has that email. An active admin is left
+ * unchanged and nothing is recorded.
  */
-export async function createAdmin(db: Db, input: CreateAdminInput): Promise<CreateAdminResult> {
+async function promoteToAdmin(tx: Transaction, email: string): Promise<AdminGrantResult | null> {
+  const [existing] = await tx
+    .select({ id: users.id, role: users.role, banned: users.banned, banExpires: users.banExpires })
+    .from(users)
+    .where(eq(users.email, email))
+    .for("update");
+
+  if (!existing) {
+    return null;
+  }
+
+  if (existing.role === ADMIN_ROLE && !isBanInForce(existing)) {
+    return { userId: existing.id, outcome: "unchanged" };
+  }
+
+  await tx
+    .update(users)
+    .set({
+      role: ADMIN_ROLE,
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, existing.id));
+
+  await tx
+    .insert(adminAuditLog)
+    .values({ action: "admin.granted_by_cli", targetUserId: existing.id, targetEmail: email });
+
+  return { userId: existing.id, outcome: "promoted" };
+}
+
+/**
+ * Makes `email` an admin who may sign in to the backoffice. A missing user is created with a
+ * verified email, and an existing user is promoted as `grantAdmin` does. Every change is recorded
+ * in the admin audit log.
+ */
+export async function createAdmin(db: Db, input: CreateAdminInput): Promise<AdminGrantResult> {
   const email = input.email.trim().toLowerCase();
 
   return db.transaction(async (tx) => {
@@ -250,50 +290,28 @@ export async function createAdmin(db: Db, input: CreateAdminInput): Promise<Crea
       .onConflictDoNothing({ target: users.email })
       .returning({ id: users.id });
 
-    let result: CreateAdminResult;
-
     if (created) {
-      result = { userId: created.id, outcome: "created" };
-    } else {
-      const [existing] = await tx
-        .select({
-          id: users.id,
-          role: users.role,
-          banned: users.banned,
-          banExpires: users.banExpires,
-        })
-        .from(users)
-        .where(eq(users.email, email))
-        .for("update");
-
-      if (!existing) {
-        throw new Error(`Could not create the admin ${email}`);
-      }
-
-      if (existing.role === ADMIN_ROLE && !isBanInForce(existing)) {
-        return { userId: existing.id, outcome: "unchanged" };
-      }
-
       await tx
-        .update(users)
-        .set({
-          role: ADMIN_ROLE,
-          banned: false,
-          banReason: null,
-          banExpires: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, existing.id));
+        .insert(adminAuditLog)
+        .values({ action: "admin.created_by_cli", targetUserId: created.id, targetEmail: email });
 
-      result = { userId: existing.id, outcome: "promoted" };
+      return { userId: created.id, outcome: "created" };
     }
 
-    await tx.insert(adminAuditLog).values({
-      action: "admin.created_by_cli",
-      targetUserId: result.userId,
-      targetEmail: email,
-    });
+    const promoted = await promoteToAdmin(tx, email);
 
-    return result;
+    if (!promoted) {
+      throw new Error(`Could not create the admin ${email}`);
+    }
+
+    return promoted;
   });
+}
+
+/**
+ * Gives an existing user the admin role and lifts any ban. Returns `null` when no user has the
+ * email, so a mistyped address never creates an account.
+ */
+export async function grantAdmin(db: Db, email: string): Promise<AdminGrantResult | null> {
+  return db.transaction((tx) => promoteToAdmin(tx, email.trim().toLowerCase()));
 }

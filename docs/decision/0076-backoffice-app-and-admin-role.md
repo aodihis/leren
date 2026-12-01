@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
-- Affects: apps/api, apps/backoffice, apps/worker, packages/db, docker, docs/rules/architecture.md, docs/rules/backend.md, docs/rules/frontend.md, README.md
+- Affects: apps/api, apps/backoffice, apps/worker, packages/db, tooling/build, docker, docs/rules/architecture.md, docs/rules/backend.md, docs/rules/frontend.md, README.md
 
 ## Context
 
@@ -14,7 +14,8 @@ Leren has no admin. Every route is scoped to the signed-in user, so nobody can s
 
 - Better Auth's `admin` plugin stores the role and the ban. Migration `0025_admin_role_and_audit_log` adds `role` (default `user`), `banned`, `ban_reason` and `ban_expires` to `users`, and `impersonated_by` to `sessions` because the plugin requires it.
 - The plugin refuses a new session to a banned user. Its own HTTP routes under `/api/auth/admin/*` answer `404`, so impersonation, role changes and password routes are not reachable. Admin actions go only through the API's admin module.
-- The admin role is granted only by the command `pnpm admin:create <email>`, which creates the user when it does not exist. There is no route that changes a role.
+- The admin role is granted only by the operator command line, `apps/api/src/cli.ts`. `admin create <email>` creates the user when it does not exist, and `admin grant <email>` promotes an existing user and fails for an unknown email. Both lift any ban. There is no route that changes a role.
+- The command line is built next to the API as `dist/cli.js`, so the production image runs it with `node dist/cli.js` and only needs `DATABASE_URL`.
 
 ### Sign-in
 

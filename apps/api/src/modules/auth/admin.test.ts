@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../app";
 import { requireAdmin } from "./middleware";
-import { BACKOFFICE_CLIENT, CLIENT_HEADER, createAdmin, createAuth } from "./service";
+import { BACKOFFICE_CLIENT, CLIENT_HEADER, createAdmin, createAuth, grantAdmin } from "./service";
 import type { Auth } from "./service";
 
 const ORIGIN = "http://localhost:5173";
@@ -156,6 +156,39 @@ describe("backoffice admins", () => {
 
       expect(second.outcome).toBe("unchanged");
       expect(audit).toHaveLength(1);
+    });
+  });
+
+  describe("grantAdmin", () => {
+    it("makes an existing user an admin and records it", async () => {
+      await database.db
+        .insert(users)
+        .values({ email: "existing@example.com", emailVerified: true });
+
+      const result = await grantAdmin(database.db, " Existing@Example.com ");
+
+      const [row] = await database.db
+        .select()
+        .from(users)
+        .where(eq(users.email, "existing@example.com"));
+
+      const audit = await database.db
+        .select()
+        .from(adminAuditLog)
+        .where(eq(adminAuditLog.targetEmail, "existing@example.com"));
+
+      expect(result?.outcome).toBe("promoted");
+      expect(row?.role).toBe("admin");
+      expect(audit).toMatchObject([{ action: "admin.granted_by_cli" }]);
+    });
+
+    it("creates nobody for an unknown email", async () => {
+      const before = await countUsers();
+
+      const result = await grantAdmin(database.db, "nobody@example.com");
+
+      expect(result).toBeNull();
+      expect(await countUsers()).toBe(before);
     });
   });
 
