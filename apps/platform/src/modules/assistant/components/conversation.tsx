@@ -2,12 +2,16 @@ import { createHttpClientTransport } from "@anvia/client";
 import type { UIMessage } from "@anvia/client";
 import { useChat } from "@anvia/react";
 import { Alert, AlertDescription, Button, Textarea } from "@leren/ui";
-import { ArrowDownIcon, ArrowUpIcon, SparklesIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, UIEvent } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 
+import { isEndNote } from "@leren/chat-runs/notes";
+
+import { api } from "../../api/api-client";
+import { clearResumeCursors, localStorageOrNull, resumeKeyOf } from "../resume-cursors";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
 
 const STARTERS = [
@@ -52,6 +56,54 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
 };
 
+/**
+ * Local storage for the resume cursors of `useChat` that hands out only the cursor of the current
+ * run, and deletes one of another run, so the chat never resumes an older answer. Without a current
+ * run it hands out and deletes nothing, because another tab may need the cursor.
+ */
+function createCurrentRunStorage(storage: Storage, initialStreamId: string | null) {
+  const current = { streamId: initialStreamId };
+
+  const resumeStorage: Storage = {
+    get length() {
+      return storage.length;
+    },
+    clear: () => storage.clear(),
+    key: (index) => storage.key(index),
+    removeItem: (key) => storage.removeItem(key),
+    setItem: (key, value) => storage.setItem(key, value),
+    getItem(key) {
+      const saved = storage.getItem(key);
+      const { streamId } = current;
+
+      if (saved === null || streamId === null) {
+        return null;
+      }
+
+      try {
+        if ((JSON.parse(saved) as { streamId?: unknown }).streamId === streamId) {
+          return saved;
+        }
+      } catch {
+        storage.removeItem(key);
+
+        return null;
+      }
+
+      storage.removeItem(key);
+
+      return null;
+    },
+  };
+
+  return {
+    storage: resumeStorage,
+    setStreamId(streamId: string | null) {
+      current.streamId = streamId;
+    },
+  };
+}
+
 function textOf(message: UIMessage): string {
   return message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
@@ -61,27 +113,46 @@ interface ConversationProps {
   id: string;
   /** The title that was stored with an existing conversation. */
   title: string | undefined;
+  /** The stored messages. They replace the shown ones when a server run of this chat ends. */
   initialMessages: readonly UIMessage[];
+  /** Whether a run of this conversation is answering on the server, as the route last loaded it. */
+  running: boolean;
+  /** The stream of the running answer, which the page resumes when it streamed it before. */
+  streamId: string | null;
+  /** Whether the server could tell if the conversation runs, so `running` can be trusted. */
+  runStatusKnown: boolean;
   /** Whether the server has an assistant to talk to. */
   available: boolean;
   /** The name the welcome screen greets. */
   userName: string;
-  /** Called when a run ends, so that the history list can show the conversation. */
-  onRunEnd: () => void;
+  /**
+   * Called when a run ends, so that the history list can show the conversation. It settles once the
+   * route has reloaded.
+   */
+  onRunEnd: () => Promise<void>;
+  /**
+   * Called when the conversation unmounts while the assistant is answering, so that the history
+   * list can show the run that continues on the server.
+   */
+  onLeaveWhileWorking: () => void;
 }
 
 /**
- * One full-page conversation of the assistant chat, driven by Anvia's `useChat`. It shows starter
- * cards while empty. Mount it with a new `key` for each conversation, because the hook reads its
- * initial messages only once.
+ * One full-page conversation of the assistant chat, driven by Anvia's `useChat`. Mount it with a
+ * new `key` for each conversation, because the hook reads its initial messages only once. A
+ * running answer that this browser streamed before resumes live, and any other one shows as working.
  */
 export function Conversation({
   id,
   title,
   initialMessages,
+  running,
+  streamId,
+  runStatusKnown,
   available,
   userName,
   onRunEnd,
+  onLeaveWhileWorking,
 }: ConversationProps) {
   const transport = useMemo(
     () => createHttpClientTransport({ endpoint: `/api/assistant/chat?sessionId=${id}` }),
@@ -92,22 +163,106 @@ export function Conversation({
   const [following, setFollowing] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const [resumeStorage] = useState(() => {
+    const storage = localStorageOrNull();
+
+    return storage && createCurrentRunStorage(storage, streamId);
+  });
+
+  useEffect(() => {
+    resumeStorage?.setStreamId(streamId);
+  }, [resumeStorage, streamId]);
+
+  const [runningOnMount] = useState(running);
+  const [idleOnMount] = useState(!running && runStatusKnown);
+
+  useEffect(() => {
+    if (idleOnMount) {
+      clearResumeCursors(id);
+    }
+  }, [id, idleOnMount]);
+
   const chat = useChat({
     transport,
     initialMessages,
+    resume: resumeStorage
+      ? { key: resumeKeyOf(id), storage: resumeStorage.storage, auto: false }
+      : undefined,
     onEvent: (event) => {
       if (event.type === "run_end") {
-        onRunEnd();
+        void onRunEnd();
       }
     },
   });
 
-  const working = chat.status === "submitted" || chat.status === "streaming";
+  const resumeRef = useRef(chat.resume);
+
+  useEffect(() => {
+    resumeRef.current = chat.resume;
+  });
+
+  /**
+   * Resumes an answer that was running when the page mounted. The hook's own auto resume runs only
+   * once, and React's development double mount aborts that attempt, so the page resumes from an
+   * effect that runs again after the double mount. In production it runs once.
+   */
+  useEffect(() => {
+    if (runningOnMount) {
+      void resumeRef.current();
+    }
+  }, [runningOnMount]);
+
+  const [stopping, setStopping] = useState(false);
+  const [stopFailed, setStopFailed] = useState(false);
+  const streaming = chat.status === "submitted" || chat.status === "streaming";
+  const serverRunning = running && !streaming;
+  const working = serverRunning || streaming || stopping;
   const canSend = available && !working;
   const empty = chat.messages.length === 0;
   const last = chat.messages.at(-1);
   const lastPart = last?.parts.at(-1);
   const answering = last?.role === "assistant" && lastPart?.type === "text" && lastPart.text !== "";
+
+  const { setMessages } = chat;
+  const wasRunning = useRef(running);
+  const stoppedByUser = useRef(false);
+  const shownMessages = useRef(chat.messages);
+
+  useEffect(() => {
+    shownMessages.current = chat.messages;
+  }, [chat.messages]);
+
+  /**
+   * Shows the stored messages when a server run ends or after a stop. When a stop cut short an
+   * answer that the page shows, and the saved history ends in a note, the partial answer stays.
+   */
+  useEffect(() => {
+    const finished = wasRunning.current && !running;
+    const lastStored = initialMessages.at(-1);
+    const endsInNote = lastStored?.role === "assistant" && isEndNote(textOf(lastStored));
+    const lastShown = shownMessages.current.at(-1);
+    const showsPartialAnswer = lastShown?.role === "assistant" && textOf(lastShown) !== "";
+    const keepPartialAnswer = stoppedByUser.current && endsInNote && showsPartialAnswer;
+
+    if ((finished || stoppedByUser.current) && !keepPartialAnswer) {
+      setMessages([...initialMessages]);
+    }
+
+    if (finished) {
+      setStopFailed(false);
+    }
+
+    stoppedByUser.current = false;
+    wasRunning.current = running;
+  }, [running, initialMessages, setMessages]);
+
+  const leaveRef = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    leaveRef.current = working ? onLeaveWhileWorking : undefined;
+  }, [working, onLeaveWhileWorking]);
+
+  useEffect(() => () => leaveRef.current?.(), []);
 
   useEffect(() => {
     if (chat.messages.length === 0 || !following) {
@@ -141,6 +296,7 @@ export function Conversation({
 
     const first = chat.messages.find((item) => item.role === "user");
 
+    setStopFailed(false);
     setDraft("");
     setFollowing(true);
     await chat.sendMessage({
@@ -150,6 +306,25 @@ export function Conversation({
         timezone: getBrowserTimezone(),
       },
     });
+  }
+
+  /**
+   * Stops the answer. The page detaches from its stream first, so the cancelled run is not shown as
+   * a failure, and sending stays blocked until the server has stopped the run.
+   */
+  async function stop() {
+    setStopping(true);
+    setStopFailed(false);
+    chat.stop();
+
+    const response = await api.api.assistant.conversations[":sessionId"].stop
+      .$post({ param: { sessionId: id } })
+      .catch(() => null);
+
+    setStopFailed(!response?.ok);
+    stoppedByUser.current = response?.ok === true;
+    await onRunEnd();
+    setStopping(false);
   }
 
   function handleSubmit(event: FormEvent) {
@@ -181,15 +356,28 @@ export function Conversation({
         className="min-h-0 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
       />
       <div className="flex items-center justify-end gap-2 px-1 pt-1">
-        <Button
-          type="submit"
-          size="icon"
-          aria-label="Send"
-          disabled={!canSend || !draft.trim()}
-          className="rounded-full"
-        >
-          <ArrowUpIcon strokeWidth={2} />
-        </Button>
+        {working ? (
+          <Button
+            type="button"
+            size="icon"
+            aria-label="Stop"
+            disabled={stopping || chat.status === "submitted"}
+            onClick={() => void stop()}
+            className="rounded-full"
+          >
+            <SquareIcon className="fill-current" strokeWidth={2} />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send"
+            disabled={!canSend || !draft.trim()}
+            className="rounded-full"
+          >
+            <ArrowUpIcon strokeWidth={2} />
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -243,7 +431,7 @@ export function Conversation({
           {chat.messages.map((message) => (
             <Message key={message.id} message={message} />
           ))}
-          {working && !answering && (
+          {(serverRunning || (streaming && !answering)) && (
             <p role="status" className="text-body-sm text-ink-muted">
               The assistant is working…
             </p>
@@ -253,6 +441,11 @@ export function Conversation({
               <AlertDescription>
                 The assistant could not finish. Try again in a moment.
               </AlertDescription>
+            </Alert>
+          )}
+          {stopFailed && (
+            <Alert variant="destructive">
+              <AlertDescription>Could not stop the answer. Try again.</AlertDescription>
             </Alert>
           )}
           {unavailable}

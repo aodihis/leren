@@ -4,10 +4,12 @@ import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router"
 
 import { api } from "../../../modules/api/api-client";
 import { Conversation } from "../../../modules/assistant/components/conversation";
+import { useRefreshWhenRunsEnd } from "../../../modules/assistant/use-refresh-when-runs-end";
 
 const authed = getRouteApi("/_authed");
 
 export const Route = createFileRoute("/_authed/chat/$sessionId")({
+  gcTime: 0,
   loader: async ({ params }) => {
     const response = await api.api.assistant.conversations[":sessionId"].$get({
       param: { sessionId: params.sessionId },
@@ -19,24 +21,32 @@ export const Route = createFileRoute("/_authed/chat/$sessionId")({
 
     const body = await response.json();
 
-    return { messages: initialMessagesFromMemory(parseMessages(body.messages)) };
+    return {
+      messages: initialMessagesFromMemory(parseMessages(body.messages)),
+      running: body.running,
+      runStatusKnown: body.runStatusKnown,
+      streamId: body.streamId,
+    };
   },
   component: ChatPage,
 });
 
 /**
- * The assistant chat, filling the page. A conversation that does not exist yet is a new chat, so
- * the page for an unused id shows the welcome screen. The history in the sidebar reloads when a
- * run ends.
+ * The assistant chat, filling the page. An unused id is a new chat with the welcome screen.
+ * The sidebar history reloads when a run ends or the user leaves a working chat. The page watches
+ * its own server run when the separately loaded history does not list it as running.
  */
 function ChatPage() {
   const { sessionId } = Route.useParams();
-  const { messages } = Route.useLoaderData();
+  const { messages, running, runStatusKnown, streamId } = Route.useLoaderData();
   const { user } = authed.useRouteContext();
   const { available, conversations } = authed.useLoaderData();
   const router = useRouter();
 
-  const title = conversations.find((conversation) => conversation.id === sessionId)?.title;
+  const listed = conversations.find((conversation) => conversation.id === sessionId);
+  const title = listed?.title;
+
+  useRefreshWhenRunsEnd(running && !listed?.running ? [sessionId] : []);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
@@ -48,9 +58,15 @@ function ChatPage() {
         id={sessionId}
         title={title}
         initialMessages={messages}
+        running={running}
+        runStatusKnown={runStatusKnown}
+        streamId={streamId}
         available={available}
         userName={user.firstName || user.name || user.email}
-        onRunEnd={() => void router.invalidate()}
+        onRunEnd={() => router.invalidate()}
+        onLeaveWhileWorking={() =>
+          void router.invalidate({ filter: (match) => match.routeId === "/_authed" })
+        }
       />
     </div>
   );

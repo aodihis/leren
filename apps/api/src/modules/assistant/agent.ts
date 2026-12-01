@@ -24,7 +24,11 @@ export type AgentRunInput = {
   /** The IANA timezone of the user's browser, when it is known. */
   timezone?: string | undefined;
   memory: { store: MemoryStore; session: MemoryScope };
-  abortSignal: AbortSignal;
+  /**
+   * Cancels the run. The chat route owns it instead of taking the request's signal, so a run
+   * outlives the request that started it.
+   */
+  abortSignal?: AbortSignal | undefined;
 };
 
 /** Runs the Assistant Agent for one message and yields its stream events. */

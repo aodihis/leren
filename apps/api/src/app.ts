@@ -1,5 +1,7 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
+import { createMemoryResumableStreamStore } from "@anvia/server";
+import { createMemoryChatRunRegistry } from "@leren/chat-runs";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import type { RateLimiter } from "@leren/rate-limit";
@@ -14,6 +16,8 @@ import type { ConnectorsRouterDependencies } from "./modules/connectors/router";
 import { createAdminRouter } from "./modules/admin/router";
 import { createAssistantRouter } from "./modules/assistant/router";
 import type { Agent } from "./modules/assistant/agent";
+import { createLocalChatRuns } from "./modules/assistant/run";
+import type { ChatRunStores } from "./modules/assistant/run";
 import { createAuthRouter } from "./modules/auth/router";
 import {
   NO_CHANNEL_PROVIDERS,
@@ -85,6 +89,11 @@ export type AppDependencies = {
   requestKnowledgeIndex: (playbookId: string) => Promise<void>;
   /** Runs the Assistant Agent for the chat. Without it, the chat reports that it is unavailable. */
   assistant?: Agent | undefined;
+  /**
+   * Where chat runs are registered and their events are kept. Without it, they are kept in this
+   * process, which suits tests and a single process.
+   */
+  chatRuns?: ChatRunStores | undefined;
   /** The enabled channel providers and their settings. Without it, no provider is enabled. */
   channelAccounts?: ChannelAccountsRouterDependencies | undefined;
   connectors?: ConnectorsRouterDependencies | undefined;
@@ -112,6 +121,11 @@ export function createApp({
   logger,
   requestKnowledgeIndex,
   assistant,
+  chatRuns = {
+    registry: createMemoryChatRunRegistry(),
+    streams: createMemoryResumableStreamStore(),
+    local: createLocalChatRuns(),
+  },
   channelAccounts = NO_CHANNEL_PROVIDERS,
   connectors = NO_CONNECTORS,
   inbox = NO_INBOX,
@@ -181,7 +195,7 @@ export function createApp({
     .route("/", createMessagesRouter({ auth, db, dependencies: inbox }))
     .route("/", createDashboardRouter(auth, db))
     .route("/", createMcpRouter({ auth, db, sessions, endpoint }))
-    .route("/", createAssistantRouter({ auth, db, logger, agent: assistant }))
+    .route("/", createAssistantRouter({ auth, db, logger, agent: assistant, runs: chatRuns }))
     .route("/", createAdminRouter(auth, db, requestKnowledgeIndex))
     .onError((error, c) => {
       if (error instanceof HTTPException) {
