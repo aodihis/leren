@@ -77,7 +77,7 @@ export const Route = createFileRoute("/_authed")({
 });
 
 /**
- * The dashboard shell from the design system, with an expanded sidebar from 1024px, an icon rail
+ * The dashboard shell, with an expanded sidebar from 1024px, an icon rail
  * from 768px and a sheet below that. The sidebar and content scroll independently, so the page
  * never does. The page wrapper follows the page on screen, not the one being loaded.
  */

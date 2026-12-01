@@ -6,7 +6,7 @@
 @custom-variant dark (&:is([data-theme="dark"] *));
 
 /*
- * Design tokens from docs/design-system/tokens.css, mapped onto the shadcn variable names below.
+ * The design tokens of the product (decision 0082), mapped onto the shadcn variable names below.
  */
 :root,
 [data-theme="light"] {

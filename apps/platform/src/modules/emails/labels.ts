@@ -5,7 +5,7 @@ type Status = EmailSummary["status"];
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 /**
- * How each status of an email is shown. Colours only carry status (the design system): success is
+ * How each status of an email is shown. Colours only carry status (the frontend rules): success is
  * sent, warning is a reply that waits for the user, danger is an escalation or a failure, and info
  * is work in progress.
  */
