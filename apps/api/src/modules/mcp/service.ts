@@ -35,8 +35,21 @@ function toView(row: SessionRow): AccessTokenView {
 }
 
 /**
- * Lists the user's access tokens that can still authenticate: named sessions that have not
- * expired and are not revoked. The token itself is never stored, so it is not part of the list.
+ * Matches the user's access tokens that can still authenticate: named sessions that have not
+ * expired and are not revoked.
+ */
+export function isActiveAccessToken(userId: string, now: Date) {
+  return and(
+    eq(mcpSessions.userId, userId),
+    isNotNull(mcpSessions.name),
+    isNull(mcpSessions.revokedAt),
+    gt(mcpSessions.expiresAt, now),
+  );
+}
+
+/**
+ * Lists the user's access tokens that can still authenticate. The token itself is never stored, so
+ * it is not part of the list.
  */
 export async function listAccessTokens(
   db: Db,
@@ -46,14 +59,7 @@ export async function listAccessTokens(
   const rows = await db
     .select()
     .from(mcpSessions)
-    .where(
-      and(
-        eq(mcpSessions.userId, userId),
-        isNotNull(mcpSessions.name),
-        isNull(mcpSessions.revokedAt),
-        gt(mcpSessions.expiresAt, now),
-      ),
-    )
+    .where(isActiveAccessToken(userId, now))
     .orderBy(desc(mcpSessions.createdAt));
 
   return rows.map(toView);

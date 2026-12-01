@@ -1,6 +1,6 @@
 import { getAccessToken, isEmailProvider, revokeOnRefusedCredentials } from "@leren/channels";
 import type { ChannelAccountsDependencies } from "@leren/channels";
-import { channelAccounts } from "@leren/db";
+import { channelAccounts, hasNoBanInForce, users } from "@leren/db";
 import type { Db } from "@leren/db";
 import type { InboundEmail } from "@leren/inbox";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -25,8 +25,8 @@ export type PollOutcome =
   | { kind: "revoked" };
 
 /**
- * Returns the ids of the accounts that the listener polls: the active accounts whose provider is
- * enabled and can read a mailbox.
+ * Returns the ids of the accounts that the listener polls: the active accounts of users who are not
+ * banned, whose provider is enabled and can read a mailbox.
  */
 export async function listPollableAccountIds(
   db: Db,
@@ -43,7 +43,14 @@ export async function listPollableAccountIds(
   const rows = await db
     .select({ id: channelAccounts.id })
     .from(channelAccounts)
-    .where(and(eq(channelAccounts.status, "active"), inArray(channelAccounts.provider, readers)));
+    .innerJoin(users, eq(users.id, channelAccounts.userId))
+    .where(
+      and(
+        eq(channelAccounts.status, "active"),
+        inArray(channelAccounts.provider, readers),
+        hasNoBanInForce(),
+      ),
+    );
 
   return rows.map((row) => row.id);
 }
@@ -57,10 +64,13 @@ export async function pollAccount(
   { db, channels, recordEmail }: EmailPollDependencies,
   accountId: string,
 ): Promise<PollOutcome> {
-  const [account] = await db
-    .select()
+  const [row] = await db
+    .select({ account: channelAccounts })
     .from(channelAccounts)
-    .where(eq(channelAccounts.id, accountId));
+    .innerJoin(users, eq(users.id, channelAccounts.userId))
+    .where(and(eq(channelAccounts.id, accountId), hasNoBanInForce()));
+
+  const account = row?.account;
 
   const provider = account ? channels.providers.get(account.provider) : undefined;
 

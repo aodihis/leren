@@ -6,7 +6,14 @@ import {
   revokeOnRefusedCredentials,
 } from "@leren/channels";
 import type { ChannelAccountsDependencies, EmailSender, OutboundReply } from "@leren/channels";
-import { channelAccounts, messages, replyDecisions } from "@leren/db";
+import {
+  USER_BANNED,
+  channelAccounts,
+  isBanInForce,
+  messages,
+  replyDecisions,
+  users,
+} from "@leren/db";
 import type { Db } from "@leren/db";
 import {
   formatDeliveryError,
@@ -218,6 +225,15 @@ export async function deliverReply(
 
   if (decision.deliveryState !== "pending" || !decision.deliveryMode || !decision.body) {
     return "ignored";
+  }
+
+  const [owner] = await db
+    .select({ banned: users.banned, banExpires: users.banExpires })
+    .from(users)
+    .where(eq(users.id, message.userId));
+
+  if (!owner || isBanInForce(owner)) {
+    return refuse(db, message.id, USER_BANNED);
   }
 
   const [account] = message.channelAccountId

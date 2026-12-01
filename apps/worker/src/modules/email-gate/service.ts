@@ -1,5 +1,13 @@
 import { evaluateEmailConditions } from "@leren/auto-reply";
-import { channelAccounts, messages, playbooks, replyConditions, users } from "@leren/db";
+import {
+  USER_BANNED,
+  channelAccounts,
+  isBanInForce,
+  messages,
+  playbooks,
+  replyConditions,
+  users,
+} from "@leren/db";
 import type { Db } from "@leren/db";
 import { deleteUnhandledMessage, transitionMessage } from "@leren/inbox";
 import type { EmailProcessMessage } from "@leren/inbox";
@@ -52,8 +60,9 @@ async function deleteSkipped(
 
 /**
  * Decides, in code alone, whether a recorded message is handled, counting only the user's usable
- * playbooks that name the receiving account. An unhandled message and one sent by the user's own
- * account are deleted (decisions 0064 and 0065). Redelivery is idempotent.
+ * playbooks that name the receiving account. An unhandled message and one from the user's own
+ * account are deleted (0064, 0065). A banned user's message is deleted, or failed when already
+ * queued. Redelivery is idempotent.
  */
 export async function gateMessage(
   { db, publishProcess }: EmailGateDependencies,
@@ -110,6 +119,16 @@ export async function gateMessage(
         ),
       ),
   ]);
+
+  if (user && isBanInForce(user, now)) {
+    if (message.status === "queued") {
+      return (await transitionMessage(db, messageId, "failed", USER_BANNED, ["queued"]))
+        ? "failed"
+        : "ignored";
+    }
+
+    return deleteSkipped(db, messageId);
+  }
 
   const facts = {
     from: message.fromAddress,

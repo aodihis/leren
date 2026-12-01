@@ -7,7 +7,7 @@ Constraints for working in this repository. Details live in `docs/`. This file d
 - Read the relevant file in `docs/rules/` before changing code in that area:
   - `docs/rules/architecture.md` for anything that crosses apps, packages or tooling
   - `docs/rules/backend.md` for `apps/api` and `apps/worker`
-  - `docs/rules/frontend.md` for `apps/platform`
+  - `docs/rules/frontend.md` for `apps/platform` and `apps/backoffice`
   - `docs/rules/packages.md` for `packages/*`
   - `docs/rules/general.md` for tooling, lint rules and commits
 - Check `docs/decision/` before proposing a structural change. Do not contradict an `Accepted` decision.
