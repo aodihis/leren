@@ -27,7 +27,6 @@ const CHANNEL_DEFAULTS = {
     replyMode: "draft",
     senderMode: "any",
     senderAllowlist: [],
-    replyWhenTo: true,
     replyWhenCc: false,
     replyWhenBcc: false,
     requireSoleRecipient: false,
@@ -50,8 +49,14 @@ const PLAYBOOK_DEFAULTS = {
 const instant = z.iso.datetime({ offset: true });
 
 const emailConditionsPatch = emailConditionsSchema
-  .omit({ channelAccountId: true, replyMode: true })
+  .omit({ channelAccountId: true })
   .extend({
+    replyMode: emailConditionsSchema.shape.replyMode
+      .removeDefault()
+      .optional()
+      .describe(
+        "What happens to a reply: `draft` creates a draft in the user's mailbox for the user to review and send, and `send` sends it at once without the user's approval. Set `send` only when the user asks for replies to be sent without review. Leave it out to keep the current mode, or `draft` for a new playbook.",
+      ),
     channelAccountId: z
       .uuid()
       .optional()

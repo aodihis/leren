@@ -13,7 +13,6 @@ export type EmailGatePayload = z.infer<typeof emailGatePayloadSchema>;
 export const emailSettingsSchema = z.object({
   senderMode: z.enum(["any", "allowlist"]),
   senderAllowlist: z.array(z.string()),
-  replyWhenTo: z.boolean(),
   replyWhenCc: z.boolean(),
   replyWhenBcc: z.boolean(),
   requireSoleRecipient: z.boolean(),

@@ -56,7 +56,6 @@ const email = {
   channelAccountId: null,
   senderMode: "any",
   senderAllowlist: [],
-  replyWhenTo: true,
   replyWhenCc: false,
   replyWhenBcc: false,
   requireSoleRecipient: false,

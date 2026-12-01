@@ -49,7 +49,6 @@ const email = {
   channelAccountId: ACCOUNT_ID,
   senderMode: "any",
   senderAllowlist: [],
-  replyWhenTo: true,
   replyWhenCc: false,
   replyWhenBcc: false,
   requireSoleRecipient: false,
@@ -186,6 +185,7 @@ describe("playbooks routes", () => {
       await user.click(await screen.findByRole("button", { name: "Disable Budget" }));
 
       expect(await screen.findByText("Disabled")).toBeTruthy();
+      expect(screen.getByText("Playbook disabled")).toBeTruthy();
       expect(playbooksApi[":id"].$patch).toHaveBeenCalledExactlyOnceWith({
         param: { id: active.id },
         json: { enabled: false },
@@ -441,6 +441,7 @@ describe("playbooks routes", () => {
       await user.click(screen.getByRole("button", { name: "Save changes" }));
 
       expect(await screen.findByText(/You have no playbooks yet/)).toBeTruthy();
+      expect(screen.getByText("Playbook saved")).toBeTruthy();
       expect(playbooksApi[":id"].$put).toHaveBeenCalledWith(
         expect.objectContaining({
           param: { id: active.id },
@@ -451,6 +452,23 @@ describe("playbooks routes", () => {
           }),
         }),
       );
+    });
+
+    it("shows the saved values when the playbook is opened again", async () => {
+      const saved = { ...active, topic: "Budget 2026" };
+      playbooksApi[":id"].$get
+        .mockImplementationOnce(() => jsonResponse({ playbook: active }, 200))
+        .mockImplementation(() => jsonResponse({ playbook: saved }, 200));
+      playbooksApi[":id"].$put.mockImplementation(() => jsonResponse({ playbook: saved }, 200));
+      const user = userEvent.setup();
+
+      const router = await renderApp(`/playbooks/${active.id}`);
+      await user.type(await screen.findByLabelText("Topic"), " 2026");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      await screen.findByText(/You have no playbooks yet/);
+      await router.navigate({ to: "/playbooks/$playbookId", params: { playbookId: active.id } });
+
+      expect((await screen.findByLabelText<HTMLInputElement>("Topic")).value).toBe("Budget 2026");
     });
 
     it("says so when the playbook does not exist", async () => {

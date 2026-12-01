@@ -37,7 +37,6 @@ const validEmail: PlaybookInput["conditions"][number] = {
   replyMode: "draft",
   senderMode: "any",
   senderAllowlist: [],
-  replyWhenTo: true,
   replyWhenCc: false,
   replyWhenBcc: false,
   requireSoleRecipient: false,

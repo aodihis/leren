@@ -9,13 +9,18 @@ const SENDER_ENTRY_PATTERN = /^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$/;
 /**
  * The conditions of the `email` channel. The sender allowlist holds full addresses and `@domain`
  * entries. `channelAccountId` is the account the playbook listens on, and the service enforces its
- * ownership and activity (decisions 0038 and 0044). `replyMode` is `draft` by default, or `send` to
- * send without approval.
+ * ownership and activity (decisions 0038 and 0044). A message to the user in To is always considered
+ * (product decision 0011).
  */
 export const emailConditionsSchema = z.object({
   channel: z.literal("email").describe("The channel that these conditions are for."),
   channelAccountId: z.uuid().nullable().optional(),
-  replyMode: z.enum(["draft", "send"]).default("draft"),
+  replyMode: z
+    .enum(["draft", "send"])
+    .default("draft")
+    .describe(
+      "What happens to a reply: `draft` creates a draft in the user's mailbox, and `send` sends it at once without the user's approval.",
+    ),
   senderMode: z
     .enum(["any", "allowlist"])
     .describe("Who may be answered: `any` sender, or only the senders in `senderAllowlist`."),
@@ -27,7 +32,6 @@ export const emailConditionsSchema = z.object({
     .describe(
       "Full addresses or `@domain` entries. It is used only when `senderMode` is `allowlist`.",
     ),
-  replyWhenTo: z.boolean().describe("Reply when the message is addressed to the user in To."),
   replyWhenCc: z.boolean().describe("Reply when the user was copied in Cc."),
   replyWhenBcc: z
     .boolean()

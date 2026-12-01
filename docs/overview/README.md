@@ -23,12 +23,12 @@ The knowledge part has a topic, the information that the assistant knows about i
 The rules part has an optional start, an optional end, a timezone and conditions for each channel. For email, the conditions say:
 
 - Which senders are answered: anyone, or only listed addresses and domains.
-- Which recipient roles are answered: To, Cc or Bcc. A message is Bcc when the user's address is in neither the To nor the Cc header.
+- Which recipient roles are answered besides To, which is always answered: Cc or Bcc. A message is Bcc when the user's address is in neither the To nor the Cc header.
 - Whether the user must be the only recipient when addressed in the To header.
 - Whether a message that mentions the user by name is answered even when the role or the recipient count would otherwise exclude it. Names are matched against the user's name and a list of aliases. A playbook can also ask a model to decide when no alias matches.
 - Whether new threads, replies in an existing thread, or both are answered.
 - Whether mailing lists and automatically generated messages are skipped.
-- What happens to a reply: it is created as a draft in the user's mailbox, which is the default, or it is sent without approval. The assistant cannot change this setting, and the user chooses it on the Rules tab (product decision 0002 and decision 0039).
+- What happens to a reply: it is created as a draft in the user's mailbox, which is the default, or it is sent without approval. The user chooses it on the Rules tab, or asks the assistant to set it (product decision 0010 and decision 0075).
 
 A playbook can also choose an **email template**, which the user writes on the profile page. Its body must contain `{reply}` exactly once, and the reply goes there. A reply is wrapped only when every playbook it used chooses the same email template (product decision 0008 and decision 0072). A body without the placeholder is rejected:
 

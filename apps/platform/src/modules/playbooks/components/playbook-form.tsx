@@ -16,6 +16,7 @@ import {
   Tabs,
   TabsContent,
   Textarea,
+  toast,
 } from "@leren/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -33,7 +34,6 @@ import type { Playbook, PlaybookFormValues } from "../types";
 
 type SwitchName =
   | "enabled"
-  | "email.replyWhenTo"
   | "email.replyWhenCc"
   | "email.replyWhenBcc"
   | "email.requireSoleRecipient"
@@ -168,6 +168,7 @@ export function PlaybookForm({ playbook, accounts = [], emailTemplates = [] }: P
       return;
     }
 
+    toast.success("Playbook saved");
     await navigate({ to: "/playbooks" });
   }
 
@@ -382,12 +383,6 @@ export function PlaybookForm({ playbook, accounts = [], emailTemplates = [] }: P
                         <FormMessage />
                       </FormItem>
                     )}
-                  />
-                  <SwitchField
-                    control={form.control}
-                    name="email.replyWhenTo"
-                    label="Reply when I am in To"
-                    description="The message is addressed to me."
                   />
                   <SwitchField
                     control={form.control}

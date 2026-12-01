@@ -104,6 +104,8 @@ export * from "./components/ui/slider";
 
 export * from "./components/ui/sonner";
 
+export { toast } from "sonner";
+
 export * from "./components/ui/spinner";
 
 export * from "./components/ui/switch";

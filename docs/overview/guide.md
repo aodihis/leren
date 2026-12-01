@@ -10,7 +10,7 @@ Leren answers the work email you choose to hand over, and tells you about the re
 4. On the Rules tab, choose the period, which senders and recipient roles are answered, and the reply mode.
 5. Turn the playbook on. It must name the mailbox it answers on.
 
-You can also ask the assistant chat to look up, suggest or change playbooks. It proposes changes and you confirm them. It cannot send mail or change a reply mode.
+You can also ask the assistant chat to look up, suggest or change playbooks. It proposes changes and you confirm them. It cannot send mail, and it sets a reply mode to `send` only when you ask.
 
 ## What happens to an email
 

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-27
 - Affects: apps/worker, packages/inbox, docs/overview/README.md, docs/overview/guide.md
+- Superseded by: [0075](0075-assistant-sets-the-reply-mode-and-to-is-always-answered.md), for the rule that the assistant cannot set the reply mode
 
 ## Context
 

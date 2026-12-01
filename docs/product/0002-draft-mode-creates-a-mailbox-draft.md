@@ -1,9 +1,10 @@
 # 0002. A draft reply is created in the user's mailbox
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-23
 - Affects: playbooks, the reply sender, packages/channels, packages/db, apps/worker, apps/api, docs/overview/README.md, docs/plans/0001-auto-reply-roadmap.md
 - Supersedes: [0001](0001-reply-mode-draft-or-send.md)
+- Superseded by: [0010](0010-assistant-may-set-the-reply-mode.md)
 
 ## Context
 

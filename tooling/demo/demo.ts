@@ -25,7 +25,6 @@ const PLAYBOOK = {
       replyMode: "draft",
       senderMode: "any",
       senderAllowlist: [],
-      replyWhenTo: true,
       replyWhenCc: false,
       replyWhenBcc: false,
       requireSoleRecipient: false,
