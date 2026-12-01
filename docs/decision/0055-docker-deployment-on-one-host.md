@@ -1,8 +1,9 @@
 # 0055. Docker deployment on one host
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-25
 - Affects: docker/, docker-compose.prod.yml, .github/workflows/deploy.yml, .env.example, packages/knowledge, packages/vector-db, apps/api, apps/worker, docs/overview/README.md
+- Superseded by: [0078](0078-backoffice-image-and-route.md)
 
 ## Context
 

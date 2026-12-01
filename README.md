@@ -46,7 +46,7 @@ pnpm --filter @leren/worker dev
 ```
 
 - Sign-in codes arrive in Mailpit at http://localhost:58025.
-- Make a backoffice admin with `pnpm cli admin create you@example.com`, which creates the user when needed, or `pnpm cli admin grant you@example.com` for an existing user. In the production image, run `node dist/cli.js` with the same arguments, for example `docker compose run --rm api node dist/cli.js admin grant you@example.com`.
+- Make a backoffice admin with `pnpm cli admin create you@example.com`, which creates the user when needed, or `pnpm cli admin grant you@example.com` for an existing user. In the production image, run `node dist/cli.js` with the same arguments, for example `docker compose -f docker-compose.prod.yml run --rm api node dist/cli.js admin grant you@example.com`.
 - API reference (Scalar): http://localhost:3000/scalar. The raw OpenAPI document is at `/openapi.json`.
 - Walkthrough of the success criteria with simulated emails: `pnpm demo`.
 - Checks: `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm test:e2e`.
