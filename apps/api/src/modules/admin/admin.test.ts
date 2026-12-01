@@ -419,16 +419,22 @@ describe("admin API", () => {
   });
 
   it.each([
-    ["POST", "ban", { reason: "Test" }],
-    ["POST", "unban", undefined],
-    ["POST", "sign-out", undefined],
-    ["DELETE", "", { confirmEmail: "admin@example.com" }],
-  ])("refuses to %s %s the admin's own account", async (method, action, body) => {
-    const path = action ? `/api/admin/users/${adminId}/${action}` : `/api/admin/users/${adminId}`;
+    ["POST", "ban", { reason: "Test" }, "lowercase"],
+    ["POST", "unban", undefined, "lowercase"],
+    ["POST", "sign-out", undefined, "lowercase"],
+    ["DELETE", "", { confirmEmail: "admin@example.com" }, "lowercase"],
+    ["POST", "ban", { reason: "Test" }, "uppercase"],
+    ["DELETE", "", { confirmEmail: "admin@example.com" }, "uppercase"],
+  ])(
+    "refuses to %s %s the admin's own account written in %s",
+    async (method, action, body, form) => {
+      const id = form === "uppercase" ? adminId.toUpperCase() : adminId;
+      const path = action ? `/api/admin/users/${id}/${action}` : `/api/admin/users/${id}`;
 
-    const response = await asAdmin(method, path, body);
+      const response = await asAdmin(method, path, body);
 
-    expect(response.status).toBe(409);
-    expect(await sessionsOf(adminId)).not.toEqual([]);
-  });
+      expect(response.status).toBe(409);
+      expect(await sessionsOf(adminId)).not.toEqual([]);
+    },
+  );
 });

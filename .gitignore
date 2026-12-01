@@ -7,6 +7,7 @@ dist/
 .DS_Store
 apps/platform/src/routeTree.gen.ts
 apps/backoffice/src/routeTree.gen.ts
+apps/backoffice/.tanstack/
 apps/platform/.tanstack/
 coverage/
 test-results/

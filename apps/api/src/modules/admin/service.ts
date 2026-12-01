@@ -203,15 +203,15 @@ async function act<Result>(
   { adminUserId, userId }: AdminActionInput,
   change: (tx: Transaction, target: Target) => Promise<Result>,
 ): Promise<Result | AdminRefusal> {
-  if (adminUserId === userId) {
-    return { status: "self" };
-  }
-
   return db.transaction(async (tx) => {
     const target = await lockTarget(tx, userId);
 
     if (!target) {
       return { status: "not_found" } as const;
+    }
+
+    if (target.id === adminUserId) {
+      return { status: "self" } as const;
     }
 
     return change(tx, target);
