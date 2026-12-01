@@ -2,8 +2,9 @@
 # a generated `.env` to the VPS. PostgreSQL, RabbitMQ and Redis are shared services on the
 # `shared-network`, and so is Qdrant.
 #
-# One host serves everything. Traefik sends `/api` and `/mcp` to the API, because that rule is
-# longer than the catch-all rule of the platform and so has the higher priority.
+# One host serves everything. Traefik sends `/api` and `/mcp` to the API and `/_backoffice` to the
+# backoffice, because those rules are longer than the catch-all rule of the platform and so have the
+# higher priority.
 
 name: leren
 
@@ -68,3 +69,17 @@ services:
       - "traefik.http.routers.leren-http.entrypoints=web"
       - "traefik.http.routers.leren-http.middlewares=leren-https"
       - "traefik.http.middlewares.leren-https.redirectscheme.scheme=https"
+
+  backoffice:
+    image: ghcr.io/aodihis/leren-backoffice:${IMAGE_TAG:-latest}
+    container_name: leren-backoffice
+    restart: unless-stopped
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.leren-backoffice.rule=Host(`${APP_DOMAIN}`) && (Path(`/_backoffice`) || PathPrefix(`/_backoffice/`))"
+      - "traefik.http.routers.leren-backoffice.entrypoints=websecure"
+      - "traefik.http.routers.leren-backoffice.tls.certresolver=letsencrypt"
+      - "traefik.http.services.leren-backoffice.loadbalancer.server.port=80"
