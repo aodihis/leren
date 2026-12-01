@@ -34,7 +34,11 @@ export function conversationTitle(title?: string): string {
 }
 
 /** The memory scope of one conversation of one user. */
-export function scopeFor(userId: string, sessionId: string, title?: string): MemoryScope {
+export function scopeFor(
+  userId: string,
+  sessionId: string,
+  title?: string,
+): MemoryScope & { userId: string } {
   return { sessionId, userId, metadata: { agent: AGENT, title: conversationTitle(title) } };
 }
 
@@ -64,21 +68,48 @@ export function loadMessages(
   return store.load({ scope: { sessionId, userId } });
 }
 
+/** Whether `message` is a finished assistant reply, which has text and calls no tool. */
+function isFinishedReply(message: Message | undefined): boolean {
+  if (message?.role !== "assistant") {
+    return false;
+  }
+
+  if (typeof message.content === "string") {
+    return message.content.length > 0;
+  }
+
+  return (
+    message.content.some((part) => part.type === "text") &&
+    !message.content.some((part) => part.type === "tool-call")
+  );
+}
+
 /**
- * Saves the user message of a run that stopped before it saved its first turn, so the conversation
- * keeps the question. The run id is the write's idempotency key, so a run's prompt is saved once.
+ * Ends the history of an unfinished run with the assistant `note`, so the agent does not answer the
+ * unfinished question later. A run that saved nothing also gets its question, and a history that
+ * ends in a finished reply gets nothing. Each run is closed once.
  */
-export async function savePrompt(
+export async function closeUnfinishedTurn(
   store: DrizzleMemoryStore,
-  scope: MemoryScope,
-  run: { id: string; prompt: string },
+  scope: MemoryScope & { userId: string },
+  run: { id: string; prompt: string; storedCount: number | null },
+  note: string,
 ): Promise<void> {
+  const stored = await loadMessages(store, scope.userId, scope.sessionId);
+  const savedNothing = stored.length === run.storedCount;
+
+  if (!savedNothing && isFinishedReply(stored.at(-1))) {
+    return;
+  }
+
+  const ending: Message = { role: "assistant", content: [{ type: "text", text: note }] };
+
   await store.append({
     scope,
     runId: run.id,
     turn: 1,
-    messages: [{ role: "user", content: run.prompt }],
-    idempotencyKey: `prompt:${run.id}`,
+    messages: savedNothing ? [{ role: "user", content: run.prompt }, ending] : [ending],
+    idempotencyKey: `unfinished:${run.id}`,
   });
 }
 

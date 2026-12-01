@@ -1,6 +1,11 @@
 import { agentToClientStream } from "@anvia/client";
 import { Agent } from "@anvia/core";
-import { createClientStreamResponse } from "@anvia/server";
+import {
+  createClientStreamResponse,
+  createMemoryResumableStreamStore,
+  resumeClientStreamResponse,
+} from "@anvia/server";
+import type { ClientResumableEvent } from "@anvia/server";
 import { createFakeModel } from "@leren/agents/testing";
 import type { FakeStep } from "@leren/agents/testing";
 import { screen, within } from "@testing-library/react";
@@ -349,6 +354,104 @@ describe("chat page", () => {
 
     expect(await screen.findByText("Hi there")).toBeTruthy();
     expect(screen.getAllByText("Hello")).toHaveLength(1);
+  });
+
+  it("resumes the live answer when the user comes back to a chat that is still answering", async () => {
+    const user = userEvent.setup();
+    const store = createMemoryResumableStreamStore<ClientResumableEvent>();
+
+    const agent = new Agent({
+      id: "assistant",
+      model: createFakeModel([{ text: "Hi there" }]),
+      instructions: "Help.",
+      maxTurns: 5,
+    });
+
+    const gate: { open?: () => void } = {};
+
+    const opened = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+
+    const requests: { resume?: { streamId: string; after: number } }[] = [];
+
+    async function* answerAfterGate() {
+      await opened;
+
+      yield* agent.stream({ prompt: "Hello" });
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+
+        requests.push(body);
+
+        return body.resume
+          ? resumeClientStreamResponse({ ...body.resume, store })
+          : createClientStreamResponse({
+              events: agentToClientStream({ events: answerAfterGate() }),
+              resumable: { streamId: "stream-1", store },
+            });
+      }),
+    );
+
+    const router = await renderApp(`/chat/${SESSION_ID}`);
+
+    await user.type(await screen.findByLabelText("Message"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("button", { name: "Stop" });
+
+    await router.navigate({ to: "/chat/$sessionId", params: { sessionId: OTHER_ID } });
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json({
+        messages: [{ role: "user", content: "Hello" }],
+        running: true,
+        streamId: "stream-1",
+      }),
+    );
+    await router.navigate({ to: "/chat/$sessionId", params: { sessionId: SESSION_ID } });
+
+    await vi.waitFor(() => expect(requests.at(-1)?.resume?.streamId).toBe("stream-1"));
+    gate.open?.();
+
+    expect(await screen.findByText("Hi there")).toBeTruthy();
+  });
+
+  it("forgets a saved cursor of an older answer instead of resuming it", async () => {
+    const key = `anvia:chat-resume:leren:chat:${SESSION_ID}`;
+    const fetchStub = vi.fn(() => new Promise<Response>(() => {}));
+
+    vi.stubGlobal("fetch", fetchStub);
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ version: 3, streamId: "old-stream", lastEventId: 1 }),
+    );
+    assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+      Response.json({
+        messages: [{ role: "user", content: "Which rules exist?" }],
+        running: true,
+        streamId: "current-stream",
+      }),
+    );
+
+    await renderApp(`/chat/${SESSION_ID}`);
+
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(window.localStorage.getItem(key)).toBeNull();
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it("removes the saved transcript of a chat that is no longer answering", async () => {
+    const key = `anvia:chat-resume:leren:chat:${SESSION_ID}`;
+
+    window.localStorage.setItem(key, JSON.stringify({ version: 3, streamId: "old-stream" }));
+
+    await renderApp(`/chat/${SESSION_ID}`);
+    await screen.findByLabelText("Message");
+
+    expect(window.localStorage.getItem(key)).toBeNull();
   });
 
   it("says so when the server could not stop the answer", async () => {

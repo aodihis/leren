@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 
 import { api } from "../../api/api-client";
+import { clearResumeCursors } from "../resume-cursors";
 import type { ConversationSummary } from "../types";
 
 interface ChatHistoryProps {
@@ -23,7 +24,13 @@ export function ChatHistory({ conversations, activeId, onNavigate }: ChatHistory
 
   async function remove(id: string) {
     try {
-      await api.api.assistant.conversations[":sessionId"].$delete({ param: { sessionId: id } });
+      const response = await api.api.assistant.conversations[":sessionId"].$delete({
+        param: { sessionId: id },
+      });
+
+      if (response.ok) {
+        clearResumeCursors(id);
+      }
     } finally {
       await router.invalidate();
     }

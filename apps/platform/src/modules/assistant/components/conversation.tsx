@@ -8,7 +8,10 @@ import type { FormEvent, KeyboardEvent, UIEvent } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 
+import { isEndNote } from "@leren/chat-runs/notes";
+
 import { api } from "../../api/api-client";
+import { clearResumeCursors, localStorageOrNull, resumeKeyOf } from "../resume-cursors";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
 
 const STARTERS = [
@@ -53,6 +56,54 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
 };
 
+/**
+ * Local storage for the resume cursors of `useChat` that hands out only the cursor of the current
+ * run, and deletes one of another run, so the chat never resumes an older answer. Without a current
+ * run it hands out and deletes nothing, because another tab may need the cursor.
+ */
+function createCurrentRunStorage(storage: Storage, initialStreamId: string | null) {
+  const current = { streamId: initialStreamId };
+
+  const resumeStorage: Storage = {
+    get length() {
+      return storage.length;
+    },
+    clear: () => storage.clear(),
+    key: (index) => storage.key(index),
+    removeItem: (key) => storage.removeItem(key),
+    setItem: (key, value) => storage.setItem(key, value),
+    getItem(key) {
+      const saved = storage.getItem(key);
+      const { streamId } = current;
+
+      if (saved === null || streamId === null) {
+        return null;
+      }
+
+      try {
+        if ((JSON.parse(saved) as { streamId?: unknown }).streamId === streamId) {
+          return saved;
+        }
+      } catch {
+        storage.removeItem(key);
+
+        return null;
+      }
+
+      storage.removeItem(key);
+
+      return null;
+    },
+  };
+
+  return {
+    storage: resumeStorage,
+    setStreamId(streamId: string | null) {
+      current.streamId = streamId;
+    },
+  };
+}
+
 function textOf(message: UIMessage): string {
   return message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
@@ -66,6 +117,8 @@ interface ConversationProps {
   initialMessages: readonly UIMessage[];
   /** Whether a run of this conversation is answering on the server, as the route last loaded it. */
   running: boolean;
+  /** The stream of the running answer, which the page resumes when it streamed it before. */
+  streamId: string | null;
   /** Whether the server has an assistant to talk to. */
   available: boolean;
   /** The name the welcome screen greets. */
@@ -83,15 +136,16 @@ interface ConversationProps {
 }
 
 /**
- * One full-page conversation of the assistant chat, driven by Anvia's `useChat`. It shows starter
- * cards while empty. Mount it with a new `key` for each conversation, because the hook reads its
- * initial messages only once. A server run that this page is not streaming shows as working.
+ * One full-page conversation of the assistant chat, driven by Anvia's `useChat`. Mount it with a
+ * new `key` for each conversation, because the hook reads its initial messages only once. A
+ * running answer that this browser streamed before resumes live, and any other one shows as working.
  */
 export function Conversation({
   id,
   title,
   initialMessages,
   running,
+  streamId,
   available,
   userName,
   onRunEnd,
@@ -106,15 +160,53 @@ export function Conversation({
   const [following, setFollowing] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const [resumeStorage] = useState(() => {
+    const storage = localStorageOrNull();
+
+    return storage && createCurrentRunStorage(storage, streamId);
+  });
+
+  useEffect(() => {
+    resumeStorage?.setStreamId(streamId);
+  }, [resumeStorage, streamId]);
+
+  const [runningOnMount] = useState(running);
+
+  useEffect(() => {
+    if (!runningOnMount) {
+      clearResumeCursors(id);
+    }
+  }, [id, runningOnMount]);
+
   const chat = useChat({
     transport,
     initialMessages,
+    resume: resumeStorage
+      ? { key: resumeKeyOf(id), storage: resumeStorage.storage, auto: false }
+      : undefined,
     onEvent: (event) => {
       if (event.type === "run_end") {
         void onRunEnd();
       }
     },
   });
+
+  const resumeRef = useRef(chat.resume);
+
+  useEffect(() => {
+    resumeRef.current = chat.resume;
+  });
+
+  /**
+   * Resumes an answer that was running when the page mounted. The hook's own auto resume runs only
+   * once, and React's development double mount aborts that attempt, so the page resumes from an
+   * effect that runs again after the double mount. In production it runs once.
+   */
+  useEffect(() => {
+    if (runningOnMount) {
+      void resumeRef.current();
+    }
+  }, [runningOnMount]);
 
   const [stopping, setStopping] = useState(false);
   const [stopFailed, setStopFailed] = useState(false);
@@ -133,12 +225,15 @@ export function Conversation({
 
   /**
    * Shows the stored messages when a server run ends, and after a stop when the run had already
-   * saved its answer. After a stop that cut the answer short, the shown partial answer stays.
+   * saved its answer. After a stop that cut the answer short, whose saved history ends in a note,
+   * the shown partial answer stays.
    */
   useEffect(() => {
     const finished = wasRunning.current && !running;
     const lastStored = initialMessages.at(-1);
-    const answeredBeforeStop = stoppedByUser.current && lastStored?.role === "assistant";
+
+    const answeredBeforeStop =
+      stoppedByUser.current && lastStored?.role === "assistant" && !isEndNote(textOf(lastStored));
 
     if (finished || answeredBeforeStop) {
       setMessages([...initialMessages]);

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { agentToClientStream, parseClientStreamRequest } from "@anvia/client";
-import { createClientStreamResponse } from "@anvia/server";
-import type { MemoryScope, Message } from "@anvia/core";
+import { parseClientStreamRequest } from "@anvia/client";
+import type { Message } from "@anvia/core";
+import { resumeClientStreamResponse } from "@anvia/server";
+import { STOPPED_NOTE } from "@leren/chat-runs";
+import type { ChatRun } from "@leren/chat-runs";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import { Hono } from "hono";
@@ -13,7 +15,8 @@ import { requireUser } from "../auth/middleware";
 import type { AuthVariables } from "../auth/middleware";
 import type { Auth } from "../auth/service";
 import type { Agent } from "./agent";
-import { detach } from "./detach";
+import { isStreamOf, startChatRun, streamIdOf } from "./run";
+import type { ChatRunStores } from "./run";
 import {
   MAX_MESSAGE_LENGTH,
   chatMetadataSchema,
@@ -21,12 +24,12 @@ import {
   sessionParamsSchema,
 } from "./schema";
 import {
+  closeUnfinishedTurn,
   conversationTitle,
   createMemoryStore,
   deleteConversation,
   listConversations,
   loadMessages,
-  savePrompt,
   scopeFor,
 } from "./service";
 
@@ -36,33 +39,13 @@ export type AssistantRouterDependencies = {
   logger: Logger;
   /** Runs the Assistant Agent. Without it the chat is unavailable and the other routes still work. */
   agent?: Agent | undefined;
+  /** Where runs are registered and their events are kept, shared by every API process. */
+  runs: ChatRunStores;
 };
 
 const MAX_BODY_BYTES = 256 * 1024;
 
-/**
- * A chat run in progress. `storedCount` is how many messages the conversation held when the run
- * started, undefined until counted. `stopped` settles when the run has stopped, has kept the question
- * of a cancelled run and has left the registry, so a delete that waits for it clears everything.
- */
-type ActiveRun = {
-  id: string;
-  userId: string;
-  sessionId: string;
-  session: MemoryScope;
-  title: string;
-  prompt: string;
-  startedAt: string;
-  storedCount: number | undefined;
-  controller: AbortController;
-  stopped: Promise<void>;
-};
-
-/** Cancels a run and settles once it has stopped. */
-async function stopRun(run: ActiveRun): Promise<void> {
-  run.controller.abort();
-  await run.stopped;
-}
+const UNAVAILABLE = "The assistant is unavailable right now. Try again in a moment.";
 
 /** The plain text of a message, or `null` when it has parts other than text. */
 function textOf(content: Message["content"]): string | null {
@@ -75,41 +58,103 @@ function textOf(content: Message["content"]): string | null {
   return texts.includes(null) ? null : texts.join("");
 }
 
-function keyOf(userId: string, sessionId: string): string {
-  return `${userId}:${sessionId}`;
-}
-
 /**
  * Mounts the assistant chat routes under `/api/assistant`, each scoped to the signed-in user.
- * `POST /chat?sessionId=` speaks Anvia's client stream protocol and answers 200 before the agent
- * runs, so failed runs are logged here. A run outlives its request and ends early only through the
- * stop and delete routes (0079, 0080).
+ * `POST /chat?sessionId=` speaks Anvia's resumable client stream protocol. A run outlives its
+ * request, any API process can serve or stop it, and it ends early only through the stop and
+ * delete routes (0081).
  */
-export function createAssistantRouter({ auth, db, logger, agent }: AssistantRouterDependencies) {
-  const running = new Map<string, ActiveRun>();
+export function createAssistantRouter({
+  auth,
+  db,
+  logger,
+  agent,
+  runs,
+}: AssistantRouterDependencies) {
   let memory: ReturnType<typeof createMemoryStore> | undefined;
 
   const getStore = () => (memory ??= createMemoryStore(db));
+
+  /**
+   * Reads the registry for a route that only shows data. When Redis is unreachable it reports no
+   * run, so saved conversations still load.
+   */
+  const readRuns = async <T>(read: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await read();
+    } catch (error) {
+      logger.warn("Could not read the assistant runs", { error });
+
+      return fallback;
+    }
+  };
+
+  /**
+   * Stops `run` and returns whether it no longer runs. A run that the registry removed because its
+   * owner is gone gets the stopped ending of its history here, and its stream ends, so its readers
+   * stop waiting.
+   */
+  const stopRun = async (run: ChatRun) => {
+    const result = await runs.registry.stop(run);
+
+    if (result === "removed") {
+      await Promise.all([
+        closeUnfinishedTurn(
+          getStore(),
+          scopeFor(run.userId, run.sessionId, run.title),
+          run,
+          STOPPED_NOTE,
+        ),
+        runs.streams.close({ streamId: streamIdOf(run), status: "error" }),
+      ]).catch((error: unknown) => {
+        logger.error("Could not end a removed chat run", { error });
+      });
+    }
+
+    return result !== "running";
+  };
+
+  /**
+   * Whether a resume of `streamId` may be served. While the conversation runs, only its current
+   * run resumes. Otherwise the conversation must still exist, so a deleted chat is not replayed.
+   */
+  const canResume = async (userId: string, sessionId: string, streamId: string) => {
+    if (!isStreamOf(streamId, userId, sessionId)) {
+      return false;
+    }
+
+    const run = await runs.registry.get(userId, sessionId);
+
+    return run
+      ? streamIdOf(run) === streamId
+      : (await loadMessages(getStore(), userId, sessionId)).length > 0;
+  };
 
   return new Hono<{ Variables: AuthVariables }>()
     .use("/api/assistant/*", requireUser(auth))
     .use("/api/assistant", requireUser(auth))
     .get("/api/assistant", async (c) => {
       const userId = c.get("userId");
-      const stored = await listConversations(getStore(), userId);
-      const storedIds = new Set(stored.map((conversation) => conversation.id));
 
-      const unsaved = [...running.values()].flatMap((run) =>
-        run.userId === userId && !storedIds.has(run.sessionId)
-          ? [{ id: run.sessionId, title: run.title, updatedAt: run.startedAt, running: true }]
-          : [],
+      const [stored, active] = await Promise.all([
+        listConversations(getStore(), userId),
+        readRuns(() => runs.registry.list(userId), []),
+      ]);
+
+      const storedIds = new Set(stored.map((conversation) => conversation.id));
+      const runningIds = new Set(active.map((run) => run.sessionId));
+
+      const unsaved = active.flatMap((run) =>
+        storedIds.has(run.sessionId)
+          ? []
+          : [{ id: run.sessionId, title: run.title, updatedAt: run.startedAt, running: true }],
       );
 
       const conversations = [
         ...unsaved,
         ...stored.map((conversation) => ({
           ...conversation,
-          running: running.has(keyOf(userId, conversation.id)),
+          running: runningIds.has(conversation.id),
         })),
       ];
 
@@ -121,14 +166,20 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
       async (c) => {
         const userId = c.get("userId");
         const { sessionId } = c.req.valid("param");
-        const messages = await loadMessages(getStore(), userId, sessionId);
-        const run = running.get(keyOf(userId, sessionId));
 
-        if (run && (run.storedCount === undefined || run.storedCount === messages.length)) {
+        const [messages, run] = await Promise.all([
+          loadMessages(getStore(), userId, sessionId),
+          readRuns(() => runs.registry.get(userId, sessionId), undefined),
+        ]);
+
+        if (run && (run.storedCount === null || run.storedCount === messages.length)) {
           messages.push({ role: "user", content: run.prompt });
         }
 
-        return c.json({ messages, running: run !== undefined }, 200);
+        return c.json(
+          { messages, running: run !== undefined, streamId: run ? streamIdOf(run) : null },
+          200,
+        );
       },
     )
     .delete(
@@ -137,10 +188,10 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
       async (c) => {
         const userId = c.get("userId");
         const { sessionId } = c.req.valid("param");
-        const run = running.get(keyOf(userId, sessionId));
+        const run = await runs.registry.get(userId, sessionId);
 
-        if (run) {
-          await stopRun(run);
+        if (run && !(await stopRun(run))) {
+          return c.json({ error: "This chat is still stopping. Try again in a moment." }, 409);
         }
 
         await deleteConversation(getStore(), userId, sessionId);
@@ -152,12 +203,10 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
       "/api/assistant/conversations/:sessionId/stop",
       validate("param", sessionParamsSchema),
       async (c) => {
-        const userId = c.get("userId");
-        const { sessionId } = c.req.valid("param");
-        const run = running.get(keyOf(userId, sessionId));
+        const run = await runs.registry.get(c.get("userId"), c.req.valid("param").sessionId);
 
-        if (run) {
-          await stopRun(run);
+        if (run && !(await stopRun(run))) {
+          return c.json({ error: "The answer did not stop. Try again in a moment." }, 409);
         }
 
         return c.body(null, 204);
@@ -184,6 +233,29 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
           return c.json({ error: "This endpoint accepts chat messages only" }, 400);
         }
 
+        const userId = c.get("userId");
+        const { sessionId } = c.req.valid("query");
+
+        if (body.resume) {
+          const { streamId } = body.resume;
+
+          const allowed = await canResume(userId, sessionId, streamId).catch((error: unknown) => {
+            logger.error("Could not check a chat resume", { error });
+
+            return undefined;
+          });
+
+          if (allowed === undefined) {
+            return c.json({ error: UNAVAILABLE }, 503);
+          }
+
+          if (!allowed) {
+            return c.json({ error: "This answer cannot be resumed" }, 404);
+          }
+
+          return resumeClientStreamResponse({ ...body.resume, store: runs.streams });
+        }
+
         const last = body.messages.at(-1);
         const text = last?.role === "user" ? textOf(last.content) : null;
 
@@ -191,124 +263,70 @@ export function createAssistantRouter({ auth, db, logger, agent }: AssistantRout
           return c.json({ error: "Send a text message of at most 4000 characters" }, 400);
         }
 
-        const userId = c.get("userId");
-        const { sessionId } = c.req.valid("query");
-        const { title, timezone } = chatMetadataSchema.safeParse(last.metadata ?? {}).data ?? {};
-
-        const key = keyOf(userId, sessionId);
-        const runLogger = logger.child({ userId, sessionId });
-
-        if (running.has(key)) {
-          return c.json({ error: "This chat is already answering" }, 409);
+        if (runs.local.closed()) {
+          return c.json({ error: "The assistant is restarting. Try again in a moment." }, 503);
         }
 
-        const session = scopeFor(userId, sessionId, title);
-        const stop: { settle?: () => void } = {};
+        const { title, timezone } = chatMetadataSchema.safeParse(last.metadata ?? {}).data ?? {};
 
-        const active: ActiveRun = {
+        const run: ChatRun = {
           id: randomUUID(),
           userId,
           sessionId,
-          session,
           title: conversationTitle(title),
           prompt: text,
           startedAt: new Date().toISOString(),
-          storedCount: undefined,
-          controller: new AbortController(),
-          stopped: new Promise<void>((resolve) => {
-            stop.settle = resolve;
-          }),
+          storedCount: null,
         };
 
-        running.set(key, active);
-
-        try {
-          active.storedCount = (await loadMessages(getStore(), userId, sessionId)).length;
-        } catch (error) {
-          running.delete(key);
-          stop.settle?.();
-
-          throw error;
-        }
-
-        const { messages } = body;
-        const run = agent;
-
-        const end = () => {
-          if (running.get(key) === active) {
-            running.delete(key);
-          }
-        };
-
-        /**
-         * Saves the question of a stopped run that has not saved it, before the run leaves the
-         * registry, so no later run of the chat starts in between.
-         */
-        const keepStoppedPrompt = async () => {
-          try {
-            const stored = await loadMessages(getStore(), userId, sessionId);
-
-            if (stored.length === active.storedCount) {
-              await savePrompt(getStore(), session, active);
-            }
-          } catch (error) {
-            runLogger.error("Could not keep the question of a stopped run", { error });
-          }
-        };
-
-        async function* untilDone() {
-          try {
-            for await (const event of run({
-              userId,
-              messages,
-              timezone,
-              memory: { store: getStore(), session },
-              abortSignal: active.controller.signal,
-            })) {
-              if (event.type === "error" && !active.controller.signal.aborted) {
-                runLogger.error("The assistant run reported an error", { error: event.error });
+        const started = await runs.local
+          .starting(
+            (async () => {
+              if (!(await runs.registry.start(run))) {
+                return false;
               }
 
-              yield event;
-            }
-          } catch (error) {
-            if (active.controller.signal.aborted) {
-              runLogger.info("The assistant run was cancelled");
+              try {
+                run.storedCount = (await loadMessages(getStore(), userId, sessionId)).length;
+                await runs.registry.refresh(run);
 
-              return;
-            }
+                await startChatRun({ agent, stores: runs, memory: getStore(), logger }, run, {
+                  messages: body.messages,
+                  timezone,
+                  session: scopeFor(userId, sessionId, title),
+                });
+              } catch (error) {
+                await runs.registry.finish(run).catch((cleanupError: unknown) => {
+                  logger.error("Could not release a chat run that failed to start", {
+                    error: cleanupError,
+                  });
+                });
 
-            runLogger.error("The assistant run failed", { error });
+                throw error;
+              }
 
-            throw error;
-          } finally {
-            if (active.controller.signal.aborted) {
-              await keepStoppedPrompt();
-            }
+              return true;
+            })(),
+          )
+          .catch((error: unknown) => {
+            logger.error("Could not start a chat run", { error });
 
-            end();
-            stop.settle?.();
-          }
+            return undefined;
+          });
+
+        if (started === undefined) {
+          return c.json({ error: UNAVAILABLE }, 503);
         }
 
-        /**
-         * Anvia's agent stream stops the run when its reader stops, so `detach` keeps reading it.
-         * A finished run's entry ends at `run_end`, which Anvia emits after it saves the turn, and a
-         * cancelled run's entry ends in `untilDone`. Only this run's entry is removed.
-         */
-        async function* endAtRunEnd() {
-          for await (const event of agentToClientStream({ events: untilDone() })) {
-            if (event.type === "run_end" && !active.controller.signal.aborted) {
-              end();
-            }
-
-            yield event;
-          }
+        if (!started) {
+          return c.json({ error: "This chat is already answering" }, 409);
         }
 
-        const events = detach(endAtRunEnd());
-
-        return createClientStreamResponse({ events });
+        return resumeClientStreamResponse({
+          streamId: streamIdOf(run),
+          after: 0,
+          store: runs.streams,
+        });
       },
     );
 }

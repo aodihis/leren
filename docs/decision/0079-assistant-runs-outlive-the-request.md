@@ -1,8 +1,9 @@
 # 0079. An assistant chat run outlives the request that started it
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-01
 - Affects: apps/api, apps/platform, docs/overview/README.md, docs/rules/backend.md
+- Superseded by: [0081](0081-assistant-runs-in-redis-with-resumable-streams.md)
 
 ## Context
 

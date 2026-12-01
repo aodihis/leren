@@ -86,6 +86,9 @@ importers:
       '@leren/channels':
         specifier: workspace:*
         version: link:../../packages/channels
+      '@leren/chat-runs':
+        specifier: workspace:*
+        version: link:../../packages/chat-runs
       '@leren/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
@@ -238,6 +241,9 @@ importers:
       '@leren/api':
         specifier: workspace:*
         version: link:../api
+      '@leren/chat-runs':
+        specifier: workspace:*
+        version: link:../../packages/chat-runs
       '@leren/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
@@ -471,6 +477,22 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/chat-runs:
+    dependencies:
+      '@anvia/server':
+        specifier: ^1.5.0
+        version: 1.5.0(@anvia/client@1.9.0(@anvia/core@1.21.0(zod@4.6.7)))
+      ioredis:
+        specifier: ^5.6.1
+        version: 5.11.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

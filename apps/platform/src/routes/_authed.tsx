@@ -33,6 +33,7 @@ import { useState } from "react";
 
 import { api } from "../modules/api/api-client";
 import { ChatHistory } from "../modules/assistant/components/chat-history";
+import { clearResumeCursors } from "../modules/assistant/resume-cursors";
 import { useRefreshWhenRunsEnd } from "../modules/assistant/use-refresh-when-runs-end";
 import { authClient } from "../modules/auth/auth-client";
 import { Logo } from "../modules/layout/components/logo";
@@ -161,6 +162,7 @@ function SidebarContent({ onNavigate }: SidebarContentProps) {
   const displayName = user.name || user.email;
 
   async function handleSignOut() {
+    clearResumeCursors();
     await authClient.signOut();
     await navigate({ to: "/login" });
   }

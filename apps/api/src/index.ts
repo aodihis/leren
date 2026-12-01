@@ -11,6 +11,8 @@ import { createLogger } from "@leren/logger";
 import { createObserver } from "@leren/observability";
 import { createRabbitMqQueue } from "@leren/queue";
 import { createRedisRateLimiter } from "@leren/rate-limit";
+import type { ClientResumableEvent } from "@anvia/server";
+import { createRedisChatRunRegistry, createRedisResumableStreamStore } from "@leren/chat-runs";
 import { createVectorStore } from "@leren/vector-db";
 
 import harness from "../../../harness.config";
@@ -18,6 +20,7 @@ import { createApp } from "./app";
 import type { AppType } from "./app";
 import { loadConfig } from "./config";
 import { createAgent } from "./modules/assistant/agent";
+import { createLocalChatRuns } from "./modules/assistant/run";
 import { createAuth } from "./modules/auth/service";
 import { createKnowledgeIndexRequester } from "./modules/playbooks/indexing";
 
@@ -40,6 +43,12 @@ const queue = await createRabbitMqQueue({
 });
 
 const rateLimiter = createRedisRateLimiter({ url: config.REDIS_URL });
+
+const chatRuns = {
+  registry: createRedisChatRunRegistry({ url: config.REDIS_URL }),
+  streams: createRedisResumableStreamStore<ClientResumableEvent>({ url: config.REDIS_URL }),
+  local: createLocalChatRuns(),
+};
 
 const emailSender = createSmtpEmailSender({ url: config.SMTP_URL, from: config.EMAIL_FROM });
 
@@ -122,6 +131,7 @@ const app = createApp({
   logger,
   requestKnowledgeIndex: createKnowledgeIndexRequester(queue, logger),
   assistant: await createAssistant(),
+  chatRuns,
   channelAccounts: {
     providers: createChannelProviders(config),
     encryptionKey,
@@ -167,12 +177,19 @@ const shutdown = async () => {
   logger.info("Shutting down API");
 
   try {
+    await chatRuns.local.stopAll();
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
+
+      if ("closeAllConnections" in server) {
+        server.closeAllConnections();
+      }
     });
     await observer.close();
     await queue.close();
     await rateLimiter.close();
+    await chatRuns.registry.close();
+    await chatRuns.streams.quit();
   } catch (error) {
     logger.error("The API did not shut down cleanly", { error });
     process.exit(1);
