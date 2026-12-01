@@ -115,6 +115,22 @@ export function createAssistantRouter({
   };
 
   /**
+   * Stops the run of a conversation, if any, and returns whether nothing runs any more, or
+   * undefined when the registry is unreachable.
+   */
+  const stopConversation = async (userId: string, sessionId: string) => {
+    try {
+      const run = await runs.registry.get(userId, sessionId);
+
+      return run ? await stopRun(run) : true;
+    } catch (error) {
+      logger.error("Could not stop a chat run", { error });
+
+      return undefined;
+    }
+  };
+
+  /**
    * Whether a resume of `streamId` may be served. While the conversation runs, only its current
    * run resumes. Otherwise the conversation must still exist, so a deleted chat is not replayed.
    */
@@ -167,17 +183,24 @@ export function createAssistantRouter({
         const userId = c.get("userId");
         const { sessionId } = c.req.valid("param");
 
-        const [messages, run] = await Promise.all([
+        const [messages, read] = await Promise.all([
           loadMessages(getStore(), userId, sessionId),
-          readRuns(() => runs.registry.get(userId, sessionId), undefined),
+          readRuns(async () => ({ run: await runs.registry.get(userId, sessionId) }), null),
         ]);
+
+        const run = read?.run;
 
         if (run && (run.storedCount === null || run.storedCount === messages.length)) {
           messages.push({ role: "user", content: run.prompt });
         }
 
         return c.json(
-          { messages, running: run !== undefined, streamId: run ? streamIdOf(run) : null },
+          {
+            messages,
+            running: run !== undefined,
+            runStatusKnown: read !== null,
+            streamId: run ? streamIdOf(run) : null,
+          },
           200,
         );
       },
@@ -188,9 +211,13 @@ export function createAssistantRouter({
       async (c) => {
         const userId = c.get("userId");
         const { sessionId } = c.req.valid("param");
-        const run = await runs.registry.get(userId, sessionId);
+        const stopped = await stopConversation(userId, sessionId);
 
-        if (run && !(await stopRun(run))) {
+        if (stopped === undefined) {
+          return c.json({ error: UNAVAILABLE }, 503);
+        }
+
+        if (!stopped) {
           return c.json({ error: "This chat is still stopping. Try again in a moment." }, 409);
         }
 
@@ -203,9 +230,13 @@ export function createAssistantRouter({
       "/api/assistant/conversations/:sessionId/stop",
       validate("param", sessionParamsSchema),
       async (c) => {
-        const run = await runs.registry.get(c.get("userId"), c.req.valid("param").sessionId);
+        const stopped = await stopConversation(c.get("userId"), c.req.valid("param").sessionId);
 
-        if (run && !(await stopRun(run))) {
+        if (stopped === undefined) {
+          return c.json({ error: UNAVAILABLE }, 503);
+        }
+
+        if (!stopped) {
           return c.json({ error: "The answer did not stop. Try again in a moment." }, 409);
         }
 

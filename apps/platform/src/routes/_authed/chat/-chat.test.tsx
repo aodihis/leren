@@ -7,6 +7,7 @@ import {
 } from "@anvia/server";
 import type { ClientResumableEvent } from "@anvia/server";
 import { createFakeModel } from "@leren/agents/testing";
+import { STOPPED_NOTE } from "@leren/chat-runs/notes";
 import type { FakeStep } from "@leren/agents/testing";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -76,7 +77,7 @@ describe("chat page", () => {
       Response.json({ available: true, conversations: history }),
     );
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [], running: false }),
+      Response.json({ messages: [], running: false, runStatusKnown: true }),
     );
     authClient.getSession.mockResolvedValue({
       data: {
@@ -104,6 +105,7 @@ describe("chat page", () => {
       Response.json({
         messages: [{ role: "user", content: "Which rules exist?" }],
         running: false,
+        runStatusKnown: true,
       }),
     );
 
@@ -193,8 +195,9 @@ describe("chat page", () => {
           ? {
               messages: [question, { role: "assistant", content: "There are two." }],
               running: false,
+              runStatusKnown: true,
             }
-          : { messages: [question], running: true },
+          : { messages: [question], running: true, runStatusKnown: true },
       ),
     );
 
@@ -219,10 +222,11 @@ describe("chat page", () => {
     conversation.mockImplementation(async () =>
       Response.json(
         conversation.mock.calls.length === 1
-          ? { messages: [question], running: true }
+          ? { messages: [question], running: true, runStatusKnown: true }
           : {
               messages: [question, { role: "assistant", content: "There are two." }],
               running: false,
+              runStatusKnown: true,
             },
       ),
     );
@@ -259,7 +263,11 @@ describe("chat page", () => {
     await screen.findByRole("status");
 
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [{ role: "user", content: "Hello" }], running: true }),
+      Response.json({
+        messages: [{ role: "user", content: "Hello" }],
+        running: true,
+        runStatusKnown: true,
+      }),
     );
     await router.invalidate();
     gate.open?.();
@@ -271,7 +279,21 @@ describe("chat page", () => {
     const user = userEvent.setup();
     const stop = assistantApi.conversations[":sessionId"].stop.$post;
 
-    stop.mockResolvedValue(new Response(null, { status: 204 }));
+    stop.mockImplementation(async () => {
+      assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
+        Response.json({
+          messages: [
+            { role: "user", content: "Hello" },
+            { role: "assistant", content: STOPPED_NOTE },
+          ],
+          running: false,
+          runStatusKnown: true,
+          streamId: null,
+        }),
+      );
+
+      return new Response(null, { status: 204 });
+    });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -293,6 +315,7 @@ describe("chat page", () => {
 
     expect(stop).toHaveBeenCalledExactlyOnceWith({ param: { sessionId: SESSION_ID } });
     expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
+    expect(await screen.findByText(STOPPED_NOTE)).toBeTruthy();
     expect(screen.getByText("Hello")).toBeTruthy();
     expect(screen.queryByText(/could not finish/)).toBeNull();
     await vi.waitFor(() =>
@@ -312,7 +335,7 @@ describe("chat page", () => {
       return new Response(null, { status: 204 });
     });
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [question], running: !stopped }),
+      Response.json({ messages: [question], running: !stopped, runStatusKnown: true }),
     );
 
     await renderApp(`/chat/${SESSION_ID}`);
@@ -335,6 +358,7 @@ describe("chat page", () => {
             { role: "assistant", content: "Hi there" },
           ],
           running: false,
+          runStatusKnown: true,
         }),
       );
 
@@ -408,6 +432,7 @@ describe("chat page", () => {
       Response.json({
         messages: [{ role: "user", content: "Hello" }],
         running: true,
+        runStatusKnown: true,
         streamId: "stream-1",
       }),
     );
@@ -432,6 +457,7 @@ describe("chat page", () => {
       Response.json({
         messages: [{ role: "user", content: "Which rules exist?" }],
         running: true,
+        runStatusKnown: true,
         streamId: "current-stream",
       }),
     );
@@ -461,7 +487,11 @@ describe("chat page", () => {
       new Response(null, { status: 500 }),
     );
     assistantApi.conversations[":sessionId"].$get.mockImplementation(async () =>
-      Response.json({ messages: [{ role: "user", content: "Which rules exist?" }], running: true }),
+      Response.json({
+        messages: [{ role: "user", content: "Which rules exist?" }],
+        running: true,
+        runStatusKnown: true,
+      }),
     );
 
     await renderApp(`/chat/${SESSION_ID}`);
@@ -492,6 +522,26 @@ describe("chat page", () => {
     await vi.waitFor(() =>
       expect(assistantApi.$get.mock.calls.length).toBeGreaterThan(loadsBefore),
     );
+  });
+
+  it("reports a delete that the server refuses and stays on the chat", async () => {
+    const user = userEvent.setup();
+
+    assistantApi.conversations[":sessionId"].$delete.mockResolvedValue(
+      Response.json(
+        { error: "This chat is still stopping. Try again in a moment." },
+        { status: 409 },
+      ),
+    );
+
+    const router = await renderApp(`/chat/${SESSION_ID}`);
+
+    await user.click(await screen.findByRole("button", { name: "Delete chat Vacation rules" }));
+
+    expect(
+      await screen.findByText("This chat is still stopping. Try again in a moment."),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/chat/${SESSION_ID}`);
   });
 
   it("disables the composer when the assistant is not available", async () => {

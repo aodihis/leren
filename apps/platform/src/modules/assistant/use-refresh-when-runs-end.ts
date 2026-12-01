@@ -6,9 +6,9 @@ import { api } from "../api/api-client";
 const POLL_INTERVAL_MS = 2000;
 
 /**
- * While the conversations in `runningIds` are running on the server, checks the history every two
- * seconds. When one of them is no longer running, it reloads the route data once, so the sidebar and
- * an open chat show the finished answer. A run that starts meanwhile causes no reload.
+ * While the conversations in `runningIds` run on the server, checks the history every two seconds
+ * and reloads the route data once when one of them has ended, so the page shows its answer. A
+ * reload that fails is retried on the next check.
  */
 export function useRefreshWhenRunsEnd(runningIds: readonly string[]) {
   const router = useRouter();
@@ -19,32 +19,40 @@ export function useRefreshWhenRunsEnd(runningIds: readonly string[]) {
       return;
     }
 
-    let stopped = false;
+    const state = { stopped: false, checking: false };
 
     async function check() {
+      if (state.checking) {
+        return;
+      }
+
+      state.checking = true;
+
       try {
         const response = await api.api.assistant.$get();
 
-        if (stopped || !response.ok) {
+        if (state.stopped || !response.ok) {
           return;
         }
 
         const { conversations } = await response.json();
         const stillRunning = new Set(conversations.flatMap((c) => (c.running ? [c.id] : [])));
 
-        if (!stopped && watched.split(",").some((id) => !stillRunning.has(id))) {
-          stopped = true;
+        if (!state.stopped && watched.split(",").some((id) => !stillRunning.has(id))) {
           await router.invalidate();
+          state.stopped = true;
         }
       } catch {
         return;
+      } finally {
+        state.checking = false;
       }
     }
 
     const timer = setInterval(() => void check(), POLL_INTERVAL_MS);
 
     return () => {
-      stopped = true;
+      state.stopped = true;
       clearInterval(timer);
     };
   }, [watched, router]);

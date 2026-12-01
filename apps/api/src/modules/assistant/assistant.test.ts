@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { createMemoryResumableStreamStore } from "@anvia/server";
 import type { ClientResumableEvent } from "@anvia/server";
 import { runAgent } from "@leren/assistant-agent";
-import { INTERRUPTED_NOTE, STOPPED_NOTE, createMemoryChatRunRegistry } from "@leren/chat-runs";
+import {
+  FAILED_NOTE,
+  INTERRUPTED_NOTE,
+  STOPPED_NOTE,
+  createMemoryChatRunRegistry,
+} from "@leren/chat-runs";
 import { createFakeModel } from "@leren/agents/testing";
 import type { FakeStep } from "@leren/agents/testing";
 import { users } from "@leren/db";
@@ -391,6 +396,7 @@ describe("assistant chat API", () => {
       messages: [{ role: "user", content: "Hi" }],
       running: true,
       streamId: expect.any(String),
+      runStatusKnown: true,
     });
     expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([
       { id: sessionId, title: "Greeting", updatedAt: expect.any(String), running: true },
@@ -461,16 +467,26 @@ describe("assistant chat API", () => {
     expect(timezones).toEqual(["Asia/Jakarta", undefined]);
   });
 
-  it("reports a failed run without exposing the error", async () => {
+  it("reports a failed run without exposing the error and notes that it failed", async () => {
     const app = buildApp(createScriptedAgent([]));
     const cookie = await signIn(app, "broken@example.com");
+    const sessionId = randomUUID();
 
     const events = await readEvents(
-      await send(app, chatPath(randomUUID()), userMessage("Hi"), cookie),
+      await send(app, chatPath(sessionId), userMessage("Hi"), cookie),
     );
 
     expect(events.at(-1)).toMatchObject({ type: "run_end", status: "error" });
     expect(JSON.stringify(events)).not.toContain("no scripted step");
+
+    await vi.waitFor(async () => {
+      expect((await (await get(app, conversationPath(sessionId), cookie)).json()).messages).toEqual(
+        [
+          { role: "user", content: "Hi" },
+          { role: "assistant", content: [{ type: "text", text: FAILED_NOTE }] },
+        ],
+      );
+    });
   });
 
   it("keeps conversations private to their user", async () => {
@@ -485,6 +501,7 @@ describe("assistant chat API", () => {
       messages: [],
       running: false,
       streamId: null,
+      runStatusKnown: true,
     });
     expect((await (await get(app, "/api/assistant", other)).json()).conversations).toEqual([]);
 
@@ -548,6 +565,7 @@ describe("assistant chat API", () => {
       messages: [],
       running: false,
       streamId: null,
+      runStatusKnown: true,
     });
     expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
   });
@@ -804,8 +822,27 @@ describe("assistant chat API", () => {
     const history = await get(app, "/api/assistant", cookie);
 
     expect(conversation.status).toBe(200);
-    expect((await conversation.json()).running).toBe(false);
+    expect(await conversation.json()).toMatchObject({ running: false, runStatusKnown: false });
     expect((await history.json()).conversations).toHaveLength(1);
+  });
+
+  it("says the assistant is unavailable when a stop or a delete cannot reach the registry", async () => {
+    const chatRuns = createChatRuns();
+
+    chatRuns.registry = { ...chatRuns.registry, get: unreachable };
+
+    const app = buildApp(createScriptedAgent([{ text: "Hello" }]), createSilentLogger(), chatRuns);
+    const cookie = await signIn(app, "redis-down-stop@example.com");
+    const sessionId = randomUUID();
+
+    const stopped = await send(app, `${conversationPath(sessionId)}/stop`, {}, cookie);
+
+    const deleted = await app.request(conversationPath(sessionId), {
+      method: "DELETE",
+      headers: { cookie },
+    });
+
+    expect([stopped.status, deleted.status]).toEqual([503, 503]);
   });
 
   it("refuses to resume the answer of a deleted conversation", async () => {
@@ -864,6 +901,7 @@ describe("assistant chat API", () => {
       messages: [],
       running: false,
       streamId: null,
+      runStatusKnown: true,
     });
     expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
   });
@@ -885,6 +923,7 @@ describe("assistant chat API", () => {
       messages: [],
       running: false,
       streamId: null,
+      runStatusKnown: true,
     });
     expect((await (await get(app, "/api/assistant", cookie)).json()).conversations).toEqual([]);
   });

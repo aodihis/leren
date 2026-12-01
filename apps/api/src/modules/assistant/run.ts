@@ -2,7 +2,7 @@ import { CLIENT_STREAM_PROTOCOL, agentToClientStream } from "@anvia/client";
 import type { MemoryScope, Message } from "@anvia/core";
 import type { DrizzleMemoryStore } from "@anvia/memory-drizzle";
 import type { ClientResumableEvent, ResumableStreamStore } from "@anvia/server";
-import { INTERRUPTED_NOTE, STOPPED_NOTE } from "@leren/chat-runs";
+import { FAILED_NOTE, INTERRUPTED_NOTE, STOPPED_NOTE } from "@leren/chat-runs";
 import type { ChatRun, ChatRunRegistry } from "@leren/chat-runs";
 import type { Logger } from "@leren/logger";
 
@@ -14,6 +14,15 @@ const HEARTBEAT_MS = 60 * 1000;
 
 /** The abort reason of a run that a shutdown of its process stopped, not its user. */
 const SHUTDOWN = "shutdown";
+
+/** The note that ends the history of a run that ended without an answer, by how it ended. */
+function unfinishedNote(signal: AbortSignal): string {
+  if (!signal.aborted) {
+    return FAILED_NOTE;
+  }
+
+  return signal.reason === SHUTDOWN ? INTERRUPTED_NOTE : STOPPED_NOTE;
+}
 
 /** The runs that this process owns, so that a shutdown can stop them while Redis is reachable. */
 export type LocalChatRuns = {
@@ -104,8 +113,8 @@ export function isStreamOf(streamId: string, userId: string, sessionId: string):
 
 /**
  * Opens the stream of a registered run, then runs the Assistant Agent in the background, writing
- * its client events to the stream. A failed write loses the event but never stops the agent. A
- * stopped run ends its history with a note. The run leaves the registry when it ends.
+ * its client events to the stream. A failed write never stops the agent. A run that ends without
+ * an answer ends its history with a note, and the run leaves the registry when done.
  */
 export async function startChatRun(
   {
@@ -199,7 +208,11 @@ export async function startChatRun(
       for await (const event of agentToClientStream({ events: agentEvents() })) {
         write(event);
 
-        if (event.type === "run_end" && !controller.signal.aborted) {
+        if (
+          event.type === "run_end" &&
+          event.status === "completed" &&
+          !controller.signal.aborted
+        ) {
           answered = true;
           await stores.registry.finish(run).catch((error: unknown) => {
             runLogger.error("Could not finish the assistant run", { error });
@@ -213,11 +226,11 @@ export async function startChatRun(
       unwatch();
       await writes;
 
-      if (controller.signal.aborted && !answered) {
-        const note = controller.signal.reason === SHUTDOWN ? INTERRUPTED_NOTE : STOPPED_NOTE;
+      if (!answered) {
+        const note = unfinishedNote(controller.signal);
 
         await closeUnfinishedTurn(memory, input.session, run, note).catch((error: unknown) => {
-          runLogger.error("Could not save the end of a stopped run", { error });
+          runLogger.error("Could not save the end of an unfinished run", { error });
         });
       }
 

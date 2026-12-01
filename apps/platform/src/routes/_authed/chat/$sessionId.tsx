@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authed/chat/$sessionId")({
     return {
       messages: initialMessagesFromMemory(parseMessages(body.messages)),
       running: body.running,
+      runStatusKnown: body.runStatusKnown,
       streamId: body.streamId,
     };
   },
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/_authed/chat/$sessionId")({
  */
 function ChatPage() {
   const { sessionId } = Route.useParams();
-  const { messages, running, streamId } = Route.useLoaderData();
+  const { messages, running, runStatusKnown, streamId } = Route.useLoaderData();
   const { user } = authed.useRouteContext();
   const { available, conversations } = authed.useLoaderData();
   const router = useRouter();
@@ -58,6 +59,7 @@ function ChatPage() {
         title={title}
         initialMessages={messages}
         running={running}
+        runStatusKnown={runStatusKnown}
         streamId={streamId}
         available={available}
         userName={user.firstName || user.name || user.email}

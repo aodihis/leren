@@ -205,6 +205,10 @@ export function createRedisChatRunRegistry({
         return "finished";
       }
 
+      if (!(await isRegistered(run))) {
+        return "finished";
+      }
+
       if (await isRefreshed(run)) {
         return "running";
       }

@@ -86,8 +86,8 @@ function isFinishedReply(message: Message | undefined): boolean {
 
 /**
  * Ends the history of an unfinished run with the assistant `note`, so the agent does not answer the
- * unfinished question later. A run that saved nothing also gets its question, and a history that
- * ends in a finished reply gets nothing. Each run is closed once.
+ * unfinished question later. A run that saved nothing or never counted also gets its question, and
+ * a history that ends in a finished reply gets nothing. Each run is closed once.
  */
 export async function closeUnfinishedTurn(
   store: DrizzleMemoryStore,
@@ -96,7 +96,7 @@ export async function closeUnfinishedTurn(
   note: string,
 ): Promise<void> {
   const stored = await loadMessages(store, scope.userId, scope.sessionId);
-  const savedNothing = stored.length === run.storedCount;
+  const savedNothing = run.storedCount === null || stored.length === run.storedCount;
 
   if (!savedNothing && isFinishedReply(stored.at(-1))) {
     return;

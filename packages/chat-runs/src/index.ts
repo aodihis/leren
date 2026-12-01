@@ -1,6 +1,6 @@
 export { createMemoryChatRunRegistry } from "./memory-registry";
 
-export { INTERRUPTED_NOTE, STOPPED_NOTE, isEndNote } from "./notes";
+export { FAILED_NOTE, INTERRUPTED_NOTE, STOPPED_NOTE, isEndNote } from "./notes";
 
 export { createRedisChatRunRegistry } from "./redis-registry";
 

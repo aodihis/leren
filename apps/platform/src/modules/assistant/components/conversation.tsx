@@ -119,6 +119,8 @@ interface ConversationProps {
   running: boolean;
   /** The stream of the running answer, which the page resumes when it streamed it before. */
   streamId: string | null;
+  /** Whether the server could tell if the conversation runs, so `running` can be trusted. */
+  runStatusKnown: boolean;
   /** Whether the server has an assistant to talk to. */
   available: boolean;
   /** The name the welcome screen greets. */
@@ -146,6 +148,7 @@ export function Conversation({
   initialMessages,
   running,
   streamId,
+  runStatusKnown,
   available,
   userName,
   onRunEnd,
@@ -171,12 +174,13 @@ export function Conversation({
   }, [resumeStorage, streamId]);
 
   const [runningOnMount] = useState(running);
+  const [idleOnMount] = useState(!running && runStatusKnown);
 
   useEffect(() => {
-    if (!runningOnMount) {
+    if (idleOnMount) {
       clearResumeCursors(id);
     }
-  }, [id, runningOnMount]);
+  }, [id, idleOnMount]);
 
   const chat = useChat({
     transport,
@@ -222,20 +226,25 @@ export function Conversation({
   const { setMessages } = chat;
   const wasRunning = useRef(running);
   const stoppedByUser = useRef(false);
+  const shownMessages = useRef(chat.messages);
+
+  useEffect(() => {
+    shownMessages.current = chat.messages;
+  }, [chat.messages]);
 
   /**
-   * Shows the stored messages when a server run ends, and after a stop when the run had already
-   * saved its answer. After a stop that cut the answer short, whose saved history ends in a note,
-   * the shown partial answer stays.
+   * Shows the stored messages when a server run ends or after a stop. When a stop cut short an
+   * answer that the page shows, and the saved history ends in a note, the partial answer stays.
    */
   useEffect(() => {
     const finished = wasRunning.current && !running;
     const lastStored = initialMessages.at(-1);
+    const endsInNote = lastStored?.role === "assistant" && isEndNote(textOf(lastStored));
+    const lastShown = shownMessages.current.at(-1);
+    const showsPartialAnswer = lastShown?.role === "assistant" && textOf(lastShown) !== "";
+    const keepPartialAnswer = stoppedByUser.current && endsInNote && showsPartialAnswer;
 
-    const answeredBeforeStop =
-      stoppedByUser.current && lastStored?.role === "assistant" && !isEndNote(textOf(lastStored));
-
-    if (finished || answeredBeforeStop) {
+    if ((finished || stoppedByUser.current) && !keepPartialAnswer) {
       setMessages([...initialMessages]);
     }
 
@@ -313,7 +322,7 @@ export function Conversation({
       .catch(() => null);
 
     setStopFailed(!response?.ok);
-    stoppedByUser.current = true;
+    stoppedByUser.current = response?.ok === true;
     await onRunEnd();
     setStopping(false);
   }

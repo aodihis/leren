@@ -1,4 +1,4 @@
-import { cn } from "@leren/ui";
+import { cn, toast } from "@leren/ui";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 
@@ -14,26 +14,30 @@ interface ChatHistoryProps {
 }
 
 /**
- * The user's earlier conversations, newest first, for the sidebar. The open conversation is shown
- * in bold on a subtle background and no navigation item is highlighted with it. A conversation that
- * is answering on the server shows a spinner. Deleting the open conversation starts a new one.
+ * The user's conversations, newest first, for the sidebar. The open one is shown in bold, and one
+ * that is answering on the server shows a spinner. Deleting the open conversation starts a new
+ * one, and a delete that the server refuses is reported and leaves the conversation open.
  */
 export function ChatHistory({ conversations, activeId, onNavigate }: ChatHistoryProps) {
   const router = useRouter();
   const navigate = useNavigate();
 
   async function remove(id: string) {
-    try {
-      const response = await api.api.assistant.conversations[":sessionId"].$delete({
-        param: { sessionId: id },
-      });
+    const response = await api.api.assistant.conversations[":sessionId"]
+      .$delete({ param: { sessionId: id } })
+      .catch(() => null);
 
-      if (response.ok) {
-        clearResumeCursors(id);
-      }
-    } finally {
-      await router.invalidate();
+    await router.invalidate();
+
+    if (!response?.ok) {
+      const body = (await response?.json().catch(() => null)) as { error?: string } | null;
+
+      toast.error(body?.error ?? "Could not delete the chat");
+
+      return;
     }
+
+    clearResumeCursors(id);
 
     if (id === activeId) {
       await navigate({ to: "/chat" });
