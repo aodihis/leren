@@ -1,8 +1,9 @@
 # 0029. The platform follows the "I'm on Vacation" design system
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-20
 - Affects: apps/platform, packages/ui, docs/design-system, docs/rules/frontend.md
+- Superseded by: [0082](0082-design-tokens-live-in-the-ui-package.md)
 
 ## Context
 

@@ -49,9 +49,7 @@ jobs:
           context: .
           file: docker/${{ matrix.dockerfile }}
           push: true
-          tags: |
-            ghcr.io/aodihis/leren-${{ matrix.image }}:latest
-            ghcr.io/aodihis/leren-${{ matrix.image }}:${{ github.sha }}
+          tags: ghcr.io/aodihis/leren-${{ matrix.image }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
 
@@ -139,15 +137,39 @@ jobs:
           ssh -i ~/.ssh/deploy_key "$SSH_TARGET" "mkdir -p '$APP_DIR'"
           scp -i ~/.ssh/deploy_key docker-compose.prod.yml "$SSH_TARGET:$APP_DIR/docker-compose.prod.yml"
           scp -i ~/.ssh/deploy_key deploy.env "$SSH_TARGET:$APP_DIR/.env"
+          scp -i ~/.ssh/deploy_key docker/deploy-on-host.sh "$SSH_TARGET:$APP_DIR/deploy-on-host.sh"
           printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key "$SSH_TARGET" \
-            "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
-          ssh -i ~/.ssh/deploy_key "$SSH_TARGET" bash -s "$APP_DIR" <<'ENDSSH'
-            set -e
-            cd "$1"
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml run --rm --no-deps -T api \
-              node dist/migrate.js < /dev/null
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker compose -f docker-compose.prod.yml ps
-            docker image prune -f
-          ENDSSH
+            "bash '$APP_DIR/deploy-on-host.sh' '$APP_DIR' '$GHCR_USER' '$IMAGE_TAG'"
+
+  tag-latest:
+    runs-on: ubuntu-latest
+    needs: deploy
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Point latest at the images that were deployed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          head="$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)"
+
+          if [ "$head" != "${{ github.sha }}" ]; then
+            echo "main has moved on to $head, so latest stays where it is"
+            exit 0
+          fi
+
+          for image in app platform backoffice; do
+            docker buildx imagetools create \
+              --tag "ghcr.io/aodihis/leren-$image:latest" \
+              "ghcr.io/aodihis/leren-$image:${{ github.sha }}"
+          done

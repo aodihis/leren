@@ -5,7 +5,7 @@ interface UserStatusBadgeProps {
 }
 
 /**
- * Whether a user is banned. Following the design system, the badge carries a dot so that the status
+ * Whether a user is banned. Following the frontend rules, the badge carries a dot so that the status
  * never depends on colour alone, and only a ban uses a status colour.
  */
 export function UserStatusBadge({ banned }: UserStatusBadgeProps) {

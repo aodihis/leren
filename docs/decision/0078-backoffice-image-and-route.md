@@ -1,7 +1,8 @@
 # 0078. Docker deployment on one host, with a backoffice image
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-01
+- Superseded by: [0083](0083-backoffice-deploy-hardening.md)
 - Supersedes: [0055](0055-docker-deployment-on-one-host.md)
 - Affects: docker/, docker-compose.prod.yml, .github/workflows/deploy.yml, .env.example, packages/knowledge, packages/vector-db, apps/api, apps/worker, apps/backoffice, docs/overview/README.md
 

@@ -15,7 +15,7 @@ interface PlaybookStatusBadgeProps {
 
 /**
  * A status badge for a playbook. Every badge has a dot, so the status never depends on colour
- * alone. The colours follow the design system's message statuses: success for replying, info for
+ * alone. The colours follow the frontend rules' message statuses: success for replying, info for
  * replying later, and subtle neutral for not in effect.
  */
 export function PlaybookStatusBadge({ status }: PlaybookStatusBadgeProps) {

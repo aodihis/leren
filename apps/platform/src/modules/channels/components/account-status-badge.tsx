@@ -25,7 +25,7 @@ interface AccountStatusBadgeProps {
 }
 
 /**
- * A status badge for a channel account. Following the design system, status colours only carry
+ * A status badge for a channel account. Following the frontend rules, status colours only carry
  * status, and every badge has a dot so that the status never depends on colour alone.
  */
 export function AccountStatusBadge({ account }: AccountStatusBadgeProps) {
