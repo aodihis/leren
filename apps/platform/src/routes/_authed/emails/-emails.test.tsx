@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const authClient = vi.hoisted(() => ({ getSession: vi.fn() }));
 
-const messagesApi = vi.hoisted(() => ({ $get: vi.fn(), ":id": { $get: vi.fn() } }));
+const messagesApi = vi.hoisted(() => ({
+  $get: vi.fn(),
+  senders: { $get: vi.fn() },
+  ":id": { $get: vi.fn() },
+}));
 
 vi.mock("../../../modules/auth/auth-client", () => ({ authClient }));
 
@@ -67,9 +71,19 @@ const detail = {
   },
 };
 
+async function openFilters(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: /^Filters/ }));
+}
+
 describe("processed emails routes", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    messagesApi.senders.$get.mockImplementation(() =>
+      jsonResponse({
+        domains: [{ value: "@acme.com", count: 3 }],
+        addresses: [{ value: "boss@acme.com", count: 2 }],
+      }),
+    );
     authClient.getSession.mockResolvedValue({
       data: { user: { id: "u1", name: "Ada", email: "ada@example.com" } },
       error: null,
@@ -114,6 +128,47 @@ describe("processed emails routes", () => {
     await renderApp("/emails");
 
     expect(await screen.findByText("No email has been processed yet.")).toBeTruthy();
+    expect(screen.getByText("Emails appear here after the assistant receives them.")).toBeTruthy();
+  });
+
+  it("says that the filters matched nothing, and how to widen the search", async () => {
+    messagesApi.$get.mockImplementation(() => jsonResponse({ messages: [], nextCursor: null }));
+
+    const sender = encodeURIComponent('["@acme.com","ana@example.org"]');
+
+    await renderApp(`/emails?status=sent&sender=${sender}&since=2026-11-20T00:00:00.000Z`);
+
+    const notice = await screen.findByRole("status");
+
+    expect(within(notice).getByText("No email matches these filters.")).toBeTruthy();
+    expect(within(notice).getByText(/use @domain to match every address of a domain/)).toBeTruthy();
+    expect(within(notice).getByText(/Try a wider time range/)).toBeTruthy();
+    expect(within(notice).getByRole("link", { name: "Show all emails" })).toBeTruthy();
+  });
+
+  it("suggests removing a filter when no sender or time range is set", async () => {
+    messagesApi.$get.mockImplementation(() => jsonResponse({ messages: [], nextCursor: null }));
+
+    await renderApp("/emails?outcome=escalate&failed=true");
+
+    const notice = await screen.findByRole("status");
+
+    expect(within(notice).getByText("Try removing a filter.")).toBeTruthy();
+  });
+
+  it("says that no sender matches a search, and how to filter by one anyway", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    messagesApi.senders.$get.mockImplementation(() => jsonResponse({ domains: [], addresses: [] }));
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await user.type(await screen.findByRole("combobox", { name: "Sender" }), "zzz");
+
+    expect(
+      await screen.findByText(/No sender matches "zzz"\. Type a full address, or @domain/),
+    ).toBeTruthy();
   });
 
   it("filters by the status in the address and offers the next page", async () => {
@@ -136,7 +191,8 @@ describe("processed emails routes", () => {
     const user = userEvent.setup();
 
     await renderApp("/emails");
-    await user.selectOptions(await screen.findByLabelText("Status"), "failed");
+    await openFilters(user);
+    await user.selectOptions(screen.getByLabelText("Status"), "failed");
 
     await vi.waitFor(() =>
       expect(messagesApi.$get).toHaveBeenLastCalledWith({
@@ -152,7 +208,8 @@ describe("processed emails routes", () => {
     const user = userEvent.setup();
 
     await renderApp("/emails");
-    await user.selectOptions(await screen.findByLabelText("Outcome"), "escalate");
+    await openFilters(user);
+    await user.selectOptions(screen.getByLabelText("Outcome"), "escalate");
 
     await vi.waitFor(() =>
       expect(messagesApi.$get).toHaveBeenLastCalledWith({
@@ -161,17 +218,223 @@ describe("processed emails routes", () => {
     );
   });
 
-  it("shows failed emails since an instant from the address, and how to see them all", async () => {
-    messagesApi.$get.mockImplementation(() => jsonResponse({ messages: [], nextCursor: null }));
+  it("loads the list again with the delivery state that the user chooses", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await openFilters(user);
+    await user.selectOptions(screen.getByLabelText("Delivery"), "failed");
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ deliveryState: "failed" }),
+      }),
+    );
+  });
+
+  it("filters by the time range and the senders in the address", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+
+    const range = "since=2026-11-20T00:00:00.000Z&until=2026-11-22T00:00:00.000Z";
+
+    await renderApp(
+      `/emails?${range}&sender=${encodeURIComponent('["@acme.com","Boss@Acme.com"]')}`,
+    );
+
+    expect(await screen.findByText("@acme.com")).toBeTruthy();
+    expect(screen.getByText("boss@acme.com")).toBeTruthy();
+    expect(messagesApi.$get).toHaveBeenCalledWith({
+      query: expect.objectContaining({
+        since: "2026-11-20T00:00:00.000Z",
+        until: "2026-11-22T00:00:00.000Z",
+        sender: ["@acme.com", "boss@acme.com"],
+      }),
+    });
+  });
+
+  it("drops a sender that is not an address or a domain, and an end before the start", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+
+    const range = "since=2026-11-22T00:00:00.000Z&until=2026-11-20T00:00:00.000Z";
+
+    await renderApp(`/emails?${range}&sender=${encodeURIComponent('["acme.com"]')}`);
+
+    expect(await screen.findByRole("link", { name: "Deadline" })).toBeTruthy();
+    expect(messagesApi.$get).toHaveBeenCalledWith({
+      query: expect.objectContaining({
+        since: "2026-11-22T00:00:00.000Z",
+        until: undefined,
+        sender: undefined,
+      }),
+    });
+  });
+
+  it("loads the list again with the time that the user enters", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await openFilters(user);
+    await user.type(screen.getByLabelText("Received from"), "2026-11-20T10:30");
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({
+          since: new Date("2026-11-20T10:30").toISOString(),
+        }),
+      }),
+    );
+  });
+
+  it("searches the senders, and filters by the domain that the user picks", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await user.type(await screen.findByRole("combobox", { name: "Sender" }), "@acme");
+    await vi.waitFor(() =>
+      expect(messagesApi.senders.$get).toHaveBeenCalledWith({ query: { q: "@acme" } }),
+    );
+    await user.click(await screen.findByRole("option", { name: /^@acme\.com/ }));
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ sender: ["@acme.com"] }),
+      }),
+    );
+  });
+
+  it("offers an address that the user types even when no mail came from it", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await user.type(await screen.findByRole("combobox", { name: "Sender" }), "new@other.io");
+    await user.click(await screen.findByRole("option", { name: "new@other.io" }));
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ sender: ["new@other.io"] }),
+      }),
+    );
+  });
+
+  it("clears every filter from the Filters panel", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails?status=drafted&outcome=answer");
+    await openFilters(user);
+
+    const panel = await screen.findByRole("dialog");
+
+    expect((within(panel).getByLabelText("Status") as HTMLSelectElement).value).toBe("drafted");
+
+    await user.click(within(panel).getByRole("button", { name: "Reset filters" }));
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: { limit: "25", cursor: undefined },
+      }),
+    );
+    expect((within(panel).getByLabelText("Status") as HTMLSelectElement).value).toBe("");
+  });
+
+  it("sets the failed filter from the Filters panel, and counts it", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails");
+    await openFilters(user);
+    await user.click(
+      within(await screen.findByRole("dialog")).getByLabelText("Failed emails only"),
+    );
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ failed: "true" }),
+      }),
+    );
+    expect(screen.getByRole("button", { name: /^Filters/, hidden: true }).textContent).toContain(
+      "1",
+    );
+  });
+
+  it("keeps the selected senders while the user types a search", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    messagesApi.senders.$get.mockImplementation(() => jsonResponse({ domains: [], addresses: [] }));
+    const user = userEvent.setup();
+    const sender = encodeURIComponent('["@acme.com","ana@example.org"]');
+
+    await renderApp(`/emails?sender=${sender}`);
+    await user.type(await screen.findByRole("combobox", { name: "Sender" }), "zzz");
+
+    expect(await screen.findByText(/No sender matches "zzz"/)).toBeTruthy();
+    expect(screen.getByText("@acme.com")).toBeTruthy();
+    expect(screen.getByText("ana@example.org")).toBeTruthy();
+  });
+
+  it("clears every filter at once", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+
+    await renderApp("/emails?status=drafted&outcome=answer");
+    await user.click(await screen.findByRole("link", { name: "Clear all filters" }));
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: { limit: "25", cursor: undefined },
+      }),
+    );
+    expect(screen.queryByRole("link", { name: "Clear all filters" })).toBeNull();
+  });
+
+  it("shows the filters from the address as chips, and removes one at a time", async () => {
+    messagesApi.$get.mockImplementation(() =>
+      jsonResponse({ messages: [summary], nextCursor: null }),
+    );
+    const user = userEvent.setup();
 
     await renderApp("/emails?failed=true&since=2026-11-20T00:00:00.000Z");
 
-    expect(await screen.findByText("No email matches these filters.")).toBeTruthy();
-    expect(screen.getByText(/Showing failed emails received since/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Show all emails" })).toBeTruthy();
+    const chips = await screen.findByRole("list", { name: "Active filters" });
+
+    expect(within(chips).getByText("Failed emails only")).toBeTruthy();
+    expect(within(chips).getByText(/Received from/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Filters/ }).textContent).toContain("2");
     expect(messagesApi.$get).toHaveBeenCalledWith({
       query: expect.objectContaining({ failed: "true", since: "2026-11-20T00:00:00.000Z" }),
     });
+
+    await user.click(screen.getByRole("button", { name: "Remove filter Failed emails only" }));
+
+    await vi.waitFor(() =>
+      expect(messagesApi.$get).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ failed: undefined, since: "2026-11-20T00:00:00.000Z" }),
+      }),
+    );
+    expect(screen.queryByText("Failed emails only")).toBeNull();
   });
 
   it("drops a malformed instant from the address and shows every email since a valid one", async () => {
@@ -182,7 +445,7 @@ describe("processed emails routes", () => {
     await renderApp("/emails?since=yesterday");
 
     expect(await screen.findByRole("link", { name: "(no subject)" })).toBeTruthy();
-    expect(screen.queryByText(/Showing/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
     expect(messagesApi.$get).toHaveBeenCalledWith({
       query: expect.objectContaining({ since: undefined }),
     });
@@ -196,7 +459,7 @@ describe("processed emails routes", () => {
     await renderApp("/emails?cursor=page-2&since=2026-11-20T00:00:00.000Z");
 
     expect(await screen.findByRole("link", { name: "Newest emails" })).toBeTruthy();
-    expect(screen.getByText(/Showing emails received since/)).toBeTruthy();
+    expect(screen.getByText(/Received from/)).toBeTruthy();
   });
 
   it("explains when the list cannot be loaded", async () => {

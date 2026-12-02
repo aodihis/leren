@@ -1,9 +1,30 @@
+import { deliveryStateEnum } from "@leren/db";
 import { MESSAGE_OUTCOMES, MESSAGE_STATUSES } from "@leren/mcp-definitions";
 import { z } from "zod";
 
 const MAX_PAGE_SIZE = 100;
 const MAX_RECIPIENTS = 50;
 const ADDRESS = z.string().trim().toLowerCase().min(3).max(320);
+const MAX_SENDER_ENTRIES = 20;
+
+/**
+ * One sender filter entry, written like an entry of a rule's sender allowlist: a full address, or
+ * `@domain` for every address of a domain. It is lowercased, and a value of any other shape is
+ * rejected.
+ */
+const SENDER_ENTRY = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(320)
+  .regex(/^(@[^@\s]+|[^@\s]+@[^@\s]+)$/, "Use an address or @domain");
+
+/** A query parameter that may be repeated, as a list. A single value is a list of one. */
+const repeatable = <Schema extends z.ZodType>(schema: Schema, max: number) =>
+  z.preprocess(
+    (value) => (value === undefined || Array.isArray(value) ? value : [value]),
+    z.array(schema).max(max),
+  );
 
 export type Cursor = { receivedAt: Date; id: string };
 
@@ -30,34 +51,49 @@ export function decodeCursor(value: string): Cursor | null {
 }
 
 /**
- * The filters and the page of the list route. `cursor` is the `nextCursor` of the previous page.
+ * The filters and the page of the list route. `since` is inclusive and `until` is exclusive.
+ * `sender` may be repeated, and a message matches when its sender matches any entry. `cursor` is
+ * the `nextCursor` of the previous page.
  */
-export const messageListQuerySchema = z.object({
-  status: z.enum(MESSAGE_STATUSES).optional(),
-  outcome: z.enum(MESSAGE_OUTCOMES).optional(),
-  failed: z.literal("true").optional(),
-  since: z.iso.datetime().pipe(z.coerce.date()).optional(),
-  channel: z.string().min(1).max(50).optional(),
-  channelAccountId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
-  cursor: z
-    .string()
-    .max(200)
-    .transform((value, context) => {
-      const cursor = decodeCursor(value);
+export const messageListQuerySchema = z
+  .object({
+    status: z.enum(MESSAGE_STATUSES).optional(),
+    outcome: z.enum(MESSAGE_OUTCOMES).optional(),
+    failed: z.literal("true").optional(),
+    since: z.iso.datetime().pipe(z.coerce.date()).optional(),
+    until: z.iso.datetime().pipe(z.coerce.date()).optional(),
+    sender: repeatable(SENDER_ENTRY, MAX_SENDER_ENTRIES).optional(),
+    deliveryState: z.enum(deliveryStateEnum.enumValues).optional(),
+    channel: z.string().min(1).max(50).optional(),
+    channelAccountId: z.uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+    cursor: z
+      .string()
+      .max(200)
+      .transform((value, context) => {
+        const cursor = decodeCursor(value);
 
-      if (!cursor) {
-        context.addIssue({ code: "custom", message: "Invalid cursor" });
+        if (!cursor) {
+          context.addIssue({ code: "custom", message: "Invalid cursor" });
 
-        return z.NEVER;
-      }
+          return z.NEVER;
+        }
 
-      return cursor;
-    })
-    .optional(),
-});
+        return cursor;
+      })
+      .optional(),
+  })
+  .refine(({ since, until }) => !since || !until || since < until, {
+    message: "since must be before until",
+    path: ["until"],
+  });
 
 export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
+
+/** The search of the sender suggestions. `q` is a part of an address or a domain. */
+export const senderSuggestionsQuerySchema = z.object({
+  q: z.string().trim().toLowerCase().max(100).default(""),
+});
 
 export const messageParamsSchema = z.object({ id: z.uuid() });
 

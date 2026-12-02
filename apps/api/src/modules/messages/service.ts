@@ -5,7 +5,7 @@ import { channelAccounts, messages, playbooks, replyDecisions } from "@leren/db"
 import type { Db } from "@leren/db";
 import { parseDeliveryError, truncate } from "@leren/inbox";
 import type { InboundEmail } from "@leren/inbox";
-import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { encodeCursor } from "./schema";
@@ -99,6 +99,31 @@ const MESSAGE_COLUMNS = {
   accountAddress: channelAccounts.label,
 };
 
+/** The sender address as `isSenderAllowed` compares it: trimmed and in lower case. */
+const NORMALIZED_SENDER = sql<string>`lower(trim(${messages.fromAddress}))`;
+
+/** Escapes the characters that `LIKE` treats as wildcards, so that a value matches only itself. */
+function escapeLike(value: string): string {
+  return value.replaceAll(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * The condition that a message's sender matches any of the entries. An entry that starts with `@`
+ * matches every address of that domain and any other entry matches one address, which is how
+ * `isSenderAllowed` reads the allowlist of a rule. Addresses are compared in lower case.
+ */
+function senderCondition(entries: readonly string[]) {
+  const from = NORMALIZED_SENDER;
+
+  return or(
+    ...entries.map((entry) =>
+      entry.startsWith("@")
+        ? sql`${from} like ${`%${escapeLike(entry)}`}`
+        : sql`${from} = ${entry}`,
+    ),
+  );
+}
+
 /**
  * Lists the user's message records, newest first, one page at a time. The query is scoped to
  * `userId`. One more row than the page size is read to learn whether a next page exists, and
@@ -109,7 +134,19 @@ export async function listMessages(
   userId: string,
   query: MessageListQuery,
 ): Promise<{ messages: MessageSummary[]; nextCursor: string | null }> {
-  const { status, outcome, failed, since, channel, channelAccountId, cursor, limit } = query;
+  const {
+    status,
+    outcome,
+    failed,
+    since,
+    until,
+    sender,
+    deliveryState,
+    channel,
+    channelAccountId,
+    cursor,
+    limit,
+  } = query;
 
   const rows = await db
     .select(MESSAGE_COLUMNS)
@@ -125,6 +162,9 @@ export async function listMessages(
           ? or(eq(messages.status, "failed"), eq(replyDecisions.deliveryState, "failed"))
           : undefined,
         since ? gte(messages.receivedAt, since) : undefined,
+        until ? lt(messages.receivedAt, until) : undefined,
+        sender?.length ? senderCondition(sender) : undefined,
+        deliveryState ? eq(replyDecisions.deliveryState, deliveryState) : undefined,
         channel ? eq(messages.channel, channel) : undefined,
         channelAccountId ? eq(messages.channelAccountId, channelAccountId) : undefined,
         cursor
@@ -145,6 +185,48 @@ export async function listMessages(
     messages: page.map((row) => toSummary(row.message, row.decision, row.accountAddress)),
     nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
   };
+}
+
+/** The most suggestions that one list of sender suggestions holds. */
+const SUGGESTION_LIMIT = 10;
+
+export type SenderSuggestions = {
+  addresses: { value: string; count: number }[];
+  domains: { value: string; count: number }[];
+};
+
+/**
+ * Suggests the senders of the user's messages that contain `search`, most frequent first: the
+ * addresses, and the domains as `@domain`. The leading `@` of a search is ignored, so a search for
+ * a domain finds both. An address without a domain is never suggested, as the filter rejects it.
+ */
+export async function suggestSenders(
+  db: Db,
+  userId: string,
+  search: string,
+): Promise<SenderSuggestions> {
+  const address = NORMALIZED_SENDER;
+  const domain = sql<string>`'@' || split_part(${NORMALIZED_SENDER}, '@', 2)`;
+  const pattern = `%${escapeLike(search.replace(/^@/, ""))}%`;
+
+  const top = (value: typeof address) =>
+    db
+      .select({ value, count: count() })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.userId, userId),
+          sql`${NORMALIZED_SENDER} like '%@_%'`,
+          ilike(value, pattern),
+        ),
+      )
+      .groupBy(value)
+      .orderBy(desc(count()), value)
+      .limit(SUGGESTION_LIMIT);
+
+  const [addresses, domains] = await Promise.all([top(address), top(domain)]);
+
+  return { addresses, domains };
 }
 
 /**
