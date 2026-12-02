@@ -56,7 +56,7 @@ export default defineHarnessConfig({
       contextWindow: 128_000,
       maxOutputTokens: 8_000,
       reasoningEfforts: ["minimal", "low", "medium", "high"],
-      defaultReasoningEffort: "medium",
+      defaultReasoningEffort: "low",
     },
     "gpt-6-luna-gateway": {
       provider: "openai",
