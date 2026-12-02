@@ -19,9 +19,8 @@ export default defineHarnessConfig({
       maxTokens: 4000,
     },
     replyTriage: {
-      model: "deepseek-fast",
+      model: "gpt-6-luna-gateway",
       prompt: "prompts/reply-triage.md",
-      reasoning: "low",
       maxTokens: 600,
     },
     replyJudge: {

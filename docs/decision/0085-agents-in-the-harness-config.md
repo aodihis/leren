@@ -20,6 +20,7 @@ The settings of an agent were in three places. Its prompt file was in `prompts`,
 ## Consequences
 
 - The model, prompt, reasoning effort and limit of an agent are changed in one place, and an eval measures the configuration that the product runs.
-- The assistant and triage run on `deepseek-fast`, which needs `DEEPSEEK_API_KEY`. A deployment that has only the gateway key loses them until the key is set.
+- The assistant runs on `deepseek-fast`, which needs `DEEPSEEK_API_KEY`. A deployment that has only the gateway key loses the assistant until the key is set.
+- Triage runs on `gpt-6-luna-gateway` without a reasoning effort. On `deepseek-fast` its confidence for a clear question about an unnamed role varied between 0.35 and 0.8, and on `gpt-6-luna-gateway` it stayed between 0.78 and 0.94.
 - A deployment can no longer select an agent's model with an environment variable. A different model for a run is a different config file, selected with `HARNESS_CONFIG`.
-- The values of decisions 0070 and 0084 are now set in the config and no longer in code. Triage and the assistant use `low`. The gateway ignores the reasoning level, so this does not change what they do.
+- The values of decisions 0070 and 0084 are now set in the config and no longer in code. The assistant uses `low`. The gateway ignores the reasoning level, so a gateway model needs no effort.
