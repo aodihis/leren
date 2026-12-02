@@ -13,7 +13,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { api } from "../../../modules/api/api-client";
-import { SENDER_ENTRY } from "./-filters";
+import { MAX_SENDER_ENTRIES, MAX_SENDER_LENGTH, SENDER_ENTRY } from "./-filters";
 
 const SUGGESTION_DELAY_MS = 250;
 
@@ -85,7 +85,7 @@ export function SenderFilter({ value, onChange }: SenderFilterProps) {
   const anchor = useComboboxAnchor();
   const search = query.trim().toLowerCase();
   const suggestions = useSenderSuggestions(useDebouncedValue(search, SUGGESTION_DELAY_MS));
-  const typed = SENDER_ENTRY.test(search) ? [search] : [];
+  const typed = search.length <= MAX_SENDER_LENGTH && SENDER_ENTRY.test(search) ? [search] : [];
   const shown = [...new Set([...(search ? [] : value), ...typed, ...suggestions])];
   const items = [...new Set([...value, ...shown])];
 
@@ -96,7 +96,7 @@ export function SenderFilter({ value, onChange }: SenderFilterProps) {
       filteredItems={shown}
       filter={null}
       value={[...value]}
-      onValueChange={onChange}
+      onValueChange={(next) => onChange(next.slice(0, MAX_SENDER_ENTRIES))}
       inputValue={query}
       onInputValueChange={setQuery}
     >

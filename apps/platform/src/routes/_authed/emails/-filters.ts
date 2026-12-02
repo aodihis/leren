@@ -30,6 +30,12 @@ export interface EmailsSearch {
 /** The filters without the page, which a change of filter starts again from the newest email. */
 export type EmailsFilters = Omit<EmailsSearch, "cursor">;
 
+/** The most sender entries that the API accepts in one request. */
+export const MAX_SENDER_ENTRIES = 20;
+
+/** The longest sender entry that the API accepts. */
+export const MAX_SENDER_LENGTH = 320;
+
 /** The shape of a sender entry that the API accepts: an address or `@domain`. */
 export const SENDER_ENTRY = /^(@[^@\s]+|[^@\s]+@[^@\s]+)$/;
 
@@ -76,10 +82,14 @@ function parseSenders(value: unknown): string[] | undefined {
   const entries = value.flatMap((entry: unknown) => {
     const normalized = typeof entry === "string" ? entry.trim().toLowerCase() : "";
 
-    return SENDER_ENTRY.test(normalized) ? [normalized] : [];
+    return normalized.length <= MAX_SENDER_LENGTH && SENDER_ENTRY.test(normalized)
+      ? [normalized]
+      : [];
   });
 
-  return entries.length > 0 ? [...new Set(entries)] : undefined;
+  const unique = [...new Set(entries)].slice(0, MAX_SENDER_ENTRIES);
+
+  return unique.length > 0 ? unique : undefined;
 }
 
 /**

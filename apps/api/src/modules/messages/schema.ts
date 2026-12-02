@@ -1,3 +1,4 @@
+import { deliveryStateEnum } from "@leren/db";
 import { MESSAGE_OUTCOMES, MESSAGE_STATUSES } from "@leren/mcp-definitions";
 import { z } from "zod";
 
@@ -5,7 +6,6 @@ const MAX_PAGE_SIZE = 100;
 const MAX_RECIPIENTS = 50;
 const ADDRESS = z.string().trim().toLowerCase().min(3).max(320);
 const MAX_SENDER_ENTRIES = 20;
-const DELIVERY_STATES = ["pending", "started", "completed", "failed"] as const;
 
 /**
  * One sender filter entry, written like an entry of a rule's sender allowlist: a full address, or
@@ -63,7 +63,7 @@ export const messageListQuerySchema = z
     since: z.iso.datetime().pipe(z.coerce.date()).optional(),
     until: z.iso.datetime().pipe(z.coerce.date()).optional(),
     sender: repeatable(SENDER_ENTRY, MAX_SENDER_ENTRIES).optional(),
-    deliveryState: z.enum(DELIVERY_STATES).optional(),
+    deliveryState: z.enum(deliveryStateEnum.enumValues).optional(),
     channel: z.string().min(1).max(50).optional(),
     channelAccountId: z.uuid().optional(),
     limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
