@@ -110,6 +110,9 @@ importers:
       '@leren/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@leren/mcp-definitions':
+        specifier: workspace:*
+        version: link:../../packages/mcp-definitions
       '@leren/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
@@ -418,6 +421,9 @@ importers:
       '@leren/evals':
         specifier: workspace:*
         version: link:../evals
+      '@leren/mcp-definitions':
+        specifier: workspace:*
+        version: link:../mcp-definitions
       '@leren/observability':
         specifier: workspace:*
         version: link:../observability
@@ -436,6 +442,10 @@ importers:
         version: 7.0.2
 
   packages/auto-reply:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -663,6 +673,22 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/mcp-definitions:
+    dependencies:
+      '@leren/auto-reply':
+        specifier: workspace:*
+        version: link:../auto-reply
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/mcp-server:
     dependencies:
       '@leren/auto-reply':
@@ -674,6 +700,9 @@ importers:
       '@leren/knowledge':
         specifier: workspace:*
         version: link:../knowledge
+      '@leren/mcp-definitions':
+        specifier: workspace:*
+        version: link:../mcp-definitions
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
@@ -781,6 +810,9 @@ importers:
       '@leren/knowledge':
         specifier: workspace:*
         version: link:../knowledge
+      '@leren/mcp-definitions':
+        specifier: workspace:*
+        version: link:../mcp-definitions
       '@leren/observability':
         specifier: workspace:*
         version: link:../observability

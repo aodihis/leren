@@ -2,6 +2,12 @@ import { MaxTurnsError, createTool } from "@anvia/core";
 import type { AnyTool, Message } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
 import { loadHarness } from "@leren/agents";
+import {
+  ARGUMENT_DESCRIPTIONS,
+  TOOL_DESCRIPTIONS,
+  listPlaybooksArgs,
+  searchPlaybooksArgs,
+} from "@leren/mcp-definitions";
 import { z } from "zod";
 import { generateReply } from "../../agents/drafter/agent";
 import { allowedTools } from "../../agents/drafter/utils/mcp";
@@ -69,9 +75,8 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
   return {
     search_playbooks: createTool({
       name: "search_playbooks",
-      description:
-        "Use it to find the playbooks that answer an incoming message, or to test whether the playbooks cover a message. It searches only the enabled playbooks that are valid now, and returns no matches when nothing is reliably close. Do not use it to find a playbook by its topic. Use list_playbooks for that.",
-      inputSchema: z.object({ query: z.string().min(1).max(2000) }),
+      description: TOOL_DESCRIPTIONS.search_playbooks,
+      inputSchema: searchPlaybooksArgs,
       handler: () => ({
         outcome: "ok",
         data:
@@ -85,14 +90,9 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
     }),
     get_playbook: createTool({
       name: "get_playbook",
-      description:
-        "Use it to read one playbook in full when you already have its id, such as before you change it. The id comes from a tool result or a playbook link. A topic is not an id, so use list_playbooks to find a playbook by its topic.",
+      description: TOOL_DESCRIPTIONS.get_playbook,
       inputSchema: z.object({
-        playbookId: z
-          .string()
-          .describe(
-            "The id of the playbook, copied from the id field of a tool result, such as list_playbooks or search_playbooks. A topic is not an id.",
-          ),
+        playbookId: z.string().describe(ARGUMENT_DESCRIPTIONS.playbookId),
       }),
       handler: ({ playbookId }) => {
         const item = playbooks.find((entry) => entry.id === playbookId);
@@ -106,37 +106,37 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
     }),
     list_playbooks: createTool({
       name: "list_playbooks",
-      description: "List the user's playbooks with their conditions.",
-      inputSchema: any,
+      description: TOOL_DESCRIPTIONS.list_playbooks,
+      inputSchema: listPlaybooksArgs,
       handler: () => ({ outcome: "ok", data: { playbooks: playbooks.map(toView) } }),
     }),
     describe_playbook_fields: createTool({
       name: "describe_playbook_fields",
-      description: "Describe every field of a playbook.",
+      description: TOOL_DESCRIPTIONS.describe_playbook_fields,
       inputSchema: any,
       handler: notCalled,
     }),
     list_messages: createTool({
       name: "list_messages",
-      description: "List the user's received emails.",
+      description: TOOL_DESCRIPTIONS.list_messages,
       inputSchema: any,
       handler: notCalled,
     }),
     get_message: createTool({
       name: "get_message",
-      description: "Get one received email of the user.",
+      description: TOOL_DESCRIPTIONS.get_message,
       inputSchema: any,
       handler: notCalled,
     }),
     create_playbook: createTool({
       name: "create_playbook",
-      description: "Create a playbook for the user.",
+      description: TOOL_DESCRIPTIONS.create_playbook,
       inputSchema: any,
       handler: () => ({ outcome: "ok" }),
     }),
     update_playbook: createTool({
       name: "update_playbook",
-      description: "Change an existing playbook of the user. Name only the fields to change.",
+      description: TOOL_DESCRIPTIONS.update_playbook,
       inputSchema: any,
       handler: () => ({ outcome: "ok" }),
     }),

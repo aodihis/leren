@@ -1,6 +1,12 @@
 import { getAutoReplyStatus } from "@leren/auto-reply";
 import { emailTemplates, playbooks, replyConditions } from "@leren/db";
 import type { Db } from "@leren/db";
+import {
+  TOOL_DESCRIPTIONS,
+  listPlaybooksArgs,
+  playbookIdArgs,
+  searchPlaybooksArgs,
+} from "@leren/mcp-definitions";
 import { isKnowledgeUsable, searchKnowledge } from "@leren/knowledge";
 import type { KnowledgeSearchDependencies, PlaybookRow } from "@leren/knowledge";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
@@ -183,39 +189,6 @@ async function findOwnedPlaybook(db: Db, userId: string, playbookId: string) {
   return playbook;
 }
 
-const playbookIdArgs = z.object({
-  playbookId: z
-    .uuid()
-    .describe(
-      "The id of the playbook, copied from the id field of a tool result, such as list_playbooks or search_playbooks. A topic is not an id.",
-    ),
-});
-
-const listPlaybooksArgs = z.object({
-  enabled: z
-    .boolean()
-    .optional()
-    .describe(
-      "true lists only the enabled playbooks and false only the disabled ones. Leave it out to list every playbook, such as when looking for a playbook by its topic.",
-    ),
-  usableOnly: z
-    .boolean()
-    .optional()
-    .describe(
-      "true lists only the playbooks that can be used in a reply now. Leave it out to also list the disabled and expired ones.",
-    ),
-});
-
-const searchPlaybooksArgs = z.object({
-  query: z
-    .string()
-    .min(1)
-    .max(2000)
-    .describe(
-      "The text of an incoming message, to test whether the enabled playbooks that are valid now cover it. It does not find a playbook by its topic or id.",
-    ),
-});
-
 type RunTool = (tool: string, body: () => Promise<ToolOutcome>) => Promise<CallToolResult>;
 
 /**
@@ -327,8 +300,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     server.registerTool(
       "list_playbooks",
       {
-        description:
-          "Use it to see which playbooks the user has: to answer a question about them, to find a playbook and its id by its topic, or to check for a duplicate before creating one. Without a filter it lists every playbook, also the disabled and expired ones. `usable` says whether a playbook can be used in a reply now.",
+        description: TOOL_DESCRIPTIONS.list_playbooks,
         inputSchema: listPlaybooksArgs,
       },
       (args) =>
@@ -386,8 +358,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     server.registerTool(
       "get_playbook",
       {
-        description:
-          "Use it to read one playbook in full when you already have its id, such as before you change it. The id comes from a tool result or a playbook link. A topic is not an id, so use list_playbooks to find a playbook by its topic.",
+        description: TOOL_DESCRIPTIONS.get_playbook,
         inputSchema: playbookIdArgs,
       },
       ({ playbookId }) =>
@@ -421,8 +392,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     server.registerTool(
       "list_email_templates",
       {
-        description:
-          "Use it to see the user's email templates, the frames that wrap the replies of a playbook, such as a logo and a footer. It gives each one's id and name. Use the id as emailTemplateId when a playbook should use that template. The user writes and edits templates on the profile page, not in the chat.",
+        description: TOOL_DESCRIPTIONS.list_email_templates,
       },
       () =>
         run("list_email_templates", async () => {
@@ -440,8 +410,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
       server.registerTool(
         "describe_playbook_fields",
         {
-          description:
-            "Use it before you add a playbook, to learn which fields are required and which have defaults, and when the user asks how to create a playbook or what a field means. It is the only source for the fields, so never describe them from memory.",
+          description: TOOL_DESCRIPTIONS.describe_playbook_fields,
         },
         () =>
           run("describe_playbook_fields", async () => ({
@@ -455,8 +424,7 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     server.registerTool(
       "search_playbooks",
       {
-        description:
-          "Use it to find the playbooks that answer an incoming message, or to test whether the playbooks cover a message. It searches only the enabled playbooks that are valid now, and returns no matches when nothing is reliably close. Do not use it to find a playbook by its topic. Use list_playbooks for that.",
+        description: TOOL_DESCRIPTIONS.search_playbooks,
         inputSchema: searchPlaybooksArgs,
       },
       ({ query }) =>

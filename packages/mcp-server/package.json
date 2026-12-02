@@ -15,6 +15,7 @@
     "@leren/auto-reply": "workspace:*",
     "@leren/db": "workspace:*",
     "@leren/knowledge": "workspace:*",
+    "@leren/mcp-definitions": "workspace:*",
     "@modelcontextprotocol/server": "^2.4.0",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.17",

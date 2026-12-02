@@ -21,6 +21,7 @@
     "@leren/embedder": "workspace:*",
     "@leren/evals": "workspace:*",
     "@leren/knowledge": "workspace:*",
+    "@leren/mcp-definitions": "workspace:*",
     "@leren/observability": "workspace:*",
     "@leren/vector-db": "workspace:*",
     "zod": "^4.6.7"

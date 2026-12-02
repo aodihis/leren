@@ -9,6 +9,7 @@ import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { createMcpEndpoint } from "@leren/mcp-server";
 import type { McpToolDependencies } from "@leren/mcp-server";
+import { PLAYBOOK_FIELD_GUIDE } from "@leren/mcp-definitions";
 
 import { fieldErrorsSchema, validationHook } from "./validation";
 import { NO_CONNECTORS, createConnectorsRouter } from "./modules/connectors/router";
@@ -32,7 +33,7 @@ import { createMessageMcpActions } from "./modules/messages/mcp-actions";
 import { createMcpRouter } from "./modules/mcp/router";
 import { NO_INBOX, createMessagesRouter } from "./modules/messages/router";
 import type { MessagesRouterDependencies } from "./modules/messages/router";
-import { PLAYBOOK_FIELD_GUIDE, createPlaybookMcpActions } from "./modules/playbooks/mcp-actions";
+import { createPlaybookMcpActions } from "./modules/playbooks/mcp-actions";
 import { createPlaybooksRouter } from "./modules/playbooks/router";
 
 const echoSchema = z.object({ message: z.string().min(1) });

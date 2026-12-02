@@ -20,3 +20,5 @@ export type {
 } from "./conditions";
 
 export { detectMention } from "./mention";
+
+export { emailConditionsSchema } from "./conditions-schema";

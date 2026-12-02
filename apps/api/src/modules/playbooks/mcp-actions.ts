@@ -1,10 +1,17 @@
 import type { Db } from "@leren/db";
 import type { McpWriteActions, McpWriteOutcome } from "@leren/mcp-server";
-import { z } from "zod";
+import {
+  CHANNEL_DEFAULTS,
+  PLAYBOOK_DEFAULTS,
+  TOOL_DESCRIPTIONS,
+  createPlaybookArgs,
+  updatePlaybookArgs,
+} from "@leren/mcp-definitions";
+import type { z } from "zod";
 
 import { NOTHING_TO_CHANGE, definedOnly, invalid } from "../../mcp-write";
 import { platformLink } from "../../platform-url";
-import { emailConditionsSchema, playbookSchema } from "./schema";
+import { playbookSchema } from "./schema";
 import type { ReplyConditionsInput } from "./schema";
 import {
   ChannelAccountRequiredError,
@@ -16,98 +23,6 @@ import {
   updatePlaybook,
 } from "./service";
 import type { ActiveAccount } from "./service";
-
-/**
- * The conditions of each channel that the web form starts from. A playbook that the assistant
- * creates has these unless the user chose otherwise.
- */
-const CHANNEL_DEFAULTS = {
-  email: {
-    channel: "email",
-    replyMode: "draft",
-    senderMode: "any",
-    senderAllowlist: [],
-    replyWhenCc: false,
-    replyWhenBcc: false,
-    requireSoleRecipient: false,
-    mentionOverrides: false,
-    mentionDetection: "alias",
-    mentionAliases: [],
-    threadMode: "both",
-    skipBulkMail: true,
-  },
-} as const satisfies Record<ReplyConditionsInput["channel"], ReplyConditionsInput>;
-
-/** The values of the playbook fields that a caller may leave out. */
-const PLAYBOOK_DEFAULTS = {
-  enabled: true,
-  instruction: "",
-  startsAt: null,
-  endsAt: null,
-} as const;
-
-const instant = z.iso.datetime({ offset: true });
-
-const emailConditionsPatch = emailConditionsSchema
-  .omit({ channelAccountId: true })
-  .extend({
-    replyMode: emailConditionsSchema.shape.replyMode
-      .removeDefault()
-      .optional()
-      .describe(
-        "What happens to a reply: `draft` creates a draft in the user's mailbox for the user to review and send, and `send` sends it at once without the user's approval. Set `send` only when the user asks for replies to be sent without review. Leave it out to keep the current mode, or `draft` for a new playbook.",
-      ),
-    channelAccountId: z
-      .uuid()
-      .optional()
-      .describe(
-        "The id of the connected account that the playbook answers on. A playbook that is on needs one. Leave it out to use the only account that the user has, and ask the user which one when there are several.",
-      ),
-  })
-  .partial()
-  .required({ channel: true });
-
-const playbookFields = z.object({
-  enabled: z.boolean().optional().describe("Whether the playbook is on. Defaults to true."),
-  topic: z.string().describe("The subject of the playbook, up to 200 characters."),
-  information: z
-    .string()
-    .describe(
-      "What the assistant knows about the subject, up to 5000 characters. Include whom to contact, if anyone.",
-    ),
-  timezone: z.string().describe("An IANA timezone name, such as Asia/Jakarta."),
-  instruction: z
-    .string()
-    .optional()
-    .describe(
-      "How to answer when this playbook is used, up to 2000 characters, such as a tone or what must not be said. It applies together with the default instruction of the user and wins where the two conflict. Leave it out or empty to use only the default.",
-    ),
-  startsAt: instant.nullable().optional().describe("When the playbook starts, or null for none."),
-  endsAt: instant.nullable().optional().describe("When the playbook ends, or null for none."),
-  conditions: z
-    .array(emailConditionsPatch)
-    .optional()
-    .describe(
-      "The reply conditions for each channel, such as who may be answered. Name the channel in each entry. Anything left out keeps its current or default value, and a channel that is not named is unchanged.",
-    ),
-  emailTemplateId: z
-    .uuid()
-    .nullable()
-    .optional()
-    .describe(
-      "The id of the email template that wraps the playbook's replies, copied from list_email_templates. A template name is not an id. null removes the template, and leaving it out keeps the current one, or none for a new playbook.",
-    ),
-});
-
-const createPlaybookArgs = playbookFields;
-
-const updatePlaybookArgs = playbookFields.partial().extend({
-  playbookId: z
-    .uuid()
-    .describe(
-      "The id of the playbook to change, copied from a tool result or a playbook link. A topic is not an id. Look it up with list_playbooks when you do not have it.",
-    ),
-});
 
 type ConditionsPatch = Partial<ReplyConditionsInput> & { channel: ReplyConditionsInput["channel"] };
 
@@ -227,82 +142,6 @@ function invalidMessage(message: string): McpWriteOutcome {
   return { status: "invalid", message };
 }
 
-type JsonProperty = {
-  type?: string;
-  enum?: unknown[];
-  items?: JsonProperty;
-  anyOf?: JsonProperty[];
-  description?: string;
-};
-
-type FieldGuideEntry = {
-  name: string;
-  type: string;
-  required: boolean;
-  default?: unknown;
-  description: string;
-};
-
-function describeType(property: JsonProperty): string {
-  if (property.enum) {
-    return property.enum.map(String).join(" | ");
-  }
-
-  if (property.anyOf) {
-    return property.anyOf.map(describeType).join(" or ");
-  }
-
-  return property.type === "array" && property.items
-    ? `list of ${describeType(property.items)}`
-    : (property.type ?? "any");
-}
-
-/**
- * Lists the fields of an object schema with their type, whether they are required, their default
- * and their description. It is read from the same schema that validates the tool input, so the
- * list cannot disagree with what the tool accepts.
- */
-function listFields(
-  schema: z.ZodObject,
-  defaults: Readonly<Record<string, unknown>> = {},
-): FieldGuideEntry[] {
-  const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as {
-    properties?: Record<string, JsonProperty>;
-    required?: string[];
-  };
-
-  return Object.entries(json.properties ?? {}).map(([name, property]) => {
-    const entry: FieldGuideEntry = {
-      name,
-      type: describeType(property),
-      required: json.required?.includes(name) ?? false,
-      description: property.description ?? "",
-    };
-
-    if (name in defaults && !entry.required) {
-      entry.default = defaults[name];
-    }
-
-    return entry;
-  });
-}
-
-/**
- * The guide that the assistant reads to learn which fields a playbook has and which of them it
- * must ask the user for. A field that is not required has a default, so the assistant never asks
- * for it unless the user wants to change it.
- */
-export const PLAYBOOK_FIELD_GUIDE = {
-  playbook: listFields(createPlaybookArgs, PLAYBOOK_DEFAULTS),
-  emailConditions: listFields(emailConditionsPatch, CHANNEL_DEFAULTS.email),
-  notes: [
-    "Ask only for the required fields. Every other field has a default.",
-    "A playbook without startsAt and endsAt is always active.",
-    "A playbook that is on needs a connected account, which is chosen automatically when the user has only one.",
-    "Each entry of conditions names its channel, and a field that it leaves out keeps its default.",
-  ],
-};
-
 /**
  * Converts the result of replacing a playbook.
  */
@@ -338,8 +177,7 @@ export function createPlaybookMcpActions(
 ): Pick<McpWriteActions, "createPlaybook" | "updatePlaybook"> {
   return {
     createPlaybook: {
-      description:
-        "Use it to save a new playbook, and only after the user has confirmed the exact content that you will save. Check list_playbooks first so that you do not create a duplicate. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
+      description: TOOL_DESCRIPTIONS.create_playbook,
       inputSchema: createPlaybookArgs,
       async run(userId, input: z.infer<typeof createPlaybookArgs>) {
         const { conditions, ...fields } = input;
@@ -383,8 +221,7 @@ export function createPlaybookMcpActions(
       },
     },
     updatePlaybook: {
-      description:
-        "Use it to change an existing playbook, and only after the user has confirmed the exact change. Name only the fields to change. The result has a `url` that links to the saved playbook. After it saves, answer in one line that says it was saved, names the topic as a Markdown link to that `url` and says whether the playbook is enabled, such as 'Saved: [Office hours](url). Enabled.' Do not repeat the saved values.",
+      description: TOOL_DESCRIPTIONS.update_playbook,
       inputSchema: updatePlaybookArgs,
       async run(userId, input: z.infer<typeof updatePlaybookArgs>) {
         const { playbookId, ...changes } = input;
