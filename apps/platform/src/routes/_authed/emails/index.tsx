@@ -1,72 +1,46 @@
 import {
+  Button,
+  Input,
+  NativeSelect,
+  NativeSelectOption,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  NativeSelect,
-  NativeSelectOption,
 } from "@leren/ui";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { api } from "../../../modules/api/api-client";
 import { formatTime } from "../../../modules/emails/format-time";
 import { EmailStatusBadge } from "../../../modules/emails/components/email-status-badge";
+import { DELIVERY_LABELS, OUTCOME_LABELS } from "../../../modules/emails/labels";
 import {
-  DELIVERY_LABELS,
-  OUTCOME_FILTERS,
-  OUTCOME_LABELS,
-  STATUS_FILTERS,
-  STATUS_LABELS,
-} from "../../../modules/emails/labels";
-import type { EmailSummary } from "../../../modules/emails/types";
+  SELECT_FILTERS,
+  fromLocalInput,
+  hasActiveFilters,
+  parseEmailsSearch,
+  toLocalInput,
+} from "./-filters";
+import { SenderFilter } from "./-sender-filter";
 
 const PAGE_SIZE = "25";
 
-interface EmailsSearch {
-  status?: EmailSummary["status"];
-  outcome?: NonNullable<EmailSummary["outcome"]>;
-  failed?: true;
-  since?: string;
-  cursor?: string;
-}
-
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
-
-/**
- * Returns `value` when it is an ISO instant that the API accepts and `undefined` otherwise, so a
- * malformed address is dropped instead of making the list fail.
- */
-function parseSince(value: unknown): string | undefined {
-  return typeof value === "string" && ISO_INSTANT.test(value) && !Number.isNaN(Date.parse(value))
-    ? value
-    : undefined;
-}
-
 export const Route = createFileRoute("/_authed/emails/")({
-  validateSearch: (search: Record<string, unknown>): EmailsSearch => ({
-    status: STATUS_FILTERS.find((status) => status === search.status),
-    outcome: OUTCOME_FILTERS.find((outcome) => outcome === search.outcome),
-    failed: search.failed === true || search.failed === "true" ? true : undefined,
-    since: parseSince(search.since),
-    cursor: typeof search.cursor === "string" && search.cursor ? search.cursor : undefined,
-  }),
-  loaderDeps: ({ search }) => ({
-    status: search.status,
-    outcome: search.outcome,
-    failed: search.failed,
-    since: search.since,
-    cursor: search.cursor,
-  }),
+  validateSearch: parseEmailsSearch,
+  loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const response = await api.api.messages.$get({
       query: {
         limit: PAGE_SIZE,
         status: deps.status,
         outcome: deps.outcome,
+        deliveryState: deps.deliveryState,
         failed: deps.failed ? "true" : undefined,
         since: deps.since,
+        until: deps.until,
+        sender: deps.sender,
         cursor: deps.cursor,
       },
     });
@@ -81,14 +55,14 @@ export const Route = createFileRoute("/_authed/emails/")({
 });
 
 /**
- * Lists what the assistant did with each email, newest first. The status filter and the page are in
- * the address, so a filtered view survives a reload and can be shared. The list is read-only
+ * Lists what the assistant did with each email, newest first. The filters and the page are in the
+ * address, so a filtered view survives a reload and can be shared. The list is read-only
  * (decision 0046).
  */
 function EmailsPage() {
   const { messages, nextCursor } = Route.useLoaderData();
-  const { status, outcome, failed, since, cursor } = Route.useSearch();
-  const filters = { status, outcome, failed, since };
+  const { cursor, ...filters } = Route.useSearch();
+  const { failed, since, until, sender } = filters;
   const navigate = useNavigate({ from: Route.fullPath });
 
   return (
@@ -99,49 +73,70 @@ function EmailsPage() {
           What the assistant did with each email it received.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm">
-          Status
-          <NativeSelect
-            value={status ?? ""}
+      <div className="flex flex-wrap items-end gap-4">
+        {SELECT_FILTERS.map((filter) => (
+          <label key={filter.key} className="flex flex-col gap-1 text-sm">
+            {filter.label}
+            <NativeSelect
+              value={filters[filter.key] ?? ""}
+              onChange={(event) =>
+                navigate({
+                  search: {
+                    ...filters,
+                    [filter.key]: filter.options.find(
+                      (option) => option.value === event.target.value,
+                    )?.value,
+                  },
+                })
+              }
+            >
+              <NativeSelectOption value="">All</NativeSelectOption>
+              {filter.options.map((option) => (
+                <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        ))}
+        <label className="flex flex-col gap-1 text-sm">
+          Received from
+          <Input
+            type="datetime-local"
+            step={1}
+            max={toLocalInput(until)}
+            value={toLocalInput(since)}
             onChange={(event) =>
-              navigate({
-                search: {
-                  ...filters,
-                  status: STATUS_FILTERS.find((value) => value === event.target.value),
-                },
-              })
+              navigate({ search: { ...filters, since: fromLocalInput(event.target.value) } })
             }
-          >
-            <NativeSelectOption value="">All</NativeSelectOption>
-            {STATUS_FILTERS.map((value) => (
-              <NativeSelectOption key={value} value={value}>
-                {STATUS_LABELS[value].label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          Outcome
-          <NativeSelect
-            value={outcome ?? ""}
+        <label className="flex flex-col gap-1 text-sm">
+          Received until
+          <Input
+            type="datetime-local"
+            step={1}
+            min={toLocalInput(since)}
+            value={toLocalInput(until)}
             onChange={(event) =>
-              navigate({
-                search: {
-                  ...filters,
-                  outcome: OUTCOME_FILTERS.find((value) => value === event.target.value),
-                },
-              })
+              navigate({ search: { ...filters, until: fromLocalInput(event.target.value) } })
             }
-          >
-            <NativeSelectOption value="">All</NativeSelectOption>
-            {OUTCOME_FILTERS.map((value) => (
-              <NativeSelectOption key={value} value={value}>
-                {OUTCOME_LABELS[value]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </label>
+        <div className="flex flex-col gap-1 text-sm">
+          Sender
+          <SenderFilter
+            value={sender ?? []}
+            onChange={(next) =>
+              navigate({ search: { ...filters, sender: next.length > 0 ? next : undefined } })
+            }
+          />
+        </div>
+        {hasActiveFilters(filters) && (
+          <Button asChild variant="ghost">
+            <Link to="/emails">Clear filters</Link>
+          </Button>
+        )}
       </div>
       {failed || since ? (
         <p className="flex flex-wrap items-center gap-3 text-body-sm text-ink-muted">
@@ -149,14 +144,18 @@ function EmailsPage() {
             Showing {failed ? "failed emails" : "emails"}
             {since ? ` received since ${formatTime(since)}` : ""}.
           </span>
-          <Link to="/emails" search={{ status, outcome }} className="underline">
+          <Link
+            to="/emails"
+            search={{ ...filters, failed: undefined, since: undefined }}
+            className="underline"
+          >
             Show all emails
           </Link>
         </p>
       ) : null}
       {messages.length === 0 ? (
         <p className="text-muted-foreground">
-          {status || outcome || failed || since
+          {hasActiveFilters(filters)
             ? "No email matches these filters."
             : "No email has been processed yet."}
         </p>
