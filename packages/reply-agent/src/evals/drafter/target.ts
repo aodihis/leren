@@ -1,20 +1,16 @@
 import { MaxTurnsError, createTool } from "@anvia/core";
 import type { AnyTool, Message } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
-import { loadHarness, resolveTaskModel } from "@leren/agents";
-import { z } from "zod";
+import { loadHarness } from "@leren/agents";
+import { TOOLS } from "@leren/mcp-definitions";
 import { generateReply } from "../../agents/drafter/agent";
 import { allowedTools } from "../../agents/drafter/utils/mcp";
 import { prepareEmail, wrapUntrusted } from "../../pipeline/guardrails";
 import { parseJsonOutput } from "../../pipeline/llm";
 import { collectPlaybooks, keepAllowed } from "../../pipeline/playbooks";
 import type { Playbook } from "../../pipeline/playbooks";
-import {
-  buildAnswerInstructions,
-  buildAnswerPrompt,
-  readReplyPrompts,
-} from "../../pipeline/prompts";
-import { MAX_OUTPUT_TOKENS, answerSchema } from "../../pipeline/types";
+import { buildAnswerInstructions, buildAnswerPrompt } from "../../pipeline/prompts";
+import { answerSchema } from "../../pipeline/types";
 import type { Answer, Category, Email } from "../../pipeline/types";
 import { observer } from "../observer";
 
@@ -68,14 +64,9 @@ const notCalled = () => {
  * controls what the drafter finds and the drafter must choose the right playbook.
  */
 function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyTool> {
-  const any = z.object({}).passthrough();
-
   return {
     search_playbooks: createTool({
-      name: "search_playbooks",
-      description:
-        "Use it to find the playbooks that answer an incoming message, or to test whether the playbooks cover a message. It searches only the enabled playbooks that are valid now, and returns no matches when nothing is reliably close. Do not use it to find a playbook by its topic. Use list_playbooks for that.",
-      inputSchema: z.object({ query: z.string().min(1).max(2000) }),
+      ...TOOLS.searchPlaybooks,
       handler: () => ({
         outcome: "ok",
         data:
@@ -88,16 +79,7 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
       }),
     }),
     get_playbook: createTool({
-      name: "get_playbook",
-      description:
-        "Use it to read one playbook in full when you already have its id, such as before you change it. The id comes from a tool result or a playbook link. A topic is not an id, so use list_playbooks to find a playbook by its topic.",
-      inputSchema: z.object({
-        playbookId: z
-          .string()
-          .describe(
-            "The id of the playbook, copied from the id field of a tool result, such as list_playbooks or search_playbooks. A topic is not an id.",
-          ),
-      }),
+      ...TOOLS.getPlaybook,
       handler: ({ playbookId }) => {
         const item = playbooks.find((entry) => entry.id === playbookId);
 
@@ -109,39 +91,27 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
       },
     }),
     list_playbooks: createTool({
-      name: "list_playbooks",
-      description: "List the user's playbooks with their conditions.",
-      inputSchema: any,
+      ...TOOLS.listPlaybooks,
       handler: () => ({ outcome: "ok", data: { playbooks: playbooks.map(toView) } }),
     }),
     describe_playbook_fields: createTool({
-      name: "describe_playbook_fields",
-      description: "Describe every field of a playbook.",
-      inputSchema: any,
+      ...TOOLS.describePlaybookFields,
       handler: notCalled,
     }),
     list_messages: createTool({
-      name: "list_messages",
-      description: "List the user's received emails.",
-      inputSchema: any,
+      ...TOOLS.listMessages,
       handler: notCalled,
     }),
     get_message: createTool({
-      name: "get_message",
-      description: "Get one received email of the user.",
-      inputSchema: any,
+      ...TOOLS.getMessage,
       handler: notCalled,
     }),
     create_playbook: createTool({
-      name: "create_playbook",
-      description: "Create a playbook for the user.",
-      inputSchema: any,
+      ...TOOLS.createPlaybook,
       handler: () => ({ outcome: "ok" }),
     }),
     update_playbook: createTool({
-      name: "update_playbook",
-      description: "Change an existing playbook of the user. Name only the fields to change.",
-      inputSchema: any,
+      ...TOOLS.updatePlaybook,
       handler: () => ({ outcome: "ok" }),
     }),
   };
@@ -162,9 +132,7 @@ function toolCallsOf(messages: readonly Message[]): ToolCall[] {
   });
 }
 
-const harness = await loadHarness();
-const drafter = harness.model(resolveTaskModel(harness.config, "reply").key);
-const prompts = await readReplyPrompts(harness);
+const drafter = (await loadHarness()).agent("reply");
 
 /**
  * Runs the drafter's first attempt, with its production prompt and model, against fake MCP tools
@@ -193,7 +161,7 @@ export const target: EvalTarget<DrafterInput, DrafterOutput> = async (
 
   try {
     const run = await generateReply({
-      instructions: buildAnswerInstructions(prompts.rules, input.replyInstructions),
+      instructions: buildAnswerInstructions(drafter.instructions, input.replyInstructions),
       prompt: buildAnswerPrompt({
         email: wrapUntrusted(prepareEmail(input.email)),
         category: input.category,
@@ -205,7 +173,7 @@ export const target: EvalTarget<DrafterInput, DrafterOutput> = async (
       model: drafter.model,
       observer,
       tools: offered.map(([, tool]) => tool),
-      maxTokens: MAX_OUTPUT_TOKENS.answer,
+      maxTokens: drafter.maxTokens,
       controls: drafter.controls,
       abortSignal: context?.signal,
     });

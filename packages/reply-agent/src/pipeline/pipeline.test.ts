@@ -1,7 +1,7 @@
 import { MaxTurnsError, createTool } from "@anvia/core";
 import type { Message } from "@anvia/core";
 import { REASONING_EFFORTS } from "@leren/agents";
-import type { Harness, ReasoningEffort } from "@leren/agents";
+import type { HarnessAgent, ReasoningEffort } from "@leren/agents";
 import { createFakeModel } from "@leren/agents/testing";
 import type { FakeModel, FakeStep } from "@leren/agents/testing";
 import { createNoopObserver } from "@leren/observability";
@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { ReplyRun, RunAgentOptions } from "../agents/drafter/agent";
 import type { Playbook } from "./playbooks";
+import type { ReplyAgents } from "./agents";
 import type { ReplyPipelineDeps } from "./stages";
 
 const { generateReply } = vi.hoisted(() => ({
@@ -105,42 +106,34 @@ interface Setup {
   readonly judge?: FakeStep[];
   /** The agent runs in order. An error is thrown by that run. */
   readonly runs?: (ReplyRun | Error)[];
-  /** The default reasoning effort of every model in the harness config. */
+  /** The reasoning effort of every agent but triage, which is configured with `low`. */
   readonly defaultEffort?: ReasoningEffort;
 }
 
 /**
- * A harness that serves the fake models by their keys. Every model declares every reasoning effort,
- * and is called with the effort that it is asked for or with the default of the setup.
+ * An agent that runs on a fake model, which declares every reasoning effort. `effort` is the
+ * reasoning effort that the agent is configured with, and `maxTokens` its output token limit.
  */
-function fakeHarness(
-  models: Readonly<Record<string, FakeModel>>,
-  defaultEffort: ReasoningEffort | undefined,
-): Pick<Harness, "model"> {
+function fakeAgent(
+  fake: FakeModel,
+  instructions: string,
+  effort: ReasoningEffort | undefined,
+  maxTokens: number | undefined,
+): HarnessAgent {
   return {
-    model: (key, reasoning) => {
-      const fake = models[key];
-
-      if (!fake) {
-        throw new Error(`Unknown model ${key}`);
-      }
-
-      const effort = reasoning ?? defaultEffort;
-
-      return {
-        model: {
-          ...fake,
-          controls: {
-            reasoningEffort: {
-              type: "select",
-              label: "Reasoning effort",
-              options: [...REASONING_EFFORTS],
-            },
-          },
+    model: {
+      ...fake,
+      controls: {
+        reasoningEffort: {
+          type: "select",
+          label: "Reasoning effort",
+          options: [...REASONING_EFFORTS],
         },
-        controls: effort === undefined ? undefined : { reasoningEffort: effort },
-      };
+      },
     },
+    controls: effort === undefined ? undefined : { reasoningEffort: effort },
+    instructions,
+    maxTokens,
   };
 }
 
@@ -161,16 +154,18 @@ function setup(options: Setup) {
     });
   }
 
+  const effort = options.defaultEffort;
+
+  const agents: ReplyAgents = {
+    reply: fakeAgent(models.draft, "Be brief.", effort, 4000),
+    replyTriage: fakeAgent(models.triage, "Triage.", "low", 600),
+    replyJudge: fakeAgent(models.judge, "Judge.", effort, undefined),
+    replyStyle: fakeAgent(models.draft, "Style.", effort, 3000),
+    replyStyleJudge: fakeAgent(models.judge, "Style judge.", effort, undefined),
+  };
+
   const deps: ReplyPipelineDeps = {
-    harness: fakeHarness(models, options.defaultEffort),
-    models: { triage: "triage", draft: "draft", judge: "judge" },
-    prompts: {
-      rules: "Be brief.",
-      triage: "Triage.",
-      judge: "Judge.",
-      style: "Style.",
-      styleJudge: "Style judge.",
-    },
+    agents,
     observer: createNoopObserver(),
   };
 
@@ -242,12 +237,12 @@ describe("runReplyPipeline", () => {
     ]);
   });
 
-  it("asks triage for the minimal effort and sends no effort to a model without a default", async () => {
+  it("asks triage for its configured effort and sends no effort when an agent has none", async () => {
     const { deps, models } = setup({});
 
     await runReplyPipeline(deps, input);
 
-    expect(models.triage.requests[0]?.controls).toEqual({ reasoningEffort: "minimal" });
+    expect(models.triage.requests[0]?.controls).toEqual({ reasoningEffort: "low" });
     expect(models.judge.requests[0]?.controls).toBeUndefined();
     expect(generateReply).toHaveBeenCalledWith(expect.objectContaining({ controls: undefined }));
   });
@@ -269,7 +264,7 @@ describe("runReplyPipeline", () => {
     expect(generateReply).toHaveBeenCalledWith(expect.objectContaining({ tools }));
   });
 
-  it("runs every stage but triage at the model's default effort", async () => {
+  it("runs every stage but triage at its configured effort", async () => {
     const { deps, models } = setup({
       style: [styledStep],
       judge: [passContent, passStyle],
@@ -280,7 +275,7 @@ describe("runReplyPipeline", () => {
 
     const medium = { reasoningEffort: "medium" };
 
-    expect(models.triage.requests[0]?.controls).toEqual({ reasoningEffort: "minimal" });
+    expect(models.triage.requests[0]?.controls).toEqual({ reasoningEffort: "low" });
     expect(generateReply).toHaveBeenCalledWith(expect.objectContaining({ controls: medium }));
     expect(models.draft.requests[0]?.controls).toEqual(medium);
     expect(models.judge.requests.map((request) => request.controls)).toEqual([medium, medium]);

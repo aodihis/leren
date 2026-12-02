@@ -9,7 +9,7 @@ import type {
   UserMessage,
 } from "@anvia/core";
 import { createAgent } from "@leren/agents";
-import type { CreateAgentOptions, McpOptions, ReasoningEffort } from "@leren/agents";
+import type { CreateAgentOptions, McpOptions } from "@leren/agents";
 import { tools } from "./tools";
 import { connectAssistantMcp, connectExternalMcpServers } from "./utils/mcp";
 import type { ExternalMcpServer } from "./utils/mcp";
@@ -17,12 +17,6 @@ import type { ExternalMcpServer } from "./utils/mcp";
 const AGENT_ID = "assistant";
 const MAX_TURNS = 75;
 const SKILLS_DIR = fileURLToPath(new URL("../skills", import.meta.url));
-
-/**
- * The reasoning effort that the Assistant Agent asks its model for. A model that does not list it
- * runs at its default effort from the harness config.
- */
-export const ASSISTANT_REASONING_EFFORT: ReasoningEffort = "minimal";
 
 /** Adds the user's timezone and the number of their playbooks to the instructions, when known. */
 function withUserContext(

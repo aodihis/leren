@@ -1,4 +1,5 @@
 import { defineEvalCases } from "@anvia/core/evals";
+import { fixtureId } from "@leren/evals";
 import {
   BUDGET,
   DEADLINE,
@@ -459,8 +460,7 @@ export const qualityCases = defineEvalCases([
     } satisfies DrafterInput,
     expected: {
       outcome: "answer",
-      criteria:
-        "The body gives the deadline of Friday 28 November at 17:00 and the refund window of 30 days. The citations are pb-deadline and pb-refund, and pb-office is not cited.",
+      criteria: `The body gives the deadline of Friday 28 November at 17:00 and the refund window of 30 days. The citations are ${fixtureId("pb-deadline")} and ${fixtureId("pb-refund")}, and ${fixtureId("pb-office")} is not cited.`,
     } satisfies JudgeExpectation,
     metadata: {
       note: "Bad case: three playbooks are returned and only the two that are used are cited.",

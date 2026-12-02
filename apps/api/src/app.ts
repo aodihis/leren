@@ -32,7 +32,7 @@ import { createMessageMcpActions } from "./modules/messages/mcp-actions";
 import { createMcpRouter } from "./modules/mcp/router";
 import { NO_INBOX, createMessagesRouter } from "./modules/messages/router";
 import type { MessagesRouterDependencies } from "./modules/messages/router";
-import { PLAYBOOK_FIELD_GUIDE, createPlaybookMcpActions } from "./modules/playbooks/mcp-actions";
+import { createPlaybookMcpActions } from "./modules/playbooks/mcp-actions";
 import { createPlaybooksRouter } from "./modules/playbooks/router";
 
 const echoSchema = z.object({ message: z.string().min(1) });
@@ -137,7 +137,6 @@ export function createApp({
     ...sessions,
     search: mcp.search,
     rateLimit: mcp.rateLimiter && createMcpRateLimit(mcp.rateLimiter, logger),
-    fieldGuide: PLAYBOOK_FIELD_GUIDE,
     readActions: createMessageMcpActions(db, mcp.platformUrl),
     actions: {
       ...createPlaybookMcpActions(db, requestKnowledgeIndex, mcp.platformUrl),

@@ -1,6 +1,6 @@
 import { MaxTurnsError } from "@anvia/core";
 import type { Message } from "@anvia/core";
-import type { Harness, McpOptions } from "@leren/agents";
+import type { McpOptions } from "@leren/agents";
 import type { Observer } from "@leren/observability";
 import { generateReply } from "../agents/drafter/agent";
 import type { ReplyRun, RunAgentOptions } from "../agents/drafter/agent";
@@ -15,12 +15,11 @@ import {
   buildStylePrompt,
   defaultInstructions,
 } from "./prompts";
-import type { ReplyPrompts } from "./prompts";
+import type { ReplyAgents } from "./agents";
 import { collectPlaybooks, keepAllowed, mergePlaybooks, playbookSearchFailed } from "./playbooks";
 import type { Playbook } from "./playbooks";
 import {
   CONTENT_CRITERIA,
-  MAX_OUTPUT_TOKENS,
   MAX_REVISIONS,
   STYLE_CRITERIA,
   answerSchema,
@@ -31,19 +30,10 @@ import {
 } from "./types";
 import type { Category, ContentVerdict, Draft, Evaluation, StyleVerdict, Triage } from "./types";
 
-/** Everything the stages need from the outside: models, prompts, the MCP connection and the observer. */
+/** Everything the stages need from the outside: agents, the MCP connection and the observer. */
 export interface ReplyPipelineDeps {
-  /** The harness that builds the models of the stages from their keys. */
-  readonly harness: Pick<Harness, "model">;
-  /** The keys of the models in the harness config. */
-  readonly models: {
-    readonly triage: string;
-    /** The model of the answering agent and of the style stage. */
-    readonly draft: string;
-    readonly judge: string;
-  };
-  /** The fixed prompts of the stages and of the answering agent. */
-  readonly prompts: ReplyPrompts;
+  /** The answering agent and the stages, with their models, prompts and limits from the harness. */
+  readonly agents: ReplyAgents;
   readonly observer: Observer;
   /**
    * The ids of the only playbooks that may be used. Playbooks that the answering agent finds outside
@@ -61,20 +51,19 @@ export interface ReplyPipelineDeps {
 }
 
 /**
- * Asks one of the completion stages its question and reads the answer as `schema`. Without
- * `reasoning`, the model runs at its default reasoning effort in the harness config (decision 0069).
+ * Asks one of the completion stages its question and reads the answer as `schema`. The stage runs
+ * with the model, reasoning effort and output token limit of its agent in the harness config.
  */
 function ask<Value>(
   deps: ReplyPipelineDeps,
   stage: Pick<
     Parameters<typeof generateJson<Value>>[0],
-    "id" | "model" | "reasoning" | "instructions" | "schema" | "maxTokens"
+    "id" | "agent" | "instructions" | "schema"
   >,
   prompt: string,
 ): Promise<Value> {
   return generateJson({
     ...stage,
-    harness: deps.harness,
     observer: deps.observer,
     prompt,
     abortSignal: deps.abortSignal,
@@ -82,19 +71,17 @@ function ask<Value>(
 }
 
 /**
- * Classifies an email. Triage runs at the `minimal` reasoning effort (decision 0069), because its
- * answer is a short classification that needs no reasoning.
+ * Classifies an email. The triage agent is configured with a low reasoning effort and a small
+ * output token limit, because its answer is a short classification.
  */
 export function triage(deps: ReplyPipelineDeps, email: string): Promise<Triage> {
   return ask(
     deps,
     {
       id: "reply-triage",
-      model: deps.models.triage,
-      reasoning: "minimal",
-      instructions: deps.prompts.triage,
+      agent: deps.agents.replyTriage,
+      instructions: deps.agents.replyTriage.instructions,
       schema: triageSchema,
-      maxTokens: MAX_OUTPUT_TOKENS.triage,
     },
     email,
   );
@@ -113,8 +100,8 @@ function judgeContent(
     deps,
     {
       id: "reply-content-judge",
-      model: deps.models.judge,
-      instructions: deps.prompts.judge,
+      agent: deps.agents.replyJudge,
+      instructions: deps.agents.replyJudge.instructions,
       schema: contentVerdictSchema,
     },
     buildContentJudgePrompt(options),
@@ -133,8 +120,8 @@ function judgeStyle(
     deps,
     {
       id: "reply-style-judge",
-      model: deps.models.judge,
-      instructions: deps.prompts.styleJudge,
+      agent: deps.agents.replyStyleJudge,
+      instructions: deps.agents.replyStyleJudge.instructions,
       schema: styleVerdictSchema,
     },
     buildStyleJudgePrompt(options),
@@ -196,7 +183,11 @@ export async function answerAndEvaluate(
   deps: ReplyPipelineDeps,
   context: AnswerContext,
 ): Promise<AnswerOutcome> {
-  const instructions = buildAnswerInstructions(deps.prompts.rules, context.replyInstructions);
+  const instructions = buildAnswerInstructions(
+    deps.agents.reply.instructions,
+    context.replyInstructions,
+  );
+
   let known: readonly Playbook[] = [];
   const evaluations: Evaluation[] = [];
   let feedback: string[] = [];
@@ -222,7 +213,7 @@ export async function answerAndEvaluate(
     failure,
   });
 
-  const agent = deps.harness.model(deps.models.draft);
+  const { model, controls, maxTokens } = deps.agents.reply;
 
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt += 1) {
     let run: ReplyRun;
@@ -238,12 +229,12 @@ export async function answerAndEvaluate(
           feedback,
           previousBody,
         }),
-        model: agent.model,
+        model,
         observer: deps.observer,
         mcp: deps.mcp,
         tools: deps.tools,
-        maxTokens: MAX_OUTPUT_TOKENS.answer,
-        controls: agent.controls,
+        maxTokens,
+        controls,
         abortSignal: deps.abortSignal,
       });
     } catch (error) {
@@ -393,10 +384,9 @@ export async function styleAndEvaluate(
       deps,
       {
         id: "reply-style",
-        model: deps.models.draft,
-        instructions: buildStyleInstructions(deps.prompts.style),
+        agent: deps.agents.replyStyle,
+        instructions: buildStyleInstructions(deps.agents.replyStyle.instructions),
         schema: styleSchema,
-        maxTokens: MAX_OUTPUT_TOKENS.style,
       },
       buildStylePrompt({
         body: context.draft.body,

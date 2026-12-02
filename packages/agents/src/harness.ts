@@ -4,8 +4,8 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REASONING_EFFORT_CONTROL_ID } from "@anvia/core";
 import type { CompletionModel } from "@anvia/core";
-import { resolveModel, resolveTaskModel } from "./config";
-import type { AgentName, HarnessConfig, ModelTask, ReasoningEffort } from "./config";
+import { resolveModel } from "./config";
+import type { AgentName, HarnessConfig, ReasoningEffort } from "./config";
 import { createModel } from "./model";
 
 const CONFIG_FILE = "harness.config.ts";
@@ -19,23 +19,20 @@ export interface Harness {
   readonly config: HarnessConfig;
   readonly rootDir: string;
   readonly pluginsDir: string;
-  readPrompt(agent: AgentName): Promise<string>;
-  /** Builds the model that `task` runs on, as selected by its environment variable. */
-  createModel(task: ModelTask): CompletionModel;
-  /** Builds the model that `task` runs on and the controls to call it with, as `model` does. */
-  taskModel(task: ModelTask, reasoning?: ReasoningEffort): HarnessModel;
-  /**
-   * Builds the model with the key `key` and the controls to call it with. It uses `reasoning` when
-   * the model lists it and the model's default effort otherwise, so a model is never asked for an
-   * effort it does not accept.
-   */
-  model(key: string, reasoning?: ReasoningEffort): HarnessModel;
+  /** Builds an agent of the config: its model, the controls to call it with, and its prompt. */
+  agent(name: AgentName): HarnessAgent;
 }
 
-/** A model of the harness and the control values to call it with. */
-export interface HarnessModel {
+/**
+ * An agent of the harness, ready to run. `controls` holds the reasoning effort of the agent, and
+ * is `undefined` for a model without reasoning efforts. `maxTokens` is `undefined` when the
+ * config sets no limit.
+ */
+export interface HarnessAgent {
   readonly model: CompletionModel;
   readonly controls: { readonly [REASONING_EFFORT_CONTROL_ID]: ReasoningEffort } | undefined;
+  readonly instructions: string;
+  readonly maxTokens: number | undefined;
 }
 
 /** Where to look for the config file, and which environment holds the API keys. */
@@ -74,10 +71,6 @@ export function findHarnessConfig(startDir: string): string | undefined {
  * middle of an agent run.
  */
 export function validateHarnessConfig(config: HarnessConfig): void {
-  if (!config.models[config.defaultModel]) {
-    throw new Error(`The default model "${config.defaultModel}" is not in the models list.`);
-  }
-
   for (const [name, model] of Object.entries(config.models)) {
     const effort = model.defaultReasoningEffort;
 
@@ -87,6 +80,26 @@ export function validateHarnessConfig(config: HarnessConfig): void {
 
     if (effort === undefined && model.reasoningEfforts.length > 0) {
       throw new Error(`"${name}" lists reasoning efforts but has no default reasoning effort.`);
+    }
+  }
+
+  if (!config.models[config.evalJudgeModel]) {
+    throw new Error(`The eval judge model "${config.evalJudgeModel}" is not in the models list.`);
+  }
+
+  for (const [name, agent] of Object.entries(config.agents)) {
+    const model = config.models[agent.model];
+
+    if (!model) {
+      throw new Error(
+        `The model "${agent.model}" of the agent "${name}" is not in the models list.`,
+      );
+    }
+
+    if (agent.reasoning !== undefined && !model.reasoningEfforts.includes(agent.reasoning)) {
+      throw new Error(
+        `The reasoning effort "${agent.reasoning}" of the agent "${name}" is not one of the efforts of "${agent.model}".`,
+      );
     }
   }
 }
@@ -122,51 +135,34 @@ export async function loadHarness(options: LoadHarnessOptions = {}): Promise<Har
 
   validateHarnessConfig(config);
 
-  /** The models that were built, by key and requested effort, so a model is built only once. */
-  const built = new Map<string, HarnessModel>();
+  const prompts = Object.fromEntries(
+    await Promise.all(
+      Object.entries(config.agents).map(
+        async ([name, agent]) =>
+          [name, await readFile(resolve(rootDir, agent.prompt), "utf8")] as const,
+      ),
+    ),
+  ) as Record<AgentName, string>;
 
-  const model = (key: string, reasoning?: ReasoningEffort): HarnessModel => {
-    const cacheKey = `${key}:${reasoning ?? ""}`;
-    const cached = built.get(cacheKey);
+  const agent = (name: AgentName): HarnessAgent => {
+    const definition = config.agents[name];
+    const { definition: model, apiKey } = resolveModel(config, definition.model, env);
+    const efforts = model.reasoningEfforts;
+    const effort = definition.reasoning ?? model.defaultReasoningEffort;
 
-    if (cached) {
-      return cached;
-    }
-
-    const { definition, apiKey } = resolveModel(config, key, env);
-    const efforts = definition.reasoningEfforts;
-
-    const effort =
-      reasoning !== undefined && efforts.includes(reasoning)
-        ? reasoning
-        : definition.defaultReasoningEffort;
-
-    const result = {
+    return {
       model: createModel({
         apiKey,
-        modelId: definition.modelId,
-        baseUrl: definition.baseUrl,
-        api: definition.api,
+        modelId: model.modelId,
+        baseUrl: model.baseUrl,
+        api: model.api,
         reasoningEfforts: efforts,
       }),
       controls: effort === undefined ? undefined : { [REASONING_EFFORT_CONTROL_ID]: effort },
+      instructions: prompts[name],
+      maxTokens: definition.maxTokens,
     };
-
-    built.set(cacheKey, result);
-
-    return result;
   };
 
-  const taskModel = (task: ModelTask, reasoning?: ReasoningEffort): HarnessModel =>
-    model(resolveTaskModel(config, task, env).key, reasoning);
-
-  return {
-    config,
-    rootDir,
-    pluginsDir: resolve(rootDir, config.pluginsDir),
-    readPrompt: (agent) => readFile(resolve(rootDir, config.prompts[agent]), "utf8"),
-    createModel: (task) => taskModel(task).model,
-    taskModel,
-    model,
-  };
+  return { config, rootDir, pluginsDir: resolve(rootDir, config.pluginsDir), agent };
 }

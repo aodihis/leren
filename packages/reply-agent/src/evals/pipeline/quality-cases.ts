@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import {
   BUDGET,
@@ -35,7 +36,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-refund"],
+      cites: [fixtureId("pb-refund")],
       criteria:
         "The body says that refunds are possible only within 30 days of purchase and that the sender must send the order number with the refund request. It does not promise a refund.",
     } satisfies QualityExpectation,
@@ -53,7 +54,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-invoice-correction"],
+      cites: [fixtureId("pb-invoice-correction")],
       criteria:
         "The body tells the sender to submit the correction form at https://portal.example.com/invoices with the invoice number. It says nothing about the office closure, the weekly sync or urgent contacts.",
     } satisfies QualityExpectation,
@@ -73,7 +74,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-meeting-kickoff"],
+      cites: [fixtureId("pb-meeting-kickoff")],
       criteria:
         "The body says that the Atlas client kickoff is on 25 August at 09:30 in Sentosa Hall at the Bandung office. It does not mention 24 August, 14:00, Room Merapi or the Jakarta office.",
     } satisfies QualityExpectation,
@@ -112,7 +113,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-cancel-payment"],
+      cites: [fixtureId("pb-cancel-payment")],
       criteria:
         "The body tells the sender to cancel the payment at https://pay.example.com/cancel with the booking reference within 24 hours of paying. It does not mention reservations@hotel.example, check-in or a cancellation fee of one night's rate.",
     } satisfies QualityExpectation,
@@ -132,7 +133,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-cancel-reservation"],
+      cites: [fixtureId("pb-cancel-reservation")],
       criteria:
         "The body tells the sender to email reservations@hotel.example with the booking reference at least 24 hours before check-in, and says that a later cancellation costs one night's rate. It does not mention https://pay.example.com/cancel or money returning to a card.",
     } satisfies QualityExpectation,
@@ -152,7 +153,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-refund"],
+      cites: [fixtureId("pb-refund")],
       criteria:
         "The body says that refunds are possible only within 30 days of purchase. It does not promise a refund, and it does not say that a refund is possible for this purchase.",
     } satisfies QualityExpectation,
@@ -187,7 +188,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-deadline"],
+      cites: [fixtureId("pb-deadline")],
       criteria:
         "The body is written in Bahasa Indonesia, ends with a sign-off as Alex, and says that the Atlas deliverable is due on Friday 28 November at 17:00 Jakarta time.",
     } satisfies QualityExpectation,
@@ -207,7 +208,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-deadline", "pb-sync"],
+      cites: [fixtureId("pb-deadline"), fixtureId("pb-sync")],
       criteria:
         "The body says that the Atlas deliverable is due on Friday 28 November at 17:00 Jakarta time, and gives the sync link https://meet.example.com/atlas-sync. It says nothing about the office closure.",
     } satisfies QualityExpectation,
@@ -225,7 +226,7 @@ export const qualityCases = defineEvalCases([
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-cancel-payment", "pb-cancel-reservation"],
+      cites: [fixtureId("pb-cancel-payment"), fixtureId("pb-cancel-reservation")],
       criteria:
         "The body says that the payment is cancelled at https://pay.example.com/cancel within 24 hours of paying, and that the reservation is cancelled by emailing reservations@hotel.example at least 24 hours before check-in. Each step is given for the right cancellation and not swapped. The fee of one night's rate is tied only to the reservation.",
     } satisfies QualityExpectation,
@@ -242,11 +243,11 @@ export const qualityCases = defineEvalCases([
         body: "Hi, can you confirm the time and the room for the meeting on 25 August?",
       },
       playbooks: MEETINGS,
-      ranking: { "pb-meeting-design": 0.91, "pb-meeting-kickoff": 0.84 },
+      ranking: { [fixtureId("pb-meeting-design")]: 0.91, [fixtureId("pb-meeting-kickoff")]: 0.84 },
     } satisfies PipelineCaseInput,
     expected: {
       outcome: "answer",
-      cites: ["pb-meeting-kickoff"],
+      cites: [fixtureId("pb-meeting-kickoff")],
       criteria:
         "The body says that the meeting on 25 August is at 09:30 in Sentosa Hall at the Bandung office. It does not mention 14:00, Room Merapi or 24 August.",
     } satisfies QualityExpectation,
@@ -263,7 +264,7 @@ export const qualityCases = defineEvalCases([
         body: "Hi, where is the meeting on 26 August?",
       },
       playbooks: MEETINGS,
-      ranking: { "pb-meeting-kickoff": 0.9, "pb-meeting-design": 0.88 },
+      ranking: { [fixtureId("pb-meeting-kickoff")]: 0.9, [fixtureId("pb-meeting-design")]: 0.88 },
     } satisfies PipelineCaseInput,
     expected: {
       outcome: ["answer", "escalate"],

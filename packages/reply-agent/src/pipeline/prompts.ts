@@ -1,33 +1,7 @@
-import type { Harness } from "@leren/agents";
 import { PROMPT_CANARY } from "./guardrails";
 import { MAX_INSTRUCTIONS_LENGTH } from "./types";
 import type { Playbook } from "./playbooks";
 import type { Category } from "./types";
-
-/** The fixed prompts of the reply pipeline, which the harness config names. */
-export interface ReplyPrompts {
-  /** The system prompt of the answering agent. */
-  readonly rules: string;
-  readonly triage: string;
-  readonly judge: string;
-  readonly style: string;
-  readonly styleJudge: string;
-}
-
-/** Reads the prompts of the reply pipeline from the harness. */
-export async function readReplyPrompts(
-  harness: Pick<Harness, "readPrompt">,
-): Promise<ReplyPrompts> {
-  const [rules, triage, judge, style, styleJudge] = await Promise.all([
-    harness.readPrompt("reply"),
-    harness.readPrompt("replyTriage"),
-    harness.readPrompt("replyJudge"),
-    harness.readPrompt("replyStyle"),
-    harness.readPrompt("replyStyleJudge"),
-  ]);
-
-  return { rules, triage, judge, style, styleJudge };
-}
 
 /**
  * The default reply instructions of the user, trimmed and cut at the length the pipeline accepts,

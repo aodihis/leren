@@ -14,11 +14,6 @@ const { VECTOR_STORE_URL: _unused, ...withoutStore } = validEnv;
 const loadWithTypo = () => loadConfig({ ...withoutStore, WORKER_ROLES: "listner" });
 
 describe("loadConfig", () => {
-  it("reads the reply model key as optional", () => {
-    expect(loadConfig(validEnv).REPLY_MODEL).toBeUndefined();
-    expect(loadConfig({ ...validEnv, REPLY_MODEL: "fast" }).REPLY_MODEL).toBe("fast");
-  });
-
   it("reads the MCP settings of the reply pipeline and requires a long secret", () => {
     const config = loadConfig(validEnv);
 

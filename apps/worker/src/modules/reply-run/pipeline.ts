@@ -6,10 +6,8 @@ import type { PipelineRunner } from "./service";
 
 /** What the pipeline runner needs from the process. It is built once and shared by every run. */
 export type PipelineRunnerOptions = {
-  harness: ReplyPipelineDeps["harness"];
-  models: ReplyPipelineDeps["models"];
-  /** The fixed prompts of the reply pipeline. */
-  prompts: ReplyPipelineDeps["prompts"];
+  /** The answering agent and the stages of the reply pipeline. */
+  agents: ReplyPipelineDeps["agents"];
   observer: Observer;
   /** The address of the MCP server of the API. */
   mcpUrl: string;
@@ -23,9 +21,7 @@ export function createPipelineRunner(options: PipelineRunnerOptions): PipelineRu
   return ({ input, allowedPlaybookIds, token, signal }) =>
     runReplyPipeline(
       {
-        harness: options.harness,
-        models: options.models,
-        prompts: options.prompts,
+        agents: options.agents,
         observer: options.observer,
         allowedPlaybookIds,
         mcp: { url: options.mcpUrl, token },

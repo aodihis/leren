@@ -1,17 +1,5 @@
+import { MESSAGE_OUTCOMES, MESSAGE_STATUSES } from "@leren/mcp-definitions";
 import { z } from "zod";
-
-export const MESSAGE_STATUSES = [
-  "received",
-  "not_applicable",
-  "queued",
-  "processing",
-  "drafted",
-  "sent",
-  "escalated",
-  "failed",
-] as const;
-
-export const MESSAGE_OUTCOMES = ["answer", "escalate", "ignore"] as const;
 
 const MAX_PAGE_SIZE = 100;
 const MAX_RECIPIENTS = 50;

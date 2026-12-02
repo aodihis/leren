@@ -1,8 +1,9 @@
 # 0070. The Assistant Agent runs at the minimal reasoning effort
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-28
 - Affects: packages/agents, packages/assistant-agent, apps/api
+- Superseded by: [0085](0085-agents-in-the-harness-config.md)
 
 ## Context
 

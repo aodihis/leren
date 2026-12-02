@@ -13,17 +13,6 @@ export const MAX_QUESTIONS = 5;
  */
 export const MAX_BODY_LENGTH = 3000;
 
-/**
- * The most tokens that each model call of a stage may write (decision 0066), per turn for the
- * answering agent. Reasoning counts against the limit, so the effort must leave room for the
- * answer. Judges have no limit, so reasoning cannot cut off a verdict (decision 0069).
- */
-export const MAX_OUTPUT_TOKENS = {
-  triage: 600,
-  answer: 4000,
-  style: 3000,
-} as const;
-
 /** The longest reply instructions, in characters, that the pipeline passes to the drafter. */
 export const MAX_INSTRUCTIONS_LENGTH = 2000;
 

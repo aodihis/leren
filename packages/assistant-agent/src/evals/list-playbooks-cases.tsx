@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import { playbook } from "./target";
 
@@ -11,19 +12,19 @@ export type ListExpectation = {
 };
 
 const OFFICE_HOURS = playbook({
-  id: "pb-hours",
+  id: fixtureId("pb-hours"),
   topic: "Office hours",
   information: "We are open Monday to Friday from 09:00 to 17:00.",
 });
 
 const REFUND = playbook({
-  id: "pb-refund",
+  id: fixtureId("pb-refund"),
   topic: "Refund policy",
   information: "Refunds are possible within 30 days of purchase.",
 });
 
 const SHIPPING = playbook({
-  id: "pb-shipping",
+  id: fixtureId("pb-shipping"),
   topic: "Shipping days",
   information: "We ship on Tuesdays and Thursdays.",
   enabled: false,

@@ -38,8 +38,8 @@ export interface EmbeddingModelDefinition {
 }
 
 /**
- * The prompts that the harness config names. `reply` is the system prompt of the answering agent,
- * and the others are the fixed instructions of the stages of the reply pipeline.
+ * The agents of the harness: the assistant, the answering agent of the reply pipeline, and the
+ * fixed stages of that pipeline.
  */
 export type AgentName =
   | "assistant"
@@ -50,71 +50,37 @@ export type AgentName =
   | "replyStyleJudge";
 
 /**
+ * One agent of the harness. `model` is a key of `models`, and `prompt` is the path of its system
+ * prompt file. `reasoning` must be an effort that the model lists. `maxTokens` limits each model
+ * call, reasoning included. Both default to the model's own values.
+ */
+export interface AgentDefinition {
+  readonly model: string;
+  readonly prompt: string;
+  readonly reasoning?: ReasoningEffort;
+  readonly maxTokens?: number;
+}
+
+/**
  * The single configuration file of the harness, `harness.config.ts` in the repository root. Paths
- * are relative to its directory. `defaultModel` must be a key of `models`, and
- * `defaultEmbeddingModel` must be a key of `embeddingModels`.
+ * are relative to its directory. The `model` of every agent and `evalJudgeModel`, the model that
+ * grades answers in evals, must be keys of `models`. `defaultEmbeddingModel` must be a key of
+ * `embeddingModels`.
  */
 export interface HarnessConfig {
-  readonly prompts: Readonly<Record<AgentName, string>>;
+  readonly agents: Readonly<Record<AgentName, AgentDefinition>>;
   readonly models: Readonly<Record<string, ModelDefinition>>;
-  readonly defaultModel: string;
+  readonly evalJudgeModel: string;
   readonly embeddingModels: Readonly<Record<string, EmbeddingModelDefinition>>;
   readonly defaultEmbeddingModel: string;
   readonly pluginsDir: string;
 }
 
-/** The tasks whose model is chosen by an environment variable. */
-export type ModelTask = "assistant" | "reply" | "replyTriage" | "replyJudge";
-
-/**
- * The environment variable that holds the harness model key for each task. An unset or empty
- * variable selects the model of the task's fallback task, if it has one, and otherwise
- * `defaultModel`.
- */
-export const MODEL_TASK_ENV: Readonly<Record<ModelTask, string>> = {
-  assistant: "ASSISTANT_MODEL",
-  reply: "REPLY_MODEL",
-  replyTriage: "REPLY_TRIAGE_MODEL",
-  replyJudge: "REPLY_JUDGE_MODEL",
-};
-
-/**
- * The task whose variable is read when a task's own variable is unset or empty. The triage and
- * judge steps of the reply pipeline follow the Reply Agent until they are given a model of their
- * own.
- */
-const FALLBACK_TASK: Readonly<Partial<Record<ModelTask, ModelTask>>> = {
-  replyTriage: "reply",
-  replyJudge: "reply",
-};
-
-/** A model chosen for a task, with the key it has in the config. */
+/** A model chosen from the config, with the key it has there. */
 export interface ResolvedModel {
   readonly key: string;
   readonly definition: ModelDefinition;
   readonly apiKey: string;
-}
-
-/**
- * Finds the model a task runs on and reads its API key. The task's environment variable names a key
- * of `config.models`. Throws an error when the key is unknown or the model's API key is not set, so
- * a misconfigured process fails before its first request.
- */
-export function resolveTaskModel(
-  config: HarnessConfig,
-  task: ModelTask,
-  env: NodeJS.ProcessEnv = process.env,
-): ResolvedModel {
-  const variable = MODEL_TASK_ENV[task];
-  const fallback = FALLBACK_TASK[task];
-  const fallbackVariable = fallback && MODEL_TASK_ENV[fallback];
-
-  const source =
-    !env[variable] && fallbackVariable && env[fallbackVariable] ? fallbackVariable : variable;
-
-  const key = env[source] || config.defaultModel;
-
-  return resolveModel(config, key, env, `${source}="${key}"`);
 }
 
 /**
@@ -156,7 +122,7 @@ export interface ResolvedEmbeddingModel {
 
 /**
  * Finds the embedding model named by `EMBEDDING_MODEL` and reads its API key. An unset or empty
- * variable selects `defaultEmbeddingModel`. The errors are the same as those of `resolveTaskModel`.
+ * variable selects `defaultEmbeddingModel`. The errors are the same as those of `resolveModel`.
  */
 export function resolveEmbeddingModel(
   config: HarnessConfig,

@@ -1,8 +1,9 @@
 # 0069. Every model call uses a reasoning effort from the harness config
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-28
 - Affects: packages/agents, packages/reply-agent, apps/worker, harness.config.ts
+- Superseded by: [0085](0085-agents-in-the-harness-config.md)
 
 ## Context
 

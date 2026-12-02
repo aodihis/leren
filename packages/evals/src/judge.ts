@@ -1,13 +1,11 @@
 import type { CompletionModel } from "@anvia/core";
 import { createModel, loadHarness } from "@leren/agents";
-
-/** The harness model keys that grade answers when `EVAL_JUDGE_MODEL` is not set, in order of preference. */
-const JUDGE_CANDIDATES = ["gpt-6-luna-gateway", "gpt-5-mini", "glm-5.3-gateway"];
+import type { AgentName } from "@leren/agents";
 
 /** Options of `getJudgeModel`. */
 export interface JudgeModelOptions {
-  /** Environment variables that select the models under evaluation. The judge differs from all of them. */
-  readonly agentModelEnvs: readonly string[];
+  /** The agents under evaluation. The judge differs from the models of all of them. */
+  readonly agents: readonly AgentName[];
 }
 
 /**
@@ -28,41 +26,21 @@ function withoutTemperature(model: CompletionModel): CompletionModel {
 }
 
 /**
- * Builds the model that grades answers. `EVAL_JUDGE_MODEL` names a model in `harness.config.ts`,
- * and otherwise the first preferred model with an API key is used. The judge must differ from the
- * models under evaluation, because a model is lenient toward its own mistakes.
+ * Builds the model that grades answers, which is `evalJudgeModel` in `harness.config.ts`. It must
+ * differ from the models under evaluation, because a model is lenient toward its own mistakes.
  */
 export async function getJudgeModel(options: JudgeModelOptions): Promise<CompletionModel> {
   const harness = await loadHarness();
+  const key = harness.config.evalJudgeModel;
+  const definition = harness.config.models[key];
 
-  const excluded = options.agentModelEnvs.map(
-    (name) => process.env[name] || harness.config.defaultModel,
-  );
-
-  const requested = process.env.EVAL_JUDGE_MODEL;
-
-  const usable = (key: string) => {
-    const definition = harness.config.models[key];
-
-    return (
-      definition !== undefined &&
-      !excluded.includes(key) &&
-      Boolean(process.env[definition.apiKeyEnv])
-    );
-  };
-
-  const key = requested || JUDGE_CANDIDATES.find(usable);
-  const definition = key ? harness.config.models[key] : undefined;
-
-  if (!key || !definition) {
-    const available = Object.keys(harness.config.models).join(", ");
-
-    throw new Error(`No judge model is available. Set EVAL_JUDGE_MODEL to one of: ${available}`);
+  if (!definition) {
+    throw new Error(`The eval judge model "${key}" is not in the models list.`);
   }
 
-  if (excluded.includes(key)) {
+  if (options.agents.some((name) => harness.config.agents[name].model === key)) {
     throw new Error(
-      `The judge model "${key}" is also a model under evaluation. Set EVAL_JUDGE_MODEL to another model.`,
+      `The judge model "${key}" is also a model under evaluation. Set evalJudgeModel to another model.`,
     );
   }
 

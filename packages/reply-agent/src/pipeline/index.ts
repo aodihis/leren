@@ -1,8 +1,8 @@
 export { createReplyPipeline, runReplyPipeline, runReplyPipelineTraced } from "./pipeline";
 
-export { readReplyPrompts } from "./prompts";
+export { loadReplyAgents } from "./agents";
 
-export type { ReplyPrompts } from "./prompts";
+export type { ReplyAgents } from "./agents";
 
 export type { ReplyPipelineDeps } from "./stages";
 

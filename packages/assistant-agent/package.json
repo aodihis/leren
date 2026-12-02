@@ -19,6 +19,7 @@
     "@anvia/mcp": "^1.2.7",
     "@leren/agents": "workspace:*",
     "@leren/evals": "workspace:*",
+    "@leren/mcp-definitions": "workspace:*",
     "@leren/observability": "workspace:*",
     "zod": "^4.6.7"
   },

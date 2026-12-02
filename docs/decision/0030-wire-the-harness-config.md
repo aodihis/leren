@@ -1,8 +1,9 @@
 # 0030. Load the harness config in the agent runtime
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-21
 - Affects: packages/agents, packages/assistant-agent, packages/reply-agent, harness.config.ts, prompts, .env.example
+- Superseded by: [0085](0085-agents-in-the-harness-config.md)
 
 ## Context
 

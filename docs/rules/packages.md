@@ -29,6 +29,7 @@ Applies to everything in `packages/`.
 | `@leren/rate-limit`      | Per-key rate limits on Redis   |
 | `@leren/chat-runs`       | Chat runs and streams on Redis |
 | `@leren/mcp-server`      | MCP server and sessions        |
+| `@leren/mcp-definitions` | MCP tool descriptions, schemas |
 | `@leren/logger`          | Library-agnostic logging       |
 | `@leren/email`           | Email sending over SMTP        |
 | `@leren/auto-reply`      | Period status and conditions   |

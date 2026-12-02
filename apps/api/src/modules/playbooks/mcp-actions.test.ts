@@ -1,10 +1,11 @@
 import { channelAccounts, emailTemplates, playbooks, replyConditions, users } from "@leren/db";
 import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
+import { PLAYBOOK_FIELD_GUIDE } from "@leren/mcp-definitions";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PLAYBOOK_FIELD_GUIDE, createPlaybookMcpActions } from "./mcp-actions";
+import { createPlaybookMcpActions } from "./mcp-actions";
 
 const MISSING_ID = "00000000-0000-4000-8000-000000000000";
 

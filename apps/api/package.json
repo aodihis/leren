@@ -32,6 +32,7 @@
     "@leren/inbox": "workspace:*",
     "@leren/knowledge": "workspace:*",
     "@leren/logger": "workspace:*",
+    "@leren/mcp-definitions": "workspace:*",
     "@leren/mcp-server": "workspace:*",
     "@leren/observability": "workspace:*",
     "@leren/queue": "workspace:*",

@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "runner:run": "tsx --env-file-if-exists=../../.env src/agents/drafter/runner.ts",
-    "evals": "tsx --env-file-if-exists=../../.env src/evals/index.ts"
+    "evals": "tsx --env-file-if-exists=../../.env src/evals/index.ts",
+    "try:triage": "tsx --env-file-if-exists=../../.env src/evals/try-triage.ts"
   },
   "dependencies": {
     "@anvia/core": "^1.21.0",
@@ -21,6 +22,7 @@
     "@leren/embedder": "workspace:*",
     "@leren/evals": "workspace:*",
     "@leren/knowledge": "workspace:*",
+    "@leren/mcp-definitions": "workspace:*",
     "@leren/observability": "workspace:*",
     "@leren/vector-db": "workspace:*",
     "zod": "^4.6.7"

@@ -1,5 +1,5 @@
 import { createAgent } from "@leren/agents";
-import type { Harness, ReasoningEffort } from "@leren/agents";
+import type { HarnessAgent } from "@leren/agents";
 import type { Observer } from "@leren/observability";
 import type { z } from "zod";
 
@@ -66,20 +66,13 @@ export class InvalidModelOutputError extends Error {
 export interface GenerateJsonOptions<Value> {
   /** The id that names the call in traces, such as `reply-triage`. */
   readonly id: string;
-  readonly harness: Pick<Harness, "model">;
   readonly observer: Observer;
-  /** The key of the model in the harness config. */
-  readonly model: string;
-  /**
-   * The reasoning effort of the call. The model's default effort in the config is used instead
-   * when it is not given or when the model does not list it.
-   */
-  readonly reasoning?: ReasoningEffort | undefined;
+  /** The agent whose model, controls and output token limit the call uses. */
+  readonly agent: Pick<HarnessAgent, "model" | "controls" | "maxTokens">;
+  /** The system prompt of the call, which is the prompt of the agent or built from it. */
   readonly instructions: string;
   readonly prompt: string;
   readonly schema: z.ZodType<Value>;
-  /** The most tokens that the model may write. Without it, the model's own limit applies. */
-  readonly maxTokens?: number | undefined;
   readonly abortSignal?: AbortSignal | undefined;
 }
 
@@ -90,14 +83,14 @@ export interface GenerateJsonOptions<Value> {
  * limit.
  */
 export async function generateJson<Value>(options: GenerateJsonOptions<Value>): Promise<Value> {
-  const { model, controls } = options.harness.model(options.model, options.reasoning);
+  const { model, controls, maxTokens } = options.agent;
 
   const agent = createAgent({
     id: options.id,
     model,
     instructions: options.instructions,
     maxTurns: 1,
-    maxTokens: options.maxTokens,
+    maxTokens,
     controls,
     observer: options.observer,
   });
@@ -113,7 +106,7 @@ export async function generateJson<Value>(options: GenerateJsonOptions<Value>): 
 
   if (response.finishReason === "length") {
     throw new InvalidModelOutputError(
-      `The answer was cut off at the limit of ${options.maxTokens ?? "the model's"} output tokens.`,
+      `The answer was cut off at the limit of ${maxTokens ?? "the model's"} output tokens.`,
     );
   }
 
