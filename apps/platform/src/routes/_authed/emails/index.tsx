@@ -1,8 +1,10 @@
 import {
   Button,
-  Input,
-  NativeSelect,
-  NativeSelectOption,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Table,
   TableBody,
   TableCell,
@@ -11,18 +13,20 @@ import {
   TableRow,
 } from "@leren/ui";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { XIcon } from "lucide-react";
 
 import { api } from "../../../modules/api/api-client";
 import { formatTime } from "../../../modules/emails/format-time";
 import { EmailStatusBadge } from "../../../modules/emails/components/email-status-badge";
 import { DELIVERY_LABELS, OUTCOME_LABELS } from "../../../modules/emails/labels";
 import {
-  SELECT_FILTERS,
-  fromLocalInput,
   hasActiveFilters,
+  listActiveFilters,
   parseEmailsSearch,
-  toLocalInput,
+  suggestWiderSearch,
 } from "./-filters";
+import type { EmailsFilters } from "./-filters";
+import { FiltersSheet } from "./-filters-sheet";
 import { SenderFilter } from "./-sender-filter";
 
 const PAGE_SIZE = "25";
@@ -54,6 +58,41 @@ export const Route = createFileRoute("/_authed/emails/")({
   component: EmailsPage,
 });
 
+interface NoEmailsProps {
+  filters: EmailsFilters;
+}
+
+/**
+ * Explains why the list is empty. Without a filter, no email has been processed yet. With filters,
+ * it gives a hint that fits them and offers to clear them. The chips above the list name the filters.
+ */
+function NoEmails({ filters }: NoEmailsProps) {
+  if (!hasActiveFilters(filters)) {
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyTitle>No email has been processed yet.</EmptyTitle>
+          <EmptyDescription>Emails appear here after the assistant receives them.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  return (
+    <Empty role="status" className="border">
+      <EmptyHeader>
+        <EmptyTitle>No email matches these filters.</EmptyTitle>
+        <EmptyDescription>{suggestWiderSearch(filters)}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild variant="outline">
+          <Link to="/emails">Show all emails</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
 /**
  * Lists what the assistant did with each email, newest first. The filters and the page are in the
  * address, so a filtered view survives a reload and can be shared. The list is read-only
@@ -62,8 +101,9 @@ export const Route = createFileRoute("/_authed/emails/")({
 function EmailsPage() {
   const { messages, nextCursor } = Route.useLoaderData();
   const { cursor, ...filters } = Route.useSearch();
-  const { failed, since, until, sender } = filters;
   const navigate = useNavigate({ from: Route.fullPath });
+  const activeFilters = listActiveFilters(filters);
+  const setFilters = (next: EmailsFilters) => navigate({ search: next });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -73,92 +113,42 @@ function EmailsPage() {
           What the assistant did with each email it received.
         </p>
       </div>
-      <div className="flex flex-wrap items-end gap-4">
-        {SELECT_FILTERS.map((filter) => (
-          <label key={filter.key} className="flex flex-col gap-1 text-sm">
-            {filter.label}
-            <NativeSelect
-              value={filters[filter.key] ?? ""}
-              onChange={(event) =>
-                navigate({
-                  search: {
-                    ...filters,
-                    [filter.key]: filter.options.find(
-                      (option) => option.value === event.target.value,
-                    )?.value,
-                  },
-                })
-              }
-            >
-              <NativeSelectOption value="">All</NativeSelectOption>
-              {filter.options.map((option) => (
-                <NativeSelectOption key={option.value} value={option.value}>
-                  {option.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-        ))}
-        <label className="flex flex-col gap-1 text-sm">
-          Received from
-          <Input
-            type="datetime-local"
-            step={1}
-            max={toLocalInput(until)}
-            value={toLocalInput(since)}
-            onChange={(event) =>
-              navigate({ search: { ...filters, since: fromLocalInput(event.target.value) } })
-            }
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Received until
-          <Input
-            type="datetime-local"
-            step={1}
-            min={toLocalInput(since)}
-            value={toLocalInput(until)}
-            onChange={(event) =>
-              navigate({ search: { ...filters, until: fromLocalInput(event.target.value) } })
-            }
-          />
-        </label>
-        <div className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-64 flex-1 flex-col gap-1 text-sm sm:max-w-md">
           Sender
           <SenderFilter
-            value={sender ?? []}
+            value={filters.sender ?? []}
             onChange={(next) =>
-              navigate({ search: { ...filters, sender: next.length > 0 ? next : undefined } })
+              setFilters({ ...filters, sender: next.length > 0 ? next : undefined })
             }
           />
         </div>
+        <FiltersSheet filters={filters} activeCount={activeFilters.length} onChange={setFilters} />
         {hasActiveFilters(filters) && (
           <Button asChild variant="ghost">
-            <Link to="/emails">Clear filters</Link>
+            <Link to="/emails">Clear all filters</Link>
           </Button>
         )}
       </div>
-      {failed || since ? (
-        <p className="flex flex-wrap items-center gap-3 text-body-sm text-ink-muted">
-          <span>
-            Showing {failed ? "failed emails" : "emails"}
-            {since ? ` received since ${formatTime(since)}` : ""}.
-          </span>
-          <Link
-            to="/emails"
-            search={{ ...filters, failed: undefined, since: undefined }}
-            className="underline"
-          >
-            Show all emails
-          </Link>
-        </p>
-      ) : null}
+      {activeFilters.length > 0 && (
+        <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+          {activeFilters.map((filter) => (
+            <li key={filter.label}>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`Remove filter ${filter.label}`}
+                onClick={() => setFilters(filter.remove)}
+              >
+                {filter.label}
+                <XIcon aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {messages.length === 0 ? (
-        <p className="text-muted-foreground">
-          {hasActiveFilters(filters)
-            ? "No email matches these filters."
-            : "No email has been processed yet."}
-        </p>
+        <NoEmails filters={filters} />
       ) : (
         <Table>
           <TableHeader>

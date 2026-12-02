@@ -6,6 +6,7 @@ import {
   STATUS_FILTERS,
   STATUS_LABELS,
 } from "../../../modules/emails/labels";
+import { formatTime } from "../../../modules/emails/format-time";
 import type { EmailSummary } from "../../../modules/emails/types";
 
 type DeliveryState = NonNullable<EmailSummary["deliveryState"]>;
@@ -122,4 +123,60 @@ export function fromLocalInput(value: string): string | undefined {
   const date = new Date(value);
 
   return value && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined;
+}
+
+/** An active filter as a label, with the filters that remain once the user removes it. */
+interface ActiveFilter {
+  label: string;
+  remove: EmailsFilters;
+}
+
+/**
+ * Lists the active filters other than the sender, which the sender field already shows as its own
+ * choices. Each entry names the filter in words, such as `Status: Sent`.
+ */
+export function listActiveFilters(filters: EmailsFilters): ActiveFilter[] {
+  const active: ActiveFilter[] = [];
+
+  const add = (label: string, key: keyof EmailsFilters) =>
+    active.push({ label, remove: { ...filters, [key]: undefined } });
+
+  for (const filter of SELECT_FILTERS) {
+    const option = filter.options.find((candidate) => candidate.value === filters[filter.key]);
+
+    if (option) {
+      add(`${filter.label}: ${option.label}`, filter.key);
+    }
+  }
+
+  if (filters.since) {
+    add(`Received from ${formatTime(filters.since)}`, "since");
+  }
+
+  if (filters.until) {
+    add(`Received until ${formatTime(filters.until)}`, "until");
+  }
+
+  if (filters.failed) {
+    add("Failed emails only", "failed");
+  }
+
+  return active;
+}
+
+/** Suggests how to widen a search that found nothing, for the filters that are set. */
+export function suggestWiderSearch(filters: EmailsFilters): string {
+  const hints: string[] = [];
+
+  if (filters.sender) {
+    hints.push(
+      "Check the spelling of the sender, or use @domain to match every address of a domain.",
+    );
+  }
+
+  if (filters.since || filters.until) {
+    hints.push("Try a wider time range.");
+  }
+
+  return hints.length > 0 ? hints.join(" ") : "Try removing a filter.";
 }

@@ -77,8 +77,8 @@ function useSenderSuggestions(search: string): string[] {
 
 /**
  * Chooses the senders to filter by. The user searches the senders of their mail, or types an
- * address or `@domain`, which is offered as soon as it has that shape. Several choices match any
- * of them.
+ * address or `@domain`, which is offered once it has that shape. Several choices match any of them.
+ * Selected senders stay known while the list shows only matches, so a selection survives typing.
  */
 export function SenderFilter({ value, onChange }: SenderFilterProps) {
   const [query, setQuery] = useState("");
@@ -86,19 +86,21 @@ export function SenderFilter({ value, onChange }: SenderFilterProps) {
   const search = query.trim().toLowerCase();
   const suggestions = useSenderSuggestions(useDebouncedValue(search, SUGGESTION_DELAY_MS));
   const typed = SENDER_ENTRY.test(search) ? [search] : [];
-  const items = [...new Set([...value, ...typed, ...suggestions])];
+  const shown = [...new Set([...(search ? [] : value), ...typed, ...suggestions])];
+  const items = [...new Set([...value, ...shown])];
 
   return (
     <Combobox
       multiple
       items={items}
+      filteredItems={shown}
       filter={null}
       value={[...value]}
       onValueChange={onChange}
       inputValue={query}
       onInputValueChange={setQuery}
     >
-      <ComboboxChips ref={anchor} className="min-w-64">
+      <ComboboxChips ref={anchor} className="w-full sm:min-w-64">
         <ComboboxValue>
           {(selected: string[]) => (
             <>
@@ -114,7 +116,11 @@ export function SenderFilter({ value, onChange }: SenderFilterProps) {
         </ComboboxValue>
       </ComboboxChips>
       <ComboboxContent anchor={anchor}>
-        <ComboboxEmpty>Type an address, or @domain for a whole domain.</ComboboxEmpty>
+        <ComboboxEmpty>
+          {search
+            ? `No sender matches "${search}". Type a full address, or @domain for a whole domain.`
+            : "No senders yet. Type an address, or @domain for a whole domain."}
+        </ComboboxEmpty>
         <ComboboxList>
           {(entry: string) => (
             <ComboboxItem key={entry} value={entry}>
