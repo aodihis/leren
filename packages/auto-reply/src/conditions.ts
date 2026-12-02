@@ -77,7 +77,7 @@ function normalize(address: string): string {
  * Reports whether `sender` is allowed by `allowlist`. An entry that starts with `@` matches every
  * address of that domain, and any other entry matches one address.
  */
-function isSenderAllowed(sender: string, allowlist: readonly string[]): boolean {
+export function isSenderAllowed(sender: string, allowlist: readonly string[]): boolean {
   const address = normalize(sender);
 
   return allowlist.map(normalize).some((entry) => {

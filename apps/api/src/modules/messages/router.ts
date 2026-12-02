@@ -6,8 +6,13 @@ import { validate } from "../../validation";
 import { requireUser } from "../auth/middleware";
 import type { AuthVariables } from "../auth/middleware";
 import type { Auth } from "../auth/service";
-import { messageListQuerySchema, messageParamsSchema, simulateEmailSchema } from "./schema";
-import { buildSimulatedEmail, getMessage, listMessages } from "./service";
+import {
+  messageListQuerySchema,
+  messageParamsSchema,
+  senderSuggestionsQuerySchema,
+  simulateEmailSchema,
+} from "./schema";
+import { buildSimulatedEmail, getMessage, listMessages, suggestSenders } from "./service";
 
 /**
  * What the router needs beyond the database. `recordEmail` records an email and publishes it to
@@ -45,6 +50,9 @@ export function createMessagesRouter({
     .use("/api/messages", requireUser(auth))
     .get("/api/messages", validate("query", messageListQuerySchema), async (c) => {
       return c.json(await listMessages(db, c.get("userId"), c.req.valid("query")), 200);
+    })
+    .get("/api/messages/senders", validate("query", senderSuggestionsQuerySchema), async (c) => {
+      return c.json(await suggestSenders(db, c.get("userId"), c.req.valid("query").q), 200);
     })
     .post(
       "/api/messages/simulate",

@@ -4,7 +4,7 @@ export { isTimezone } from "./timezone";
 
 export type { AutoReplyStatus, AutoReplyWindow } from "./status";
 
-export { evaluateEmailConditions } from "./conditions";
+export { evaluateEmailConditions, isSenderAllowed } from "./conditions";
 
 export type {
   EmailConditions,

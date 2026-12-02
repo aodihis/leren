@@ -1,3 +1,4 @@
+import { isSenderAllowed } from "@leren/auto-reply";
 import { channelAccounts, messages, playbooks, replyDecisions, users } from "@leren/db";
 import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
@@ -80,6 +81,7 @@ describe("messages API", () => {
     owner: { userId: string; accountId: string },
     subject: string,
     receivedAt: string,
+    fromAddress = "sender@example.com",
   ) => {
     const [row] = await database.db
       .insert(messages)
@@ -89,7 +91,7 @@ describe("messages API", () => {
         channel: "email",
         provider: "mailpit",
         providerMessageId: crypto.randomUUID(),
-        fromAddress: "sender@example.com",
+        fromAddress,
         subject,
         body: "b".repeat(1000),
         receivedAt: new Date(receivedAt),
@@ -247,6 +249,117 @@ describe("messages API", () => {
       "failed message",
     ]);
     expect((await get("/api/messages?failed=false", cookie)).status).toBe(400);
+  });
+
+  it("filters by sender the way a rule's allowlist reads its entries", async () => {
+    const cookie = await signIn("senders@example.com");
+    const owner = await addAccount("senders@example.com");
+
+    const senders = [
+      "Boss@Acme.com",
+      "dev@acme.com",
+      "x@evil-acme.com",
+      "a_b@other.org",
+      "axb@other.org",
+    ];
+
+    for (const [index, from] of senders.entries()) {
+      await addMessage(owner, from, `2026-11-2${index}T10:00:00Z`, from);
+    }
+
+    const entries = [
+      ["@acme.com"],
+      ["boss@acme.com"],
+      ["a_b@other.org"],
+      ["@acme.com", "a_b@other.org"],
+      ["@nobody.io"],
+    ];
+
+    for (const allowlist of entries) {
+      const query = allowlist.map((entry) => `sender=${encodeURIComponent(entry)}`).join("&");
+      const body = (await (await get(`/api/messages?${query}`, cookie)).json()) as ListResponse;
+
+      expect(body.messages.map((message) => message.subject).toSorted()).toEqual(
+        senders.filter((from) => isSenderAllowed(from, allowlist)).toSorted(),
+      );
+    }
+  });
+
+  it("rejects a sender entry that is neither an address nor a domain", async () => {
+    const cookie = await signIn("bad-sender@example.com");
+
+    expect((await get("/api/messages?sender=acme.com", cookie)).status).toBe(400);
+    expect((await get("/api/messages?sender=%40", cookie)).status).toBe(400);
+  });
+
+  it("filters by an end time that is exclusive and by the delivery state", async () => {
+    const cookie = await signIn("range@example.com");
+    const owner = await addAccount("range@example.com");
+
+    await addMessage(owner, "early", "2026-11-20T10:00:00Z");
+
+    const delivered = await addMessage(owner, "middle", "2026-11-21T10:00:00Z");
+
+    await addMessage(owner, "late", "2026-11-22T10:00:00Z");
+
+    await database.db.insert(replyDecisions).values({
+      messageId: delivered,
+      userId: owner.userId,
+      outcome: "answer",
+      deliveryMode: "draft",
+      deliveryState: "pending",
+    });
+
+    const range = "since=2026-11-21T00:00:00Z&until=2026-11-22T10:00:00Z";
+    const inRange = (await (await get(`/api/messages?${range}`, cookie)).json()) as ListResponse;
+
+    expect(inRange.messages.map((message) => message.subject)).toEqual(["middle"]);
+
+    const byState = (await (
+      await get("/api/messages?deliveryState=pending", cookie)
+    ).json()) as ListResponse;
+
+    expect(byState.messages.map((message) => message.subject)).toEqual(["middle"]);
+    expect((await get("/api/messages?deliveryState=nonsense", cookie)).status).toBe(400);
+    const backwards = "since=2026-11-22T00:00:00Z&until=2026-11-21T00:00:00Z";
+
+    expect((await get(`/api/messages?${backwards}`, cookie)).status).toBe(400);
+  });
+
+  it("suggests the user's senders and domains, most frequent first", async () => {
+    const cookie = await signIn("suggest-a@example.com");
+    const mine = await addAccount("suggest-a@example.com");
+
+    await signIn("suggest-b@example.com");
+
+    const theirs = await addAccount("suggest-b@example.com");
+
+    await addMessage(mine, "1", "2026-11-20T10:00:00Z", "a@acme.com");
+    await addMessage(mine, "2", "2026-11-21T10:00:00Z", "A@acme.com");
+    await addMessage(mine, "3", "2026-11-22T10:00:00Z", "b@acme.com");
+    await addMessage(mine, "4", "2026-11-23T10:00:00Z", "c@other.org");
+    await addMessage(theirs, "5", "2026-11-24T10:00:00Z", "secret@acme.com");
+    await addMessage(mine, "6", "2026-11-25T10:00:00Z", "MAILER-DAEMON");
+    await addMessage(mine, "7", "2026-11-26T10:00:00Z", " padded@other.org ");
+
+    const suggest = async (q: string) =>
+      (await (await get(`/api/messages/senders?q=${encodeURIComponent(q)}`, cookie)).json()) as {
+        addresses: { value: string; count: number }[];
+        domains: { value: string; count: number }[];
+      };
+
+    expect(await suggest("@acme")).toEqual({
+      addresses: [
+        { value: "a@acme.com", count: 2 },
+        { value: "b@acme.com", count: 1 },
+      ],
+      domains: [{ value: "@acme.com", count: 3 }],
+    });
+    expect((await suggest("")).domains).toEqual([
+      { value: "@acme.com", count: 3 },
+      { value: "@other.org", count: 2 },
+    ]);
+    expect((await suggest("100%")).addresses).toEqual([]);
   });
 
   it("rejects an invalid filter or cursor", async () => {
