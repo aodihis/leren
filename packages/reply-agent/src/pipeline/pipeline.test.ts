@@ -231,11 +231,11 @@ describe("runReplyPipeline", () => {
     expect(models.triage.requests[0]?.maxTokens).toBe(600);
     expect(generateReply).toHaveBeenCalledWith(
       expect.objectContaining({
-        maxTokens: 1500,
+        maxTokens: 4000,
         mcp: { url: "http://api.test/mcp", token: "t" },
       }),
     );
-    expect(models.draft.requests[0]?.maxTokens).toBe(1200);
+    expect(models.draft.requests[0]?.maxTokens).toBe(3000);
     expect(models.judge.requests.map((request) => request.maxTokens)).toEqual([
       undefined,
       undefined,

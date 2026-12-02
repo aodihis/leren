@@ -20,8 +20,8 @@ export const MAX_BODY_LENGTH = 3000;
  */
 export const MAX_OUTPUT_TOKENS = {
   triage: 600,
-  answer: 1500,
-  style: 1200,
+  answer: 4000,
+  style: 3000,
 } as const;
 
 /** The longest reply instructions, in characters, that the pipeline passes to the drafter. */
