@@ -1,13 +1,12 @@
 import { loadHarness } from "@leren/agents";
 import { createObserver } from "@leren/observability";
-import { ASSISTANT_REASONING_EFFORT, runAgent } from "./agent";
+import { runAgent } from "./agent";
 
 /**
  * Runs the Assistant Agent from the command line and prints its answer as it streams.
  *
  * Usage: `pnpm runner:assistant "your question"`. The prompt and model come from
- * `harness.config.ts`, where `ASSISTANT_MODEL` selects the model. It connects to the MCP server
- * only when `MCP_URL` and `MCP_TOKEN` are set.
+ * `harness.config.ts`. It connects to the MCP server only when `MCP_URL` and `MCP_TOKEN` are set.
  */
 async function main(): Promise<void> {
   const prompt = process.argv.slice(2).join(" ");
@@ -21,12 +20,12 @@ async function main(): Promise<void> {
   const harness = await loadHarness();
 
   const observer = createObserver();
-  const { model, controls } = harness.taskModel("assistant", ASSISTANT_REASONING_EFFORT);
+  const { model, controls, instructions } = harness.agent("assistant");
 
   try {
     const events = runAgent({
       messages: [{ role: "user", content: prompt }],
-      instructions: await harness.readPrompt("assistant"),
+      instructions,
       model,
       controls,
       observer,

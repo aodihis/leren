@@ -15,7 +15,6 @@ const configSchema = z
     REDIS_URL: z.string().min(1),
     SMTP_URL: z.string().min(1),
     EMAIL_FROM: z.string().min(1).default("Leren <no-reply@leren.local>"),
-    ASSISTANT_MODEL: z.string().optional(),
     PORT: z.coerce.number().int().positive().default(3000),
     NODE_ENV: z.string().optional(),
     ...channelProviderEnvShape,

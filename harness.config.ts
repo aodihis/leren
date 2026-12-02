@@ -3,39 +3,42 @@ import { defineHarnessConfig } from "@leren/agents";
 /**
  * The configuration of the agent harness.
  *
- * Each agent's system prompt is a markdown file, the models list what an agent can run on, and
- * every directory in `pluginsDir` that has a `manifest.json` registers additional tools.
+ * Each agent names the model it runs on, the markdown file of its system prompt, its reasoning effort
+ * and its output token limit. The models list what an agent can run on, and every directory in `pluginsDir` that has a `manifest.json` registers additional tools.
  */
 export default defineHarnessConfig({
-  prompts: {
-    assistant: "prompts/assistant.md",
-    reply: "prompts/reply.md",
-    replyTriage: "prompts/reply-triage.md",
-    replyJudge: "prompts/reply-judge.md",
-    replyStyle: "prompts/reply-style.md",
-    replyStyleJudge: "prompts/reply-style-judge.md",
+  agents: {
+    assistant: {
+      model: "deepseek-fast",
+      prompt: "prompts/assistant.md",
+      reasoning: "low",
+    },
+    reply: {
+      model: "deepseek-v4-flash-gateway",
+      prompt: "prompts/reply.md",
+      maxTokens: 4000,
+    },
+    replyTriage: {
+      model: "deepseek-fast",
+      prompt: "prompts/reply-triage.md",
+      reasoning: "low",
+      maxTokens: 600,
+    },
+    replyJudge: {
+      model: "gpt-6-luna-gateway",
+      prompt: "prompts/reply-judge.md",
+    },
+    replyStyle: {
+      model: "deepseek-v4-flash-gateway",
+      prompt: "prompts/reply-style.md",
+      maxTokens: 3000,
+    },
+    replyStyleJudge: {
+      model: "gpt-6-luna-gateway",
+      prompt: "prompts/reply-style-judge.md",
+    },
   },
   models: {
-    "gpt-5": {
-      provider: "openai",
-      modelId: "gpt-5",
-      apiKeyEnv: "OPENAI_API_KEY",
-      baseUrl: "https://api.openai.com/v1",
-      contextWindow: 400_000,
-      maxOutputTokens: 128_000,
-      reasoningEfforts: ["minimal", "low", "medium", "high"],
-      defaultReasoningEffort: "medium",
-    },
-    "gpt-5-mini": {
-      provider: "openai",
-      modelId: "gpt-5-mini",
-      apiKeyEnv: "OPENAI_API_KEY",
-      baseUrl: "https://api.openai.com/v1",
-      contextWindow: 400_000,
-      maxOutputTokens: 128_000,
-      reasoningEfforts: ["minimal", "low", "medium", "high"],
-      defaultReasoningEffort: "low",
-    },
     "deepseek-fast": {
       provider: "openai",
       modelId: "deepseek-flash",
@@ -301,7 +304,6 @@ export default defineHarnessConfig({
       defaultReasoningEffort: "low",
     },
   },
-  defaultModel: "deepseek-fast",
   embeddingModels: {
     "openrouter-embedding-small": {
       provider: "openai",
@@ -311,6 +313,7 @@ export default defineHarnessConfig({
       dimensions: 1536,
     },
   },
+  evalJudgeModel: "glm-5.3-gateway",
   defaultEmbeddingModel: "openrouter-embedding-small",
   pluginsDir: "plugins",
 });

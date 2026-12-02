@@ -1,13 +1,13 @@
 import { createTool } from "@anvia/core";
 import type { AnyTool } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
-import { loadHarness, resolveTaskModel } from "@leren/agents";
+import { loadHarness } from "@leren/agents";
 import { z } from "zod";
 import { allowedTools } from "../../agents/drafter/utils/mcp";
+import { loadReplyAgents } from "../../pipeline/agents";
 import { runReplyPipeline } from "../../pipeline/pipeline";
 import { keepAllowed } from "../../pipeline/playbooks";
 import type { Playbook } from "../../pipeline/playbooks";
-import { readReplyPrompts } from "../../pipeline/prompts";
 import type { Email, ReplyResult } from "../../pipeline/types";
 import { observer } from "../observer";
 
@@ -97,15 +97,7 @@ function createFakePlaybookTools(
   };
 }
 
-const harness = await loadHarness();
-
-const models = {
-  triage: resolveTaskModel(harness.config, "replyTriage").key,
-  draft: resolveTaskModel(harness.config, "reply").key,
-  judge: resolveTaskModel(harness.config, "replyJudge").key,
-};
-
-const prompts = await readReplyPrompts(harness);
+const agents = loadReplyAgents(await loadHarness());
 
 /**
  * Runs the whole reply pipeline, with the production prompts and models of every stage, against
@@ -123,9 +115,7 @@ export const target: EvalTarget<PipelineCaseInput, PipelineCaseOutput> = async (
 
   const result = await runReplyPipeline(
     {
-      harness,
-      models,
-      prompts,
+      agents,
       observer,
       allowedPlaybookIds: allowed,
       tools: Object.entries(createFakePlaybookTools(readable, input.ranking)).flatMap(

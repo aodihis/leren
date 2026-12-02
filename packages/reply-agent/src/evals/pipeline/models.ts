@@ -7,6 +7,6 @@ import { getJudgeModel as selectJudgeModel } from "@leren/evals";
  */
 export async function getJudgeModel(): Promise<CompletionModel> {
   return selectJudgeModel({
-    agentModelEnvs: ["REPLY_MODEL", "REPLY_TRIAGE_MODEL", "REPLY_JUDGE_MODEL"],
+    agents: ["reply", "replyTriage", "replyJudge", "replyStyle", "replyStyleJudge"],
   });
 }

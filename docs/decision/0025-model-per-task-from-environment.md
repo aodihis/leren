@@ -1,8 +1,9 @@
 # 0025. Model per task chosen by environment variable
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-21
 - Affects: harness.config.ts, packages/agents, .env.example
+- Superseded by: [0085](0085-agents-in-the-harness-config.md)
 
 ## Context
 

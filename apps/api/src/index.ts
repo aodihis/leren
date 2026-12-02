@@ -1,6 +1,5 @@
 import { serve } from "@hono/node-server";
 import { loadHarness, resolveEmbeddingModel } from "@leren/agents";
-import { ASSISTANT_REASONING_EFFORT } from "@leren/assistant-agent";
 import { createChannelProviders, parseEncryptionKey } from "@leren/channels";
 import { createConnectors } from "@leren/connectors";
 import { createDb } from "@leren/db";
@@ -99,13 +98,13 @@ function createSearchDependencies() {
 async function createAssistant() {
   try {
     const loaded = await loadHarness();
-    const { model, controls } = loaded.taskModel("assistant", ASSISTANT_REASONING_EFFORT);
+    const { model, controls, instructions } = loaded.agent("assistant");
 
     return createAgent({
       sessions: { db, secret: config.MCP_SESSION_SECRET },
       mcpUrl: `http://127.0.0.1:${config.PORT}/mcp`,
       logger,
-      instructions: await loaded.readPrompt("assistant"),
+      instructions,
       model,
       controls,
       observer,

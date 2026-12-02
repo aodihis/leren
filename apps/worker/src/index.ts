@@ -1,11 +1,11 @@
-import { loadHarness, resolveEmbeddingModel, resolveTaskModel } from "@leren/agents";
+import { loadHarness, resolveEmbeddingModel } from "@leren/agents";
 import { createChannelProviders, parseEncryptionKey } from "@leren/channels";
 import { createDb } from "@leren/db";
 import { EMAIL_DELIVER_QUEUE } from "@leren/inbox";
 import { createEmbedder } from "@leren/embedder";
 import { createObserver } from "@leren/observability";
 import { createRabbitMqQueue } from "@leren/queue";
-import { readReplyPrompts } from "@leren/reply-agent";
+import { loadReplyAgents } from "@leren/reply-agent";
 import { createVectorStore } from "@leren/vector-db";
 
 import harness from "../../../harness.config";
@@ -58,13 +58,7 @@ async function createReplyRun() {
         await queue.publish(EMAIL_DELIVER_QUEUE, message, { idempotencyKey: message.messageId });
       },
       runPipeline: createPipelineRunner({
-        harness: loaded,
-        models: {
-          triage: resolveTaskModel(loaded.config, "replyTriage").key,
-          draft: resolveTaskModel(loaded.config, "reply").key,
-          judge: resolveTaskModel(loaded.config, "replyJudge").key,
-        },
-        prompts: await readReplyPrompts(loaded),
+        agents: loadReplyAgents(loaded),
         observer,
         mcpUrl: config.MCP_URL,
       }),

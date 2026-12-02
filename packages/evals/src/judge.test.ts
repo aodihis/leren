@@ -17,25 +17,23 @@ const model = (modelId: string, apiKeyEnv: string) => ({
   api: "chat",
 });
 
-const config = {
-  defaultModel: "deepseek",
+/** A config whose eval judge model is `judge` and whose reply agent runs on `replyModel`. */
+const configFor = (judge: string, replyModel: string) => ({
+  evalJudgeModel: judge,
+  agents: { reply: { model: replyModel } },
   models: {
     deepseek: model("deepseek-chat", "DEEPSEEK_KEY"),
-    "gpt-6-luna-gateway": model("gpt-6-luna", "GATEWAY_KEY"),
-    "gpt-5-mini": model("gpt-5-mini", "OPENAI_KEY"),
+    glm: model("glm-5.3", "GATEWAY_KEY"),
   },
-};
+});
 
 describe("getJudgeModel", () => {
   const completion = vi.fn(async () => ({ text: "ok" }));
 
   beforeEach(() => {
     vi.unstubAllEnvs();
-    vi.stubEnv("EVAL_JUDGE_MODEL", "");
-    vi.stubEnv("REPLY_MODEL", "");
-    vi.stubEnv("GATEWAY_KEY", "");
-    vi.stubEnv("OPENAI_KEY", "");
-    mocks.loadHarness.mockResolvedValue({ config });
+    vi.stubEnv("GATEWAY_KEY", "g");
+    mocks.loadHarness.mockResolvedValue({ config: configFor("glm", "deepseek") });
     mocks.createModel.mockReturnValue({ provider: "openai", modelId: "judge", completion });
   });
 
@@ -43,36 +41,19 @@ describe("getJudgeModel", () => {
     vi.unstubAllEnvs();
   });
 
-  it("uses the first preferred model whose key is set and that is not under evaluation", async () => {
-    vi.stubEnv("REPLY_MODEL", "gpt-6-luna-gateway");
-    vi.stubEnv("GATEWAY_KEY", "g");
-    vi.stubEnv("OPENAI_KEY", "o");
-
-    await getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] });
+  it("builds the eval judge model of the config", async () => {
+    await getJudgeModel({ agents: ["reply"] });
 
     expect(mocks.createModel).toHaveBeenCalledExactlyOnceWith({
-      apiKey: "o",
-      modelId: "gpt-5-mini",
+      apiKey: "g",
+      modelId: "glm-5.3",
       baseUrl: "https://gateway.test/v1",
       api: "chat",
     });
   });
 
-  it("uses the model that EVAL_JUDGE_MODEL names", async () => {
-    vi.stubEnv("EVAL_JUDGE_MODEL", "gpt-6-luna-gateway");
-    vi.stubEnv("GATEWAY_KEY", "g");
-
-    await getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] });
-
-    expect(mocks.createModel).toHaveBeenCalledWith(
-      expect.objectContaining({ modelId: "gpt-6-luna" }),
-    );
-  });
-
   it("never sends a temperature to the judge", async () => {
-    vi.stubEnv("GATEWAY_KEY", "g");
-
-    const judge = await getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] });
+    const judge = await getJudgeModel({ agents: ["reply"] });
 
     await judge.completion({ prompt: "Grade", temperature: 0 } as never, {} as never);
 
@@ -82,26 +63,25 @@ describe("getJudgeModel", () => {
     );
   });
 
-  it("refuses to grade with a model under evaluation, which follows the default model when unset", async () => {
-    vi.stubEnv("EVAL_JUDGE_MODEL", "deepseek");
-    vi.stubEnv("DEEPSEEK_KEY", "d");
+  it("refuses to grade with a model under evaluation", async () => {
+    mocks.loadHarness.mockResolvedValue({ config: configFor("deepseek", "deepseek") });
 
-    await expect(getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] })).rejects.toThrow(
+    await expect(getJudgeModel({ agents: ["reply"] })).rejects.toThrow(
       'The judge model "deepseek" is also a model under evaluation',
     );
   });
 
-  it("names the models to choose from when none is usable", async () => {
-    await expect(getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] })).rejects.toThrow(
-      "Set EVAL_JUDGE_MODEL to one of: deepseek, gpt-6-luna-gateway, gpt-5-mini",
+  it("names the variable that the judge model needs", async () => {
+    vi.stubEnv("GATEWAY_KEY", "");
+
+    await expect(getJudgeModel({ agents: ["reply"] })).rejects.toThrow(
+      'The judge model "glm" needs GATEWAY_KEY to be set.',
     );
   });
 
-  it("names the variable that a requested judge model needs", async () => {
-    vi.stubEnv("EVAL_JUDGE_MODEL", "gpt-5-mini");
+  it("rejects a judge model that is not in the models list", async () => {
+    mocks.loadHarness.mockResolvedValue({ config: configFor("missing", "deepseek") });
 
-    await expect(getJudgeModel({ agentModelEnvs: ["REPLY_MODEL"] })).rejects.toThrow(
-      'The judge model "gpt-5-mini" needs OPENAI_KEY to be set.',
-    );
+    await expect(getJudgeModel({ agents: ["reply"] })).rejects.toThrow('"missing"');
   });
 });

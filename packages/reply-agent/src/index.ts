@@ -2,7 +2,7 @@ export { runAgent } from "./agents/drafter";
 
 export type { RunAgentOptions } from "./agents/drafter";
 
-export { createReplyPipeline, readReplyPrompts, runReplyPipeline } from "./pipeline";
+export { createReplyPipeline, loadReplyAgents, runReplyPipeline } from "./pipeline";
 
 export type {
   Category,
@@ -12,7 +12,7 @@ export type {
   Outcome,
   PipelineInput,
   ReplyPipelineDeps,
-  ReplyPrompts,
+  ReplyAgents,
   ReplyResult,
   Triage,
   Verdict,

@@ -112,10 +112,10 @@ describe("API entry point", () => {
     mocks.createAgent.mockReturnValue("assistant");
     mocks.parseEncryptionKey.mockReturnValue(Buffer.alloc(32));
     mocks.loadHarness.mockResolvedValue({
-      readPrompt: async () => "You are the assistant.",
-      taskModel: (task: string, reasoning: string) => ({
+      agent: (name: string) => ({
         model: {},
-        controls: { task, reasoning },
+        controls: { name },
+        instructions: "You are the assistant.",
       }),
     });
     mocks.resolveEmbeddingModel.mockReturnValue({
@@ -149,7 +149,8 @@ describe("API entry point", () => {
     expect(mocks.createAgent).toHaveBeenCalledWith(
       expect.objectContaining({
         mcpUrl: "http://127.0.0.1:3000/mcp",
-        controls: { task: "assistant", reasoning: "minimal" },
+        controls: { name: "assistant" },
+        instructions: "You are the assistant.",
       }),
     );
     expect(mocks.serve).toHaveBeenCalledWith(

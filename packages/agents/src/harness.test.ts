@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findHarnessConfig, loadHarness } from "./harness";
 
 const CONFIG = `export default {
-  prompts: {
-    assistant: "prompts/assistant.md",
-    reply: "prompts/reply.md",
-    replyTriage: "prompts/reply-triage.md",
-    replyJudge: "prompts/reply-judge.md",
-    replyStyle: "prompts/reply-style.md",
-    replyStyleJudge: "prompts/reply-style-judge.md",
+  agents: {
+    assistant: { model: "small", prompt: "prompts/assistant.md" },
+    reply: { model: "thinker", prompt: "prompts/reply.md", reasoning: "minimal", maxTokens: 50 },
+    replyTriage: { model: "thinker", prompt: "prompts/reply-triage.md" },
+    replyJudge: { model: "small", prompt: "prompts/reply-judge.md" },
+    replyStyle: { model: "small", prompt: "prompts/reply-style.md" },
+    replyStyleJudge: { model: "small", prompt: "prompts/reply-style-judge.md" },
   },
   models: {
     small: {
@@ -36,10 +36,19 @@ const CONFIG = `export default {
       defaultReasoningEffort: "low",
     },
   },
-  defaultModel: "small",
+  evalJudgeModel: "thinker",
   pluginsDir: "plugins",
 };
 `;
+
+const PROMPTS = [
+  "assistant",
+  "reply",
+  "reply-triage",
+  "reply-judge",
+  "reply-style",
+  "reply-style-judge",
+];
 
 const paths = { root: "" };
 
@@ -47,7 +56,11 @@ beforeEach(async () => {
   paths.root = await mkdtemp(join(tmpdir(), "harness-"));
   await mkdir(join(paths.root, "prompts"));
   await mkdir(join(paths.root, "nested", "deeper"), { recursive: true });
-  await writeFile(join(paths.root, "prompts", "reply.md"), "Reply prompt.");
+
+  for (const name of PROMPTS) {
+    await writeFile(join(paths.root, "prompts", `${name}.md`), `${name} prompt.`);
+  }
+
   await writeFile(join(paths.root, "harness.config.ts"), CONFIG);
 });
 
@@ -72,42 +85,70 @@ describe("loadHarness", () => {
 
     expect(harness.rootDir).toBe(paths.root);
     expect(harness.pluginsDir).toBe(join(paths.root, "plugins"));
-    expect(await harness.readPrompt("reply")).toBe("Reply prompt.");
-    expect(harness.createModel("reply")).toBeDefined();
+    expect(harness.agent("reply").instructions).toBe("reply prompt.");
+    expect(harness.agent("replyTriage").instructions).toBe("reply-triage prompt.");
   });
 
-  it("calls a model with the effort it is asked for when it lists it, and else with its default", async () => {
+  it("builds an agent with the effort and the token limit of its config", async () => {
     const harness = await loadHarness({ startDir: paths.root, env: { TEST_KEY: "key" } });
-    const minimal = harness.model("thinker", "minimal");
+    const reply = harness.agent("reply");
 
-    expect(minimal.model.controls?.reasoningEffort?.options).toEqual(["minimal", "low"]);
-    expect(minimal.controls).toEqual({ reasoningEffort: "minimal" });
-    expect(harness.model("thinker").controls).toEqual({ reasoningEffort: "low" });
-    expect(harness.model("thinker", "high").controls).toEqual({ reasoningEffort: "low" });
-    expect(harness.model("small", "minimal").controls).toBeUndefined();
-    expect(harness.model("thinker", "minimal")).toBe(minimal);
-    expect(() => harness.model("other")).toThrow('"other" is not a model in the harness');
+    expect(reply.model.controls?.reasoningEffort?.options).toEqual(["minimal", "low"]);
+    expect(reply.controls).toEqual({ reasoningEffort: "minimal" });
+    expect(reply.maxTokens).toBe(50);
   });
 
-  it("reports a missing API key and an unknown model", async () => {
-    const missingKey = await loadHarness({ startDir: paths.root, env: {} });
+  it("runs an agent without a configured effort at the default effort of its model", async () => {
+    const harness = await loadHarness({ startDir: paths.root, env: { TEST_KEY: "key" } });
 
-    const unknownModel = await loadHarness({
-      startDir: paths.root,
-      env: { TEST_KEY: "key", REPLY_MODEL: "other" },
-    });
-
-    expect(() => missingKey.createModel("reply")).toThrow("TEST_KEY is not set");
-    expect(() => unknownModel.createModel("reply")).toThrow('REPLY_MODEL="other"');
+    expect(harness.agent("replyTriage").controls).toEqual({ reasoningEffort: "low" });
+    expect(harness.agent("replyTriage").maxTokens).toBeUndefined();
+    expect(harness.agent("assistant").controls).toBeUndefined();
   });
 
-  it("rejects a default model that is not configured", async () => {
+  it("reports a missing API key when an agent is built", async () => {
+    const harness = await loadHarness({ startDir: paths.root, env: {} });
+
+    expect(() => harness.agent("reply")).toThrow("TEST_KEY is not set");
+  });
+
+  it("rejects an agent whose model is not configured", async () => {
     await writeFile(
       join(paths.root, "harness.config.ts"),
-      CONFIG.replace('defaultModel: "small"', 'defaultModel: "missing"'),
+      CONFIG.replace('reply: { model: "thinker"', 'reply: { model: "missing"'),
     );
 
-    await expect(loadHarness({ startDir: paths.root })).rejects.toThrow('"missing"');
+    await expect(loadHarness({ startDir: paths.root })).rejects.toThrow(
+      'The model "missing" of the agent "reply"',
+    );
+  });
+
+  it("rejects an agent whose reasoning effort its model does not list", async () => {
+    await writeFile(
+      join(paths.root, "harness.config.ts"),
+      CONFIG.replace('reasoning: "minimal"', 'reasoning: "high"'),
+    );
+
+    await expect(loadHarness({ startDir: paths.root })).rejects.toThrow(
+      'The reasoning effort "high" of the agent "reply"',
+    );
+  });
+
+  it("rejects an eval judge model that is not configured", async () => {
+    await writeFile(
+      join(paths.root, "harness.config.ts"),
+      CONFIG.replace('evalJudgeModel: "thinker"', 'evalJudgeModel: "missing"'),
+    );
+
+    await expect(loadHarness({ startDir: paths.root })).rejects.toThrow(
+      'The eval judge model "missing"',
+    );
+  });
+
+  it("rejects a prompt file that does not exist", async () => {
+    await rm(join(paths.root, "prompts", "reply-judge.md"));
+
+    await expect(loadHarness({ startDir: paths.root })).rejects.toThrow("reply-judge.md");
   });
 
   it("rejects a default reasoning effort the model does not support", async () => {

@@ -1,19 +1,17 @@
 export {
   EMBEDDING_MODEL_ENV,
-  MODEL_TASK_ENV,
   REASONING_EFFORTS,
   defineHarnessConfig,
   resolveEmbeddingModel,
-  resolveTaskModel,
 } from "./config";
 
 export type {
+  AgentDefinition,
   AgentName,
   EmbeddingModelDefinition,
   HarnessConfig,
   ModelApi,
   ModelDefinition,
-  ModelTask,
   ReasoningEffort,
   ResolvedEmbeddingModel,
   ResolvedModel,
@@ -29,7 +27,7 @@ export type { McpConnection, McpConnectionOptions, McpOptions } from "./mcp";
 
 export { findHarnessConfig, loadHarness, validateHarnessConfig } from "./harness";
 
-export type { Harness, HarnessModel, LoadHarnessOptions } from "./harness";
+export type { Harness, HarnessAgent, LoadHarnessOptions } from "./harness";
 
 export { createModel } from "./model";
 

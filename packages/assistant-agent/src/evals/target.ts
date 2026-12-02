@@ -4,7 +4,7 @@ import type { EvalTarget } from "@anvia/core/evals";
 import { createObserver } from "@leren/observability";
 import { z } from "zod";
 import { createAssistantAgent } from "../agent";
-import { getAgentModel, getInstructions } from "./models";
+import { getAgent } from "./models";
 
 /** The moment that every eval treats as now, so that periods have a fixed status. */
 const NOW = new Date("2026-11-22T10:00:00.000Z");
@@ -568,8 +568,7 @@ function toolCallsOf(messages: readonly Message[]): ToolCall[] {
   });
 }
 
-const { model, controls } = await getAgentModel();
-const instructions = await getInstructions();
+const { model, controls, instructions } = await getAgent();
 const observer = createObserver();
 
 /** Where eval results are recorded. It is empty when no tracing backend is configured. */

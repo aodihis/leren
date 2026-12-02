@@ -35,7 +35,6 @@ vi.mock("../../../harness.config", () => ({ default: {} }));
 
 vi.mock("@leren/agents", () => ({
   loadHarness: mocks.loadHarness,
-  resolveTaskModel: () => ({ key: "model" }),
   resolveEmbeddingModel: () => ({
     apiKey: "key",
     definition: { baseUrl: "https://embed.test", modelId: "embed", dimensions: 8 },
@@ -57,7 +56,7 @@ vi.mock("@leren/observability", () => ({ createObserver: () => mocks.observer })
 
 vi.mock("@leren/queue", () => ({ createRabbitMqQueue: mocks.createRabbitMqQueue }));
 
-vi.mock("@leren/reply-agent", () => ({ readReplyPrompts: async () => ({}) }));
+vi.mock("@leren/reply-agent", () => ({ loadReplyAgents: () => ({}) }));
 
 vi.mock("@leren/vector-db", () => ({ createVectorStore: () => ({}) }));
 

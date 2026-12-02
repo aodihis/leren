@@ -5,8 +5,8 @@ import { runAgent } from "./agent";
 /**
  * Runs the Reply Agent from the command line on one email text and prints the answer.
  *
- * Usage: `pnpm runner:reply "email text"`. The prompt and model come from `harness.config.ts`,
- * where `REPLY_MODEL` selects the model. It connects to the MCP server only when `MCP_URL` and
+ * Usage: `pnpm runner:reply "email text"`. The prompt and model come from `harness.config.ts`.
+ * It connects to the MCP server only when `MCP_URL` and
  * `MCP_TOKEN` are set.
  */
 async function main(): Promise<void> {
@@ -18,15 +18,17 @@ async function main(): Promise<void> {
     throw new Error('Usage: pnpm runner:reply "email text"');
   }
 
-  const harness = await loadHarness();
+  const { instructions, model, controls, maxTokens } = (await loadHarness()).agent("reply");
 
   const observer = createObserver();
 
   try {
     const answer = await runAgent({
       prompt,
-      instructions: await harness.readPrompt("reply"),
-      model: harness.createModel("reply"),
+      instructions,
+      model,
+      controls,
+      maxTokens,
       observer,
       mcp: url && token ? { url, token } : undefined,
     });

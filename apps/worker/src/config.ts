@@ -37,7 +37,6 @@ function createConfigSchema(roles: ReadonlySet<WorkerRole>) {
 
           return parsed.roles;
         }),
-      REPLY_MODEL: z.string().optional(),
       MCP_SESSION_SECRET: emptyAsUnset(z.string().min(32).optional()),
       MCP_URL: z
         .string()

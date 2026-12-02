@@ -1,7 +1,7 @@
 import { MaxTurnsError, createTool } from "@anvia/core";
 import type { AnyTool, Message } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
-import { loadHarness, resolveTaskModel } from "@leren/agents";
+import { loadHarness } from "@leren/agents";
 import { z } from "zod";
 import { generateReply } from "../../agents/drafter/agent";
 import { allowedTools } from "../../agents/drafter/utils/mcp";
@@ -9,12 +9,8 @@ import { prepareEmail, wrapUntrusted } from "../../pipeline/guardrails";
 import { parseJsonOutput } from "../../pipeline/llm";
 import { collectPlaybooks, keepAllowed } from "../../pipeline/playbooks";
 import type { Playbook } from "../../pipeline/playbooks";
-import {
-  buildAnswerInstructions,
-  buildAnswerPrompt,
-  readReplyPrompts,
-} from "../../pipeline/prompts";
-import { MAX_OUTPUT_TOKENS, answerSchema } from "../../pipeline/types";
+import { buildAnswerInstructions, buildAnswerPrompt } from "../../pipeline/prompts";
+import { answerSchema } from "../../pipeline/types";
 import type { Answer, Category, Email } from "../../pipeline/types";
 import { observer } from "../observer";
 
@@ -162,9 +158,7 @@ function toolCallsOf(messages: readonly Message[]): ToolCall[] {
   });
 }
 
-const harness = await loadHarness();
-const drafter = harness.model(resolveTaskModel(harness.config, "reply").key);
-const prompts = await readReplyPrompts(harness);
+const drafter = (await loadHarness()).agent("reply");
 
 /**
  * Runs the drafter's first attempt, with its production prompt and model, against fake MCP tools
@@ -193,7 +187,7 @@ export const target: EvalTarget<DrafterInput, DrafterOutput> = async (
 
   try {
     const run = await generateReply({
-      instructions: buildAnswerInstructions(prompts.rules, input.replyInstructions),
+      instructions: buildAnswerInstructions(drafter.instructions, input.replyInstructions),
       prompt: buildAnswerPrompt({
         email: wrapUntrusted(prepareEmail(input.email)),
         category: input.category,
@@ -205,7 +199,7 @@ export const target: EvalTarget<DrafterInput, DrafterOutput> = async (
       model: drafter.model,
       observer,
       tools: offered.map(([, tool]) => tool),
-      maxTokens: MAX_OUTPUT_TOKENS.answer,
+      maxTokens: drafter.maxTokens,
       controls: drafter.controls,
       abortSignal: context?.signal,
     });
