@@ -133,7 +133,7 @@ Whether an email is handled at all is decided by the gate, in code, from stored 
 The pipeline runner does not call the Reply Agent directly. It runs one message through fixed stages (decision 0066):
 
 ```
-input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ output guardrail ─▶ persist
+input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ output guardrail
                                │ escalated,        │ failed
                                │ no playbook or    ▼
                                │ failed twice      content draft is kept
@@ -145,7 +145,8 @@ input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ outpu
 - **Triage** also reports its confidence. An email below 0.6 is escalated before anything is searched (product decision 0003).
 - **Answer** is the Reply Agent. It searches the playbooks through MCP for each question in the email, decides whether to answer or escalate, and writes the content of the reply. It cites the playbooks it used and follows what their instructions and the default instruction of the user forbid. An answer for which no playbook was found is escalated. A judge then checks the content against the playbooks it found and that every question a playbook covers is answered. A question that no playbook covers is left out of the reply and named in the reasons of the decision. A draft that fails goes back for at most 2 revisions. A draft that still fails is escalated, never saved as a reply.
 - **Style** rewrites the reply with the default instruction of the user and the instructions of the cited playbooks, such as a persona or a tone. A second judge checks that the facts did not change and that the instructions are followed. A styled reply that fails is not revised: the checked content draft is used. The stage is skipped when there are no instructions.
-- **Persist** wraps the reply in the email template of its playbooks, when they share one, saves the decision and the draft and moves the message status. Nothing in the pipeline sends email.
+
+The pipeline returns its result and does not touch the database. The pipeline runner then wraps the reply in the email template of its playbooks, when they share one, saves the decision and the draft and moves the message status. Nothing in the pipeline sends email.
 
 ## Message records
 
