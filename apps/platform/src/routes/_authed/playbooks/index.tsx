@@ -190,13 +190,18 @@ function PlaybooksPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className={
+                      playbook.enabled
+                        ? "border-warning/40 bg-warning-soft text-warning hover:bg-warning-soft/70 hover:text-warning dark:border-warning/40 dark:bg-warning-soft dark:hover:bg-warning-soft/70"
+                        : undefined
+                    }
                     aria-label={`${playbook.enabled ? "Disable" : "Enable"} ${playbook.topic}`}
                     onClick={() => handleToggle(playbook)}
                   >
                     {playbook.enabled ? "Disable" : "Enable"}
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     size="sm"
                     aria-label={`Delete ${playbook.topic}`}
                     onClick={() => setDeleting(playbook)}
