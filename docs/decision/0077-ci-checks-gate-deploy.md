@@ -1,8 +1,9 @@
 # 0077. CI checks gate pull requests and deploys
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-01
 - Affects: .github/workflows/ci.yml, .github/workflows/deploy.yml, docs/rules/general.md
+- Superseded by: [0087](0087-ci-and-deploy-run-only-manually.md)
 
 ## Context
 

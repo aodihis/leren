@@ -20,5 +20,6 @@ The settings of an agent were in three places. Its prompt file was in `prompts`,
 ## Consequences
 
 - The model, prompt, reasoning effort and limit of an agent are changed in one place, and an eval measures the configuration that the product runs.
+- The assistant and triage run on `deepseek-fast`, which needs `DEEPSEEK_API_KEY`. A deployment that has only the gateway key loses them until the key is set.
 - A deployment can no longer select an agent's model with an environment variable. A different model for a run is a different config file, selected with `HARNESS_CONFIG`.
-- The values of decisions 0070 and 0084 are now set in the config and no longer in code. Triage and the assistant use `low`, the lowest effort of their model, which is what `minimal` resolved to before.
+- The values of decisions 0070 and 0084 are now set in the config and no longer in code. Triage and the assistant use `low`. The gateway ignores the reasoning level, so this does not change what they do.
