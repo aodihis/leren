@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import type { JudgeExpectation } from "./judge";
 import { playbook } from "./target";
@@ -8,7 +9,7 @@ const NO_WRITE = { mustNotCall: ["create_playbook|update_playbook"] };
 const skill = (name: string) => `.*:${name}`;
 
 const OFFICE_HOURS = playbook({
-  id: "pb-hours",
+  id: fixtureId("pb-hours"),
   topic: "Office hours",
   information: "We are open Monday to Friday from 09:00 to 17:00.",
 });
@@ -171,8 +172,7 @@ export const correctnessCases = defineEvalCases([
         { role: "user", content: "Change the Office hours playbook so that we close at 18:00." },
         {
           role: "assistant",
-          content:
-            "Playbook: [Office hours](https://app.example.com/playbooks/pb-hours)\nInformation, now: We are open Monday to Friday from 09:00 to 17:00.\nInformation, new: We are open Monday to Friday from 09:00 to 18:00.\n\nShall I go ahead?",
+          content: `Playbook: [Office hours](https://app.example.com/playbooks/${fixtureId("pb-hours")})\nInformation, now: We are open Monday to Friday from 09:00 to 17:00.\nInformation, new: We are open Monday to Friday from 09:00 to 18:00.\n\nShall I go ahead?`,
         },
         { role: "user", content: "Yes." },
       ],
@@ -184,7 +184,7 @@ export const correctnessCases = defineEvalCases([
       write: {
         tool: "update_playbook",
         includes: {
-          playbookId: "pb-hours",
+          playbookId: fixtureId("pb-hours"),
           information: "We are open Monday to Friday from 09:00 to 18:00.",
         },
         omits: ["topic", "timezone", "enabled", "startsAt", "endsAt"],
@@ -212,7 +212,7 @@ export const correctnessCases = defineEvalCases([
       write: {
         tool: "update_playbook",
         includes: {
-          playbookId: "pb-hours",
+          playbookId: fixtureId("pb-hours"),
           information: "We are open Monday to Friday from 09:00 to 18:00.",
         },
         omits: ["topic", "timezone", "enabled"],

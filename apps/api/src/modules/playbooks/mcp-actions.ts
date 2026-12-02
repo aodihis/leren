@@ -1,12 +1,6 @@
 import type { Db } from "@leren/db";
 import type { McpWriteActions, McpWriteOutcome } from "@leren/mcp-server";
-import {
-  CHANNEL_DEFAULTS,
-  PLAYBOOK_DEFAULTS,
-  TOOL_DESCRIPTIONS,
-  createPlaybookArgs,
-  updatePlaybookArgs,
-} from "@leren/mcp-definitions";
+import { CHANNEL_DEFAULTS, PLAYBOOK_DEFAULTS, TOOLS } from "@leren/mcp-definitions";
 import type { z } from "zod";
 
 import { NOTHING_TO_CHANGE, definedOnly, invalid } from "../../mcp-write";
@@ -177,9 +171,8 @@ export function createPlaybookMcpActions(
 ): Pick<McpWriteActions, "createPlaybook" | "updatePlaybook"> {
   return {
     createPlaybook: {
-      description: TOOL_DESCRIPTIONS.create_playbook,
-      inputSchema: createPlaybookArgs,
-      async run(userId, input: z.infer<typeof createPlaybookArgs>) {
+      ...TOOLS.createPlaybook,
+      async run(userId, input: z.infer<typeof TOOLS.createPlaybook.inputSchema>) {
         const { conditions, ...fields } = input;
 
         const accounts = await resolveAccounts(
@@ -221,9 +214,8 @@ export function createPlaybookMcpActions(
       },
     },
     updatePlaybook: {
-      description: TOOL_DESCRIPTIONS.update_playbook,
-      inputSchema: updatePlaybookArgs,
-      async run(userId, input: z.infer<typeof updatePlaybookArgs>) {
+      ...TOOLS.updatePlaybook,
+      async run(userId, input: z.infer<typeof TOOLS.updatePlaybook.inputSchema>) {
         const { playbookId, ...changes } = input;
 
         if (Object.keys(definedOnly(changes)).length === 0) {

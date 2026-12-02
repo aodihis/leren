@@ -2,13 +2,7 @@ import { MaxTurnsError, createTool } from "@anvia/core";
 import type { AnyTool, Message } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
 import { loadHarness } from "@leren/agents";
-import {
-  ARGUMENT_DESCRIPTIONS,
-  TOOL_DESCRIPTIONS,
-  listPlaybooksArgs,
-  searchPlaybooksArgs,
-} from "@leren/mcp-definitions";
-import { z } from "zod";
+import { TOOLS } from "@leren/mcp-definitions";
 import { generateReply } from "../../agents/drafter/agent";
 import { allowedTools } from "../../agents/drafter/utils/mcp";
 import { prepareEmail, wrapUntrusted } from "../../pipeline/guardrails";
@@ -70,13 +64,9 @@ const notCalled = () => {
  * controls what the drafter finds and the drafter must choose the right playbook.
  */
 function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyTool> {
-  const any = z.object({}).passthrough();
-
   return {
     search_playbooks: createTool({
-      name: "search_playbooks",
-      description: TOOL_DESCRIPTIONS.search_playbooks,
-      inputSchema: searchPlaybooksArgs,
+      ...TOOLS.searchPlaybooks,
       handler: () => ({
         outcome: "ok",
         data:
@@ -89,11 +79,7 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
       }),
     }),
     get_playbook: createTool({
-      name: "get_playbook",
-      description: TOOL_DESCRIPTIONS.get_playbook,
-      inputSchema: z.object({
-        playbookId: z.string().describe(ARGUMENT_DESCRIPTIONS.playbookId),
-      }),
+      ...TOOLS.getPlaybook,
       handler: ({ playbookId }) => {
         const item = playbooks.find((entry) => entry.id === playbookId);
 
@@ -105,39 +91,27 @@ function createFakeMcpTools(playbooks: readonly Playbook[]): Record<string, AnyT
       },
     }),
     list_playbooks: createTool({
-      name: "list_playbooks",
-      description: TOOL_DESCRIPTIONS.list_playbooks,
-      inputSchema: listPlaybooksArgs,
+      ...TOOLS.listPlaybooks,
       handler: () => ({ outcome: "ok", data: { playbooks: playbooks.map(toView) } }),
     }),
     describe_playbook_fields: createTool({
-      name: "describe_playbook_fields",
-      description: TOOL_DESCRIPTIONS.describe_playbook_fields,
-      inputSchema: any,
+      ...TOOLS.describePlaybookFields,
       handler: notCalled,
     }),
     list_messages: createTool({
-      name: "list_messages",
-      description: TOOL_DESCRIPTIONS.list_messages,
-      inputSchema: any,
+      ...TOOLS.listMessages,
       handler: notCalled,
     }),
     get_message: createTool({
-      name: "get_message",
-      description: TOOL_DESCRIPTIONS.get_message,
-      inputSchema: any,
+      ...TOOLS.getMessage,
       handler: notCalled,
     }),
     create_playbook: createTool({
-      name: "create_playbook",
-      description: TOOL_DESCRIPTIONS.create_playbook,
-      inputSchema: any,
+      ...TOOLS.createPlaybook,
       handler: () => ({ outcome: "ok" }),
     }),
     update_playbook: createTool({
-      name: "update_playbook",
-      description: TOOL_DESCRIPTIONS.update_playbook,
-      inputSchema: any,
+      ...TOOLS.updatePlaybook,
       handler: () => ({ outcome: "ok" }),
     }),
   };

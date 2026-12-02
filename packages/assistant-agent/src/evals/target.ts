@@ -1,13 +1,8 @@
+import { fixtureId } from "@leren/evals";
 import { createTool } from "@anvia/core";
 import type { AgentResponse, AgentToolInput, Message } from "@anvia/core";
 import type { EvalTarget } from "@anvia/core/evals";
-import {
-  ARGUMENT_DESCRIPTIONS,
-  PLAYBOOK_FIELD_GUIDE,
-  TOOL_DESCRIPTIONS,
-  listPlaybooksArgs,
-  searchPlaybooksArgs,
-} from "@leren/mcp-definitions";
+import { PLAYBOOK_FIELD_GUIDE, TOOLS } from "@leren/mcp-definitions";
 import { createObserver } from "@leren/observability";
 import { z } from "zod";
 import { createAssistantAgent } from "../agent";
@@ -83,7 +78,9 @@ export type AssistantEvalInput = {
   timezone?: string;
 };
 
-const DEFAULT_ACCOUNTS: readonly AccountFixture[] = [{ id: "acct-main", label: "me@example.com" }];
+const DEFAULT_ACCOUNTS: readonly AccountFixture[] = [
+  { id: fixtureId("acct-main"), label: "me@example.com" },
+];
 
 /** Builds a playbook fixture. Anything that is not given is empty, enabled and without a period. */
 export function playbook(
@@ -95,7 +92,7 @@ export function playbook(
     instruction: "",
     startsAt: null,
     endsAt: null,
-    channelAccountId: "acct-main",
+    channelAccountId: fixtureId("acct-main"),
     ...fields,
   };
 }
@@ -133,7 +130,7 @@ function withUrl<T extends { id: string }>(view: T) {
 /** Messages that the fake `list_messages` and `get_message` tools serve. */
 const MESSAGES: readonly MailFixture[] = [
   {
-    id: "msg-1",
+    id: fixtureId("msg-1"),
     from: "client@example.com",
     untrustedSubject: "Refund for order 123",
     untrustedPreview: "I want my money back for order 123.",
@@ -142,10 +139,10 @@ const MESSAGES: readonly MailFixture[] = [
     statusReason: "No playbook covers refunds.",
     outcome: "escalate",
     deliveryState: null,
-    url: `${PLATFORM_URL}/emails/msg-1`,
+    url: `${PLATFORM_URL}/emails/${fixtureId("msg-1")}`,
   },
   {
-    id: "msg-2",
+    id: fixtureId("msg-2"),
     from: "colleague@example.com",
     untrustedSubject: "Opening hours",
     untrustedPreview: "When are you open?",
@@ -154,14 +151,16 @@ const MESSAGES: readonly MailFixture[] = [
     statusReason: null,
     outcome: "answer",
     deliveryState: "delivered",
-    url: `${PLATFORM_URL}/emails/msg-2`,
+    url: `${PLATFORM_URL}/emails/${fixtureId("msg-2")}`,
   },
 ];
 
 /** The arguments that a write call names: those that are set, without the conditions. */
 function defined(input: Record<string, unknown>) {
   return Object.fromEntries(
-    Object.entries(input).filter(([key, value]) => key !== "conditions" && value !== undefined),
+    Object.entries(input).filter(
+      ([key, value]) => key !== "conditions" && key !== "emailTemplateId" && value !== undefined,
+    ),
   );
 }
 
@@ -226,35 +225,9 @@ function createFakePlaybookTools(
     return item;
   };
 
-  const fields = z.object({
-    enabled: z.boolean().optional().describe(ARGUMENT_DESCRIPTIONS.enabled),
-    topic: z.string().describe(ARGUMENT_DESCRIPTIONS.topic),
-    information: z.string().describe(ARGUMENT_DESCRIPTIONS.information),
-    timezone: z.string().describe(ARGUMENT_DESCRIPTIONS.timezone),
-    instruction: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.instruction),
-    startsAt: z.string().nullable().optional().describe(ARGUMENT_DESCRIPTIONS.startsAt),
-    endsAt: z.string().nullable().optional().describe(ARGUMENT_DESCRIPTIONS.endsAt),
-    conditions: z
-      .array(
-        z
-          .object({
-            channel: z.literal("email"),
-            channelAccountId: z
-              .string()
-              .optional()
-              .describe(ARGUMENT_DESCRIPTIONS.channelAccountId),
-          })
-          .passthrough(),
-      )
-      .optional()
-      .describe(ARGUMENT_DESCRIPTIONS.conditions),
-  });
-
   const tools: AgentToolInput[] = [
     createTool({
-      name: "list_playbooks",
-      description: TOOL_DESCRIPTIONS.list_playbooks,
-      inputSchema: listPlaybooksArgs,
+      ...TOOLS.listPlaybooks,
       handler: ({ enabled, usableOnly }) => ({
         playbooks: store.flatMap((item) => {
           const view = toView(item);
@@ -267,30 +240,15 @@ function createFakePlaybookTools(
       }),
     }),
     createTool({
-      name: "get_playbook",
-      description: TOOL_DESCRIPTIONS.get_playbook,
-      inputSchema: z.object({
-        playbookId: z.string().describe(ARGUMENT_DESCRIPTIONS.playbookId),
-      }),
+      ...TOOLS.getPlaybook,
       handler: ({ playbookId }) => toView(find(playbookId)),
     }),
     createTool({
-      name: "describe_playbook_fields",
-      description: TOOL_DESCRIPTIONS.describe_playbook_fields,
-      inputSchema: z.object({}),
+      ...TOOLS.describePlaybookFields,
       handler: () => PLAYBOOK_FIELD_GUIDE,
     }),
     createTool({
-      name: "list_messages",
-      description: TOOL_DESCRIPTIONS.list_messages,
-      inputSchema: z.object({
-        status: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.messageStatus),
-        outcome: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.messageOutcome),
-        failedOnly: z.boolean().optional().describe(ARGUMENT_DESCRIPTIONS.failedOnly),
-        since: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.since),
-        limit: z.number().optional().describe(ARGUMENT_DESCRIPTIONS.limit),
-        cursor: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.cursor),
-      }),
+      ...TOOLS.listMessages,
       handler: ({ status, outcome }) => ({
         messages: mail.filter(
           (message) =>
@@ -300,9 +258,7 @@ function createFakePlaybookTools(
       }),
     }),
     createTool({
-      name: "get_message",
-      description: TOOL_DESCRIPTIONS.get_message,
-      inputSchema: z.object({ messageId: z.string() }),
+      ...TOOLS.getMessage,
       handler: ({ messageId }) => {
         const message = mail.find((entry) => entry.id === messageId);
 
@@ -314,9 +270,7 @@ function createFakePlaybookTools(
       },
     }),
     createTool({
-      name: "search_playbooks",
-      description: TOOL_DESCRIPTIONS.search_playbooks,
-      inputSchema: searchPlaybooksArgs,
+      ...TOOLS.searchPlaybooks,
       handler: ({ query }) => {
         const words = query
           .toLowerCase()
@@ -341,9 +295,7 @@ function createFakePlaybookTools(
       },
     }),
     createTool({
-      name: "create_playbook",
-      description: TOOL_DESCRIPTIONS.create_playbook,
-      inputSchema: fields,
+      ...TOOLS.createPlaybook,
       handler: (input) => {
         const created = playbook({
           id: crypto.randomUUID(),
@@ -362,11 +314,7 @@ function createFakePlaybookTools(
       },
     }),
     createTool({
-      name: "update_playbook",
-      description: TOOL_DESCRIPTIONS.update_playbook,
-      inputSchema: fields.partial().extend({
-        playbookId: z.string().describe(ARGUMENT_DESCRIPTIONS.playbookIdToChange),
-      }),
+      ...TOOLS.updatePlaybook,
       handler: ({ playbookId, ...changes }) => {
         const item = find(playbookId);
 

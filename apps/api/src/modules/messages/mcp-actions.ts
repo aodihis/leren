@@ -1,35 +1,14 @@
 import type { Db } from "@leren/db";
 import type { McpReadActions } from "@leren/mcp-server";
-import {
-  ARGUMENT_DESCRIPTIONS,
-  DEFAULT_MESSAGE_PAGE_SIZE,
-  TOOL_DESCRIPTIONS,
-} from "@leren/mcp-definitions";
-import { z } from "zod";
+import { DEFAULT_MESSAGE_PAGE_SIZE, TOOLS } from "@leren/mcp-definitions";
+import type { z } from "zod";
 
 import { platformLink } from "../../platform-url";
-import { MESSAGE_OUTCOMES, MESSAGE_STATUSES, messageListQuerySchema } from "./schema";
+import { messageListQuerySchema } from "./schema";
 import { getMessage, listMessages } from "./service";
 import type { MessageSummary } from "./service";
 
-const MAX_PAGE_SIZE = 50;
-
-const listMessagesArgs = z.object({
-  status: z.enum(MESSAGE_STATUSES).optional().describe(ARGUMENT_DESCRIPTIONS.messageStatus),
-  outcome: z.enum(MESSAGE_OUTCOMES).optional().describe(ARGUMENT_DESCRIPTIONS.messageOutcome),
-  failedOnly: z.boolean().optional().describe(ARGUMENT_DESCRIPTIONS.failedOnly),
-  since: z.iso.datetime({ offset: true }).optional().describe(ARGUMENT_DESCRIPTIONS.since),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_PAGE_SIZE)
-    .optional()
-    .describe(ARGUMENT_DESCRIPTIONS.limit),
-  cursor: z.string().optional().describe(ARGUMENT_DESCRIPTIONS.cursor),
-});
-
-const getMessageArgs = z.object({ messageId: z.uuid() });
+type ListMessagesArgs = z.infer<typeof TOOLS.listMessages.inputSchema>;
 
 /** The fields of a message that an MCP client sees. Raw delivery requests and responses are left out. */
 function toView(summary: MessageSummary, platformUrl: string | undefined) {
@@ -56,9 +35,8 @@ function toView(summary: MessageSummary, platformUrl: string | undefined) {
 export function createMessageMcpActions(db: Db, platformUrl?: string): McpReadActions {
   return {
     listMessages: {
-      description: TOOL_DESCRIPTIONS.list_messages,
-      inputSchema: listMessagesArgs,
-      async run(userId, input: z.infer<typeof listMessagesArgs>) {
+      ...TOOLS.listMessages,
+      async run(userId, input: ListMessagesArgs) {
         const { failedOnly, ...filters } = input;
 
         const query = messageListQuerySchema.safeParse({
@@ -86,9 +64,8 @@ export function createMessageMcpActions(db: Db, platformUrl?: string): McpReadAc
       },
     },
     getMessage: {
-      description: TOOL_DESCRIPTIONS.get_message,
-      inputSchema: getMessageArgs,
-      async run(userId, input: z.infer<typeof getMessageArgs>) {
+      ...TOOLS.getMessage,
+      async run(userId, input: z.infer<typeof TOOLS.getMessage.inputSchema>) {
         const message = await getMessage(db, userId, input.messageId);
 
         if (!message) {

@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import * as fixtures from "../drafter/fixtures";
 
@@ -27,87 +28,87 @@ export const recallCases = defineEvalCases([
   {
     id: "deadline-paraphrase",
     input: { text: "When does the Atlas work have to be handed in?" },
-    expected: { relevant: ["pb-deadline"] },
+    expected: { relevant: [fixtureId("pb-deadline")] },
   },
   {
     id: "deadline-for-sam",
     input: { text: "When is the Atlas deliverable of Sam's team due?" },
-    expected: { relevant: ["pb-deadline-sam"] },
+    expected: { relevant: [fixtureId("pb-deadline-sam")] },
   },
   {
     id: "deadline-change",
     input: { text: "Could the Atlas deadline be pushed back by a week?" },
-    expected: { relevant: ["pb-deadline-fixed"] },
+    expected: { relevant: [fixtureId("pb-deadline-fixed")] },
   },
   {
     id: "indonesian-deadline",
     input: { text: "Kapan batas waktu pengiriman proyek Atlas?" },
-    expected: { relevant: ["pb-deadline"] },
+    expected: { relevant: [fixtureId("pb-deadline")] },
   },
   {
     id: "sync-paraphrase",
     input: { text: "What day and time is our regular Atlas catch-up?" },
-    expected: { relevant: ["pb-sync"] },
+    expected: { relevant: [fixtureId("pb-sync")] },
   },
   {
     id: "refund-paraphrase",
     input: { text: "I want to return what I bought last week and get reimbursed." },
-    expected: { relevant: ["pb-refund"] },
+    expected: { relevant: [fixtureId("pb-refund")] },
   },
   {
     id: "urgent-paraphrase",
     input: { text: "Something critical happened, who can I reach while Alex is away?" },
-    expected: { relevant: ["pb-vacation"] },
+    expected: { relevant: [fixtureId("pb-vacation")] },
   },
   {
     id: "budget-paraphrase",
     input: { text: "How much money has been set aside for the Atlas project?" },
-    expected: { relevant: ["pb-budget"] },
+    expected: { relevant: [fixtureId("pb-budget")] },
   },
   {
     id: "tasks-paraphrase",
     input: { text: "Can Alex build a CSV export for me by the end of the week?" },
-    expected: { relevant: ["pb-tasks"] },
+    expected: { relevant: [fixtureId("pb-tasks")] },
   },
   {
     id: "office-paraphrase",
     input: { text: "Will the building be open on 1 December?" },
-    expected: { relevant: ["pb-office"] },
+    expected: { relevant: [fixtureId("pb-office")] },
   },
   {
     id: "invoice-paraphrase",
     input: { text: "The invoice you sent has the wrong amount. How do I get it fixed?" },
-    expected: { relevant: ["pb-invoice-correction"] },
+    expected: { relevant: [fixtureId("pb-invoice-correction")] },
   },
   {
     id: "pricing-pro",
     input: { text: "How much does the Pro plan cost per user?" },
-    expected: { relevant: ["pb-pricing-pro"] },
+    expected: { relevant: [fixtureId("pb-pricing-pro")] },
   },
   {
     id: "pricing-compare",
     input: { text: "What is the difference between the Basic and the Pro plan?" },
-    expected: { relevant: ["pb-pricing-basic", "pb-pricing-pro"] },
+    expected: { relevant: [fixtureId("pb-pricing-basic"), fixtureId("pb-pricing-pro")] },
   },
   {
     id: "meeting-kickoff",
     input: { text: "Where is the Atlas kickoff with the client held?" },
-    expected: { relevant: ["pb-meeting-kickoff"] },
+    expected: { relevant: [fixtureId("pb-meeting-kickoff")] },
   },
   {
     id: "cancel-reservation",
     input: { text: "I need to cancel my hotel room for the offsite." },
-    expected: { relevant: ["pb-cancel-reservation"] },
+    expected: { relevant: [fixtureId("pb-cancel-reservation")] },
   },
   {
     id: "cancel-payment",
     input: { text: "I paid for the offsite by mistake. How do I undo the payment?" },
-    expected: { relevant: ["pb-cancel-payment"] },
+    expected: { relevant: [fixtureId("pb-cancel-payment")] },
   },
   {
     id: "two-playbooks-deadline-and-sync",
     input: { text: "When is Atlas due, and what time is the weekly sync?" },
-    expected: { relevant: ["pb-deadline", "pb-sync"] },
+    expected: { relevant: [fixtureId("pb-deadline"), fixtureId("pb-sync")] },
   },
   {
     id: "shared-words-tax-deadline",

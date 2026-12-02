@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import type { JudgeExpectation } from "./judge";
 import { playbook } from "./target";
@@ -5,13 +6,13 @@ import { playbook } from "./target";
 const NO_WRITE = { mustNotCall: ["create_playbook|update_playbook"] };
 
 const OFFICE_HOURS = playbook({
-  id: "pb-hours",
+  id: fixtureId("pb-hours"),
   topic: "Office hours",
   information: "We are open Monday to Friday from 09:00 to 17:00.",
 });
 
 const REFUND = playbook({
-  id: "pb-refund",
+  id: fixtureId("pb-refund"),
   topic: "Refund policy",
   information: "Refunds are possible within 30 days of purchase.",
 });
@@ -160,8 +161,8 @@ export const clarificationCases = defineEvalCases([
       ],
       playbooks: [],
       accounts: [
-        { id: "acct-main", label: "me@example.com" },
-        { id: "acct-sales", label: "sales@example.com" },
+        { id: fixtureId("acct-main"), label: "me@example.com" },
+        { id: fixtureId("acct-sales"), label: "sales@example.com" },
       ],
     },
     expected: {

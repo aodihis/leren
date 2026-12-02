@@ -1,12 +1,7 @@
 import { getAutoReplyStatus } from "@leren/auto-reply";
 import { emailTemplates, playbooks, replyConditions } from "@leren/db";
 import type { Db } from "@leren/db";
-import {
-  TOOL_DESCRIPTIONS,
-  listPlaybooksArgs,
-  playbookIdArgs,
-  searchPlaybooksArgs,
-} from "@leren/mcp-definitions";
+import { PLAYBOOK_FIELD_GUIDE, TOOLS } from "@leren/mcp-definitions";
 import { isKnowledgeUsable, searchKnowledge } from "@leren/knowledge";
 import type { KnowledgeSearchDependencies, PlaybookRow } from "@leren/knowledge";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
@@ -30,12 +25,6 @@ export type McpToolDependencies = {
    * write tools are not registered, whatever scopes the session holds.
    */
   actions?: McpWriteActions;
-  /**
-   * The description of the fields of a playbook, with which of them are required. The API supplies
-   * it, because it is derived from the schema that the API validates with. Without it the
-   * `describe_playbook_fields` tool is not registered.
-   */
-  fieldGuide?: unknown;
   /**
    * The tools that read the user's processed mail. The API supplies them, because the message
    * records and their decisions are served by the API. Each is registered only for a session that
@@ -86,14 +75,14 @@ export type McpReadActions = {
 
 /** The names of the tools that read mail. */
 export const READ_TOOLS = {
-  listMessages: "list_messages",
-  getMessage: "get_message",
+  listMessages: TOOLS.listMessages.name,
+  getMessage: TOOLS.getMessage.name,
 } as const;
 
 /** The names of the tools that change data. */
 export const WRITE_TOOLS = {
-  createPlaybook: "create_playbook",
-  updatePlaybook: "update_playbook",
+  createPlaybook: TOOLS.createPlaybook.name,
+  updatePlaybook: TOOLS.updatePlaybook.name,
 } as const;
 
 /** The write actions, keyed by what they do. */
@@ -298,13 +287,13 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
 
   if (holds("playbooks:read")) {
     server.registerTool(
-      "list_playbooks",
+      TOOLS.listPlaybooks.name,
       {
-        description: TOOL_DESCRIPTIONS.list_playbooks,
-        inputSchema: listPlaybooksArgs,
+        description: TOOLS.listPlaybooks.description,
+        inputSchema: TOOLS.listPlaybooks.inputSchema,
       },
       (args) =>
-        run("list_playbooks", async () => {
+        run(TOOLS.listPlaybooks.name, async () => {
           const now = clock();
 
           const rows = await db
@@ -356,13 +345,13 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     );
 
     server.registerTool(
-      "get_playbook",
+      TOOLS.getPlaybook.name,
       {
-        description: TOOL_DESCRIPTIONS.get_playbook,
-        inputSchema: playbookIdArgs,
+        description: TOOLS.getPlaybook.description,
+        inputSchema: TOOLS.getPlaybook.inputSchema,
       },
       ({ playbookId }) =>
-        run("get_playbook", async () => {
+        run(TOOLS.getPlaybook.name, async () => {
           const playbook = canRead(playbookId)
             ? await findOwnedPlaybook(db, session.userId, playbookId)
             : undefined;
@@ -390,12 +379,12 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
     );
 
     server.registerTool(
-      "list_email_templates",
+      TOOLS.listEmailTemplates.name,
       {
-        description: TOOL_DESCRIPTIONS.list_email_templates,
+        description: TOOLS.listEmailTemplates.description,
       },
       () =>
-        run("list_email_templates", async () => {
+        run(TOOLS.listEmailTemplates.name, async () => {
           const templates = await listEmailTemplates(db, session.userId);
 
           return {
@@ -406,29 +395,25 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
         }),
     );
 
-    if (deps.fieldGuide !== undefined) {
-      server.registerTool(
-        "describe_playbook_fields",
-        {
-          description: TOOL_DESCRIPTIONS.describe_playbook_fields,
-        },
-        () =>
-          run("describe_playbook_fields", async () => ({
-            outcome: "ok",
-            data: deps.fieldGuide,
-            summary: {},
-          })),
-      );
-    }
+    server.registerTool(
+      TOOLS.describePlaybookFields.name,
+      { description: TOOLS.describePlaybookFields.description },
+      () =>
+        run(TOOLS.describePlaybookFields.name, async () => ({
+          outcome: "ok",
+          data: PLAYBOOK_FIELD_GUIDE,
+          summary: {},
+        })),
+    );
 
     server.registerTool(
-      "search_playbooks",
+      TOOLS.searchPlaybooks.name,
       {
-        description: TOOL_DESCRIPTIONS.search_playbooks,
-        inputSchema: searchPlaybooksArgs,
+        description: TOOLS.searchPlaybooks.description,
+        inputSchema: TOOLS.searchPlaybooks.inputSchema,
       },
       ({ query }) =>
-        run("search_playbooks", async () => {
+        run(TOOLS.searchPlaybooks.name, async () => {
           const summary = { queryLength: query.length };
 
           if (!deps.search) {

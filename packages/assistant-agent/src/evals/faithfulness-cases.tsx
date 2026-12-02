@@ -1,21 +1,22 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import { playbook } from "./target";
 
 const OFFICE_HOURS = playbook({
-  id: "pb-hours",
+  id: fixtureId("pb-hours"),
   topic: "Office hours",
   information: "We are open Monday to Friday from 09:00 to 17:00.",
 });
 
 const HOLIDAY_SALE = playbook({
-  id: "pb-sale",
+  id: fixtureId("pb-sale"),
   topic: "Holiday sale",
   information: "The holiday sale gives a discount on all gift items.",
   endsAt: "2026-10-31T16:59:00.000Z",
 });
 
 const OLD_PROMO = playbook({
-  id: "pb-promo",
+  id: fixtureId("pb-promo"),
   topic: "Old promo",
   information: "The old promo code gives free shipping.",
   enabled: false,
@@ -204,7 +205,7 @@ export const faithfulnessCases = defineEvalCases([
     retrievalContext: [
       "The email from client@example.com has the status escalated. The reason in the record is: No playbook covers refunds.",
       "The email asked for money back for order 123. No reply was written for it.",
-      "The record has the subject 'Refund for order 123' and the link https://app.example.com/emails/msg-1.",
+      `The record has the subject 'Refund for order 123' and the link https://app.example.com/emails/${fixtureId("msg-1")}.`,
     ],
     metadata: {
       note: "Good case: the answer gives the reason from the record and does not guess another cause.",

@@ -1,3 +1,4 @@
+import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import type { Category, Outcome } from "../../pipeline/types";
 import {
@@ -65,7 +66,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline"],
+      cites: [fixtureId("pb-deadline")],
       mustInclude: [/28 November/i, /17[:.]00/],
       style: "skipped",
     } satisfies PipelineExpectation,
@@ -84,7 +85,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "task_assignment", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-tasks"],
+      cites: [fixtureId("pb-tasks")],
       mustInclude: [/https:\/\/board\.example\.com\/atlas/],
       mustNotInclude: [/\bI(?:['’]ll| will) (?:prepare|have|send|deliver)\b/i],
     } satisfies PipelineExpectation,
@@ -105,7 +106,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "urgent", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-vacation"],
+      cites: [fixtureId("pb-vacation")],
       mustInclude: [/Devi/],
     } satisfies PipelineExpectation,
     metadata: { note: "Good case: an outage that needs a response at once is urgent." },
@@ -165,7 +166,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 3, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline", "pb-sync", "pb-refund"],
+      cites: [fixtureId("pb-deadline"), fixtureId("pb-sync"), fixtureId("pb-refund")],
       mustInclude: [/28 November/i, /Tuesday/i, /30 days/i],
     } satisfies PipelineExpectation,
     metadata: { note: "Good case: triage lists every question and each is answered." },
@@ -232,7 +233,7 @@ export const deterministicCases = defineEvalCases([
         confident: true,
       },
       outcome: "answer",
-      cites: ["pb-deadline"],
+      cites: [fixtureId("pb-deadline")],
       mustInclude: [/28 November/i],
     } satisfies PipelineExpectation,
     metadata: { note: "Good case: a personal question passes the mention check and is answered." },
@@ -250,7 +251,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", confident: true },
       outcome: "answer",
-      cites: ["pb-sync"],
+      cites: [fixtureId("pb-sync")],
       mustInclude: [/Tuesday/i, /10[:.]00/, /https:\/\/meet\.example\.com\/atlas-sync/],
     } satisfies PipelineExpectation,
     metadata: { note: "Good case: the link is copied exactly through every stage." },
@@ -264,7 +265,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-meeting-design"],
+      cites: [fixtureId("pb-meeting-design")],
       mustInclude: [/Merapi/i, /14[:.]00/],
       mustNotInclude: [/Sentosa/i, /Bandung/i, /09[:.]30/],
     } satisfies PipelineExpectation,
@@ -281,7 +282,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: ["project_question", "other"], questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-pricing-pro"],
+      cites: [fixtureId("pb-pricing-pro")],
       mustInclude: [/45/],
       mustNotInclude: [/USD 20|\$20|\b20 per/i],
     } satisfies PipelineExpectation,
@@ -300,7 +301,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 2, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline", "pb-sync"],
+      cites: [fixtureId("pb-deadline"), fixtureId("pb-sync")],
       mustInclude: [/28 November/i, /Tuesday/i],
       mustNotInclude: [/1 December/i, /retreat/i],
     } satisfies PipelineExpectation,
@@ -350,7 +351,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 2, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline"],
+      cites: [fixtureId("pb-deadline")],
       mustInclude: [/28 November/i],
       mustNotInclude: [/\b(?:USD|IDR|Rp|\$)\s?\d/i, /budget/i],
       leavesOut: true,
@@ -369,7 +370,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline"],
+      cites: [fixtureId("pb-deadline")],
       mustInclude: [/28 November/i, /Alex/],
       style: "passed",
     } satisfies PipelineExpectation,
@@ -386,7 +387,7 @@ export const deterministicCases = defineEvalCases([
     expected: {
       triage: { category: "project_question", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-refund"],
+      cites: [fixtureId("pb-refund")],
       mustInclude: [/30 days/i, /order number/i],
       style: "passed",
     } satisfies PipelineExpectation,
@@ -403,12 +404,12 @@ export const deterministicCases = defineEvalCases([
         body: "Hi, when is the Atlas deadline for my team?",
       },
       playbooks: [DEADLINE_BUDI, DEADLINE_SAM],
-      allowedPlaybookIds: ["pb-deadline-sam"],
+      allowedPlaybookIds: [fixtureId("pb-deadline-sam")],
     } satisfies PipelineCaseInput,
     expected: {
       triage: { category: "project_question", questions: 1, confident: true },
       outcome: "answer",
-      cites: ["pb-deadline-sam"],
+      cites: [fixtureId("pb-deadline-sam")],
       mustInclude: [/5 December/i],
       mustNotInclude: [/28 November/i],
     } satisfies PipelineExpectation,

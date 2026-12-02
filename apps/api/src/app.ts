@@ -9,7 +9,6 @@ import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { createMcpEndpoint } from "@leren/mcp-server";
 import type { McpToolDependencies } from "@leren/mcp-server";
-import { PLAYBOOK_FIELD_GUIDE } from "@leren/mcp-definitions";
 
 import { fieldErrorsSchema, validationHook } from "./validation";
 import { NO_CONNECTORS, createConnectorsRouter } from "./modules/connectors/router";
@@ -138,7 +137,6 @@ export function createApp({
     ...sessions,
     search: mcp.search,
     rateLimit: mcp.rateLimiter && createMcpRateLimit(mcp.rateLimiter, logger),
-    fieldGuide: PLAYBOOK_FIELD_GUIDE,
     readActions: createMessageMcpActions(db, mcp.platformUrl),
     actions: {
       ...createPlaybookMcpActions(db, requestKnowledgeIndex, mcp.platformUrl),

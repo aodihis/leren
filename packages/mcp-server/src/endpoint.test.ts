@@ -4,6 +4,7 @@ import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
 import { createFakeEmbedder } from "@leren/embedder/testing";
 import { KNOWLEDGE_COLLECTION, toEmbeddingText, toVectorMetadata } from "@leren/knowledge";
+import { PLAYBOOK_FIELD_GUIDE } from "@leren/mcp-definitions";
 import { createInMemoryVectorStore } from "@leren/vector-db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -138,7 +139,6 @@ describe("MCP endpoint", () => {
       now: () => clock,
       search: { store, embedder },
       actions,
-      fieldGuide: { playbook: [{ name: "topic", required: true }] },
       readActions: {
         listMessages: stubRead(),
         getMessage: stubRead(),
@@ -380,7 +380,7 @@ describe("MCP endpoint", () => {
     it("serves the field guide to a session that may read playbooks", async () => {
       const guide = parsed(await call(await tokenFor(), "describe_playbook_fields", {}));
 
-      expect(guide).toEqual({ playbook: [{ name: "topic", required: true }] });
+      expect(guide).toEqual(PLAYBOOK_FIELD_GUIDE);
       expect(toolNames(await rpc(await tokenFor(), "tools/list"))).toContain(
         "describe_playbook_fields",
       );
