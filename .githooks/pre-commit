@@ -1,6 +1,6 @@
 #!/bin/sh
 # Blocks a commit when linting, the formatting check or the unit tests fail.
-# The tests need the services from `pnpm services:up`.
+# The tests need the services from `docker compose -f docker-compose.dev.yml up -d`.
 set -e
 
 pnpm lint

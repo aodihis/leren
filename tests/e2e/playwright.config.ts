@@ -45,7 +45,7 @@ const NEUTRAL_ENVIRONMENT = {
 /**
  * Playwright configuration. The tests start their own API and platform on ports that differ from
  * the development ports, against a dedicated database, so they can run next to `pnpm dev`.
- * PostgreSQL and Mailpit must be running: start them with `pnpm services:up`.
+ * PostgreSQL and Mailpit must be running: start them with `docker compose -f docker-compose.dev.yml up -d`.
  */
 export default defineConfig({
   testDir: "./specs",

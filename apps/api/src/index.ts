@@ -12,6 +12,7 @@ import { createRabbitMqQueue } from "@leren/queue";
 import { createRedisRateLimiter } from "@leren/rate-limit";
 import type { ClientResumableEvent } from "@anvia/server";
 import { createRedisChatRunRegistry, createRedisResumableStreamStore } from "@leren/chat-runs";
+import { createRedisSessionStorage } from "@leren/session-store";
 import { createVectorStore } from "@leren/vector-db";
 
 import harness from "../../../harness.config";
@@ -49,6 +50,11 @@ const chatRuns = {
   local: createLocalChatRuns(),
 };
 
+const sessionStorage = createRedisSessionStorage({
+  url: config.REDIS_URL,
+  onError: (error) => logger.warn("Could not reach the session cache", { error }),
+});
+
 const emailSender = createSmtpEmailSender({ url: config.SMTP_URL, from: config.EMAIL_FROM });
 
 emailSender.verify().catch((error) => {
@@ -62,6 +68,7 @@ const auth = createAuth({
   baseURL: config.API_URL,
   trustedOrigins: [config.PLATFORM_URL],
   emailSender,
+  sessionStorage,
 });
 
 /**
@@ -187,6 +194,7 @@ const shutdown = async () => {
     await observer.close();
     await queue.close();
     await rateLimiter.close();
+    await sessionStorage.close();
     await chatRuns.registry.close();
     await chatRuns.streams.quit();
   } catch (error) {

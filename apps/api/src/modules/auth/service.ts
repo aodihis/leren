@@ -3,6 +3,7 @@ import type { EmailSender } from "@leren/email";
 import { accounts, adminAuditLog, isBanInForce, sessions, users, verifications } from "@leren/db";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
+import type { SessionStorage } from "@leren/session-store";
 import { eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { betterAuth } from "better-auth";
@@ -23,6 +24,13 @@ export const BACKOFFICE_CLIENT = "backoffice";
 
 export const ADMIN_ROLE = "admin";
 
+/**
+ * The cache key prefix under which Better Auth records, per user, the time before which every
+ * session of that user is revoked. A cached session created before that time is refused. It
+ * mirrors a private key of Better Auth's internal adapter, which does not export it.
+ */
+const REVOKED_BEFORE_PREFIX = "revoked-sessions-before-";
+
 export type CreateAuthOptions = {
   db: Db;
   emailSender: EmailSender;
@@ -30,6 +38,8 @@ export type CreateAuthOptions = {
   secret: string;
   baseURL: string;
   trustedOrigins: string[];
+  /** Caches login sessions. Without it, every request reads its session from Postgres. */
+  sessionStorage?: SessionStorage;
 };
 
 /**
@@ -84,7 +94,7 @@ const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
  * sign in.
  */
 export function createAuth(options: CreateAuthOptions) {
-  return betterAuth({
+  const auth = betterAuth({
     appName: "Leren",
     secret: options.secret,
     baseURL: options.baseURL,
@@ -94,6 +104,12 @@ export function createAuth(options: CreateAuthOptions) {
       schema: { user: users, session: sessions, account: accounts, verification: verifications },
     }),
     advanced: { database: { generateId: "uuid" } },
+    ...(options.sessionStorage && {
+      secondaryStorage: options.sessionStorage,
+      session: { storeSessionInDatabase: true },
+      verification: { storeInDatabase: true },
+      rateLimit: { storage: "memory" },
+    }),
     user: {
       additionalFields: {
         firstName: { type: "string", required: false, input: true },
@@ -180,6 +196,38 @@ export function createAuth(options: CreateAuthOptions) {
       }),
     ],
   });
+
+  /**
+   * Ends every login session of a user, in Postgres and in the session cache. Better Auth only logs
+   * a failed cache write, so this reads back the revocation time it records and throws unless that
+   * time covers this call, because a cached session must never outlive its revocation.
+   */
+  async function endUserSessions(userId: string): Promise<void> {
+    const storage = options.sessionStorage;
+
+    try {
+      const startedAt = Date.now();
+      const { internalAdapter } = await auth.$context;
+
+      await internalAdapter.deleteUserSessions(userId);
+
+      if (!storage) {
+        return;
+      }
+
+      const revokedBefore = Number(await storage.get(`${REVOKED_BEFORE_PREFIX}${userId}`));
+
+      if (Number.isNaN(revokedBefore) || revokedBefore < startedAt) {
+        throw new Error("The session cache did not record the revocation");
+      }
+    } catch (error) {
+      options.logger.error("Could not end the sessions of a user", { userId, error });
+
+      throw error;
+    }
+  }
+
+  return Object.assign(auth, { endUserSessions });
 }
 
 export type Auth = ReturnType<typeof createAuth>;
@@ -204,10 +252,10 @@ export async function getProfile(db: Db, userId: string) {
 
 /**
  * Saves a user's first and last name and derives the display name from them. The default reply
- * instruction changes only when the input has one. Returns the updated profile, or `null` when the
- * user does not exist.
+ * instruction changes only when the input has one. It writes through Better Auth, which refreshes
+ * the cached sessions of the user. Returns the updated profile, or `null` for an unknown user.
  */
-export async function updateProfile(db: Db, userId: string, input: UpdateProfileInput) {
+export async function updateProfile(auth: Auth, userId: string, input: UpdateProfileInput) {
   const changes: Partial<typeof users.$inferInsert> = {
     firstName: input.firstName,
     lastName: input.lastName,
@@ -219,13 +267,18 @@ export async function updateProfile(db: Db, userId: string, input: UpdateProfile
     changes.replyInstruction = input.replyInstruction;
   }
 
-  const [profile] = await db
-    .update(users)
-    .set(changes)
-    .where(eq(users.id, userId))
-    .returning(profileColumns);
+  const { internalAdapter } = await auth.$context;
+  const user = await internalAdapter.updateUser<typeof users.$inferSelect>(userId, changes);
 
-  return profile ?? null;
+  return user
+    ? {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        replyInstruction: user.replyInstruction,
+      }
+    : null;
 }
 
 export type CreateAdminInput = {

@@ -1,7 +1,7 @@
 /**
  * Walks through the product's success criteria against a running local stack: signs in a new user
  * through Mailpit, connects the development mailbox, saves a playbook, records five simulated
- * emails and prints how each ended. Start `pnpm services:up`, the API with
+ * emails and prints how each ended. Start `docker-compose.dev.yml`, the API with
  * `CHANNEL_PROVIDERS=mailpit`, and the worker, which needs a model API key.
  */
 

@@ -1,9 +1,10 @@
-import { users } from "@leren/db";
+import { sessions, users } from "@leren/db";
 import { createTestDatabase } from "@leren/db/testing";
 import type { TestDatabase } from "@leren/db/testing";
 import { createInMemoryEmailSender } from "@leren/email/testing";
 import type { InMemoryEmailSender } from "@leren/email/testing";
 import type { Logger } from "@leren/logger";
+import { createInMemorySessionStorage } from "@leren/session-store/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -241,5 +242,133 @@ describe("email code authentication", () => {
 
     expect(await profileA.json()).toMatchObject({ user: { email: "a@example.com" } });
     expect(await profileB.json()).toMatchObject({ user: { email: "b@example.com" } });
+  });
+});
+
+describe("login sessions cached in a session storage", () => {
+  let database: TestDatabase;
+  let sender: InMemoryEmailSender;
+  let auth: ReturnType<typeof createAuth>;
+  let app: ReturnType<typeof createApp>;
+
+  const storage = createInMemorySessionStorage();
+
+  const signIn = async (email: string) => {
+    const headers = { "content-type": "application/json", origin: ORIGIN };
+
+    await app.request("/api/auth/email-otp/send-verification-otp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email, type: "sign-in" }),
+    });
+
+    const otp = /\b\d{6}\b/.exec(sender.sent.at(-1)?.text ?? "")?.[0];
+
+    const response = await app.request("/api/auth/sign-in/email-otp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email, otp }),
+    });
+
+    return response.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+  };
+
+  const status = async (cookie: string) =>
+    (await app.request("/api/me", { headers: { cookie } })).status;
+
+  const userIdOf = async (email: string) =>
+    (await database.db.select({ id: users.id }).from(users).where(eq(users.email, email)))[0]?.id ??
+    "";
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    sender = createInMemoryEmailSender();
+
+    const logger = createSilentLogger();
+
+    auth = createAuth({
+      db: database.db,
+      emailSender: sender,
+      logger,
+      secret: "test-secret-test-secret-test-secret-1234",
+      baseURL: "http://localhost:3000",
+      trustedOrigins: [ORIGIN],
+      sessionStorage: storage,
+    });
+
+    app = createApp({
+      auth,
+      db: database.db,
+      logger,
+      requestKnowledgeIndex: vi.fn(),
+      mcp: { secret: MCP_SECRET },
+    });
+  });
+
+  afterAll(async () => {
+    await database.drop();
+  });
+
+  it("serves a signed-in request from the cache without reading the session row", async () => {
+    const cookie = await signIn("cached@example.com");
+
+    await database.db
+      .delete(sessions)
+      .where(eq(sessions.userId, await userIdOf("cached@example.com")));
+
+    expect(await status(cookie)).toBe(200);
+  });
+
+  it("falls back to the session row when the cache cannot be read", async () => {
+    const cookie = await signIn("fallback@example.com");
+
+    storage.unreachable = true;
+
+    try {
+      expect(await status(cookie)).toBe(200);
+    } finally {
+      storage.unreachable = false;
+    }
+  });
+
+  it("ends the cached and stored sessions of a user", async () => {
+    const cookie = await signIn("ended@example.com");
+
+    await auth.endUserSessions(await userIdOf("ended@example.com"));
+
+    expect(await status(cookie)).toBe(401);
+  });
+
+  it("shows a profile update in the cached session", async () => {
+    const cookie = await signIn("renamed@example.com");
+
+    const update = await app.request("/api/me", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ firstName: "Grace", lastName: "Hopper" }),
+    });
+
+    expect(update.status).toBe(200);
+
+    const session = await app.request("/api/auth/get-session", { headers: { cookie } });
+
+    expect(await session.json()).toMatchObject({ user: { name: "Grace Hopper" } });
+  });
+
+  it("fails to end the sessions of a user when the cache cannot be cleared", async () => {
+    const cookie = await signIn("stuck@example.com");
+
+    storage.unreachable = true;
+
+    try {
+      await expect(auth.endUserSessions(await userIdOf("stuck@example.com"))).rejects.toThrow();
+    } finally {
+      storage.unreachable = false;
+    }
+
+    expect(await status(cookie)).toBe(200);
   });
 });
