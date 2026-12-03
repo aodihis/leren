@@ -32,6 +32,15 @@ function refuse(c: Context, refusal: AdminRefusal) {
     : c.json(NOT_FOUND, 404);
 }
 
+const SESSIONS_NOT_ENDED = {
+  error:
+    "The action was applied, but the sessions of the user could not be ended. Sign them out again.",
+} as const;
+
+function answerEnded(c: AdminContext, ended: boolean) {
+  return ended ? c.body(null, 204) : c.json(SESSIONS_NOT_ENDED, 503);
+}
+
 /**
  * Mounts the backoffice routes under `/api/admin` (decision 0076). They are the one exception to
  * scoping queries by the signed-in user, so every route sits behind `requireAdmin`, and every
@@ -42,6 +51,13 @@ export function createAdminRouter(
   db: Db,
   requestKnowledgeIndex: (playbookId: string) => Promise<void>,
 ) {
+  /** Ends the sessions of the user that the route names, and reports whether the cache was cleared. */
+  const sessionsEnded = (c: AdminContext) =>
+    auth.endUserSessions(c.req.param("id") ?? "").then(
+      () => true,
+      () => false,
+    );
+
   return new Hono<{ Variables: AdminVariables }>()
     .use("/api/admin/*", requireAdmin(auth))
     .get("/api/admin/overview", async (c) => {
@@ -68,7 +84,11 @@ export function createAdminRouter(
       async (c) => {
         const result = await banUser(db, { ...actionInput(c), reason: c.req.valid("json").reason });
 
-        return result.status === "done" ? c.body(null, 204) : refuse(c, result);
+        if (result.status !== "done") {
+          return refuse(c, result);
+        }
+
+        return answerEnded(c, await sessionsEnded(c));
       },
     )
     .post("/api/admin/users/:id/unban", validate("param", userParamsSchema), async (c) => {
@@ -79,7 +99,11 @@ export function createAdminRouter(
     .post("/api/admin/users/:id/sign-out", validate("param", userParamsSchema), async (c) => {
       const result = await signOutUser(db, actionInput(c));
 
-      return result.status === "done" ? c.body(null, 204) : refuse(c, result);
+      if (result.status !== "done") {
+        return refuse(c, result);
+      }
+
+      return answerEnded(c, await sessionsEnded(c));
     })
     .delete(
       "/api/admin/users/:id",
@@ -102,9 +126,11 @@ export function createAdminRouter(
           return refuse(c, result);
         }
 
+        const ended = await sessionsEnded(c);
+
         await Promise.all(result.playbookIds.map((id) => requestKnowledgeIndex(id)));
 
-        return c.body(null, 204);
+        return answerEnded(c, ended);
       },
     );
 }

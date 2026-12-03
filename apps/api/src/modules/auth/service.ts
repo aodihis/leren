@@ -3,6 +3,7 @@ import type { EmailSender } from "@leren/email";
 import { accounts, adminAuditLog, isBanInForce, sessions, users, verifications } from "@leren/db";
 import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
+import type { SessionStorage } from "@leren/session-store";
 import { eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { betterAuth } from "better-auth";
@@ -30,6 +31,8 @@ export type CreateAuthOptions = {
   secret: string;
   baseURL: string;
   trustedOrigins: string[];
+  /** Caches login sessions. Without it, every request reads its session from Postgres. */
+  sessionStorage?: SessionStorage;
 };
 
 /**
@@ -84,7 +87,7 @@ const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
  * sign in.
  */
 export function createAuth(options: CreateAuthOptions) {
-  return betterAuth({
+  const auth = betterAuth({
     appName: "Leren",
     secret: options.secret,
     baseURL: options.baseURL,
@@ -94,6 +97,12 @@ export function createAuth(options: CreateAuthOptions) {
       schema: { user: users, session: sessions, account: accounts, verification: verifications },
     }),
     advanced: { database: { generateId: "uuid" } },
+    ...(options.sessionStorage && {
+      secondaryStorage: options.sessionStorage,
+      session: { storeSessionInDatabase: true },
+      verification: { storeInDatabase: true },
+      rateLimit: { storage: "memory" },
+    }),
     user: {
       additionalFields: {
         firstName: { type: "string", required: false, input: true },
@@ -180,6 +189,27 @@ export function createAuth(options: CreateAuthOptions) {
       }),
     ],
   });
+
+  /**
+   * Ends every login session of a user, in Postgres and in the session cache. It throws when the
+   * cache is unreachable, because Better Auth only logs a failed cache delete and a cached session
+   * must never outlive its revocation.
+   */
+  async function endUserSessions(userId: string): Promise<void> {
+    try {
+      await options.sessionStorage?.ping();
+
+      const { internalAdapter } = await auth.$context;
+
+      await internalAdapter.deleteUserSessions(userId);
+    } catch (error) {
+      options.logger.error("Could not end the sessions of a user", { userId, error });
+
+      throw error;
+    }
+  }
+
+  return Object.assign(auth, { endUserSessions });
 }
 
 export type Auth = ReturnType<typeof createAuth>;

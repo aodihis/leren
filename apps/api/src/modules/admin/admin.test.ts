@@ -12,6 +12,7 @@ import type { TestDatabase } from "@leren/db/testing";
 import { createInMemoryEmailSender } from "@leren/email/testing";
 import type { InMemoryEmailSender } from "@leren/email/testing";
 import type { Logger } from "@leren/logger";
+import { createInMemorySessionStorage } from "@leren/session-store/testing";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +44,8 @@ function createSilentLogger(): Logger {
 
   return logger;
 }
+
+const sessionCache = createInMemorySessionStorage();
 
 describe("admin API", () => {
   let database: TestDatabase;
@@ -173,6 +176,7 @@ describe("admin API", () => {
       db: database.db,
       emailSender: sender,
       logger,
+      sessionStorage: sessionCache,
       secret: "test-secret-test-secret-test-secret-1234",
       baseURL: "http://localhost:3000",
       trustedOrigins: [ORIGIN],
@@ -308,6 +312,24 @@ describe("admin API", () => {
   });
 
   describe("ban", () => {
+    it("reports that the sessions could not be ended while the session cache is unreachable", async () => {
+      const { userId } = await addMember("stuck@example.com");
+
+      sessionCache.unreachable = true;
+
+      try {
+        const response = await asAdmin("POST", `/api/admin/users/${userId}/ban`, {
+          reason: "Spam",
+        });
+
+        expect(response.status).toBe(503);
+      } finally {
+        sessionCache.unreachable = false;
+      }
+
+      expect((await asAdmin("POST", `/api/admin/users/${userId}/sign-out`)).status).toBe(204);
+    });
+
     it("signs the user out, revokes their tokens, blocks sign-in and records the reason", async () => {
       const { userId, cookie } = await addMember("banned@example.com");
 

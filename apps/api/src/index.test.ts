@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   queue: { close: vi.fn() },
   createRabbitMqQueue: vi.fn(),
   rateLimiter: { close: vi.fn() },
+  sessionStorage: { close: vi.fn() },
   chatRunRegistry: { close: vi.fn() },
   chatStreams: { quit: vi.fn() },
   observer: { close: vi.fn() },
@@ -61,6 +62,10 @@ vi.mock("@leren/observability", () => ({ createObserver: () => mocks.observer })
 vi.mock("@leren/queue", () => ({ createRabbitMqQueue: mocks.createRabbitMqQueue }));
 
 vi.mock("@leren/rate-limit", () => ({ createRedisRateLimiter: () => mocks.rateLimiter }));
+
+vi.mock("@leren/session-store", () => ({
+  createRedisSessionStorage: () => mocks.sessionStorage,
+}));
 
 vi.mock("@leren/chat-runs", () => ({
   createRedisChatRunRegistry: () => mocks.chatRunRegistry,
@@ -216,6 +221,7 @@ describe("API entry point", () => {
     expect(mocks.observer.close).toHaveBeenCalledOnce();
     expect(mocks.queue.close).toHaveBeenCalledOnce();
     expect(mocks.rateLimiter.close).toHaveBeenCalledOnce();
+    expect(mocks.sessionStorage.close).toHaveBeenCalledOnce();
     expect(mocks.chatRunRegistry.close).toHaveBeenCalledOnce();
     expect(mocks.chatStreams.quit).toHaveBeenCalledOnce();
     expect(process.exit).toHaveBeenCalledWith(0);
