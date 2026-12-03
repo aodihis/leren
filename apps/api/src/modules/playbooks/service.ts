@@ -37,10 +37,7 @@ type ConditionsRow = typeof replyConditions.$inferSelect;
 
 export type PlaybookView = ReturnType<typeof toView>;
 
-/**
- * The outcome of changing a playbook. `not_found` means that the playbook does not exist or belongs
- * to another user.
- */
+/** The outcome of changing a playbook. */
 export type PlaybookResult = { status: "saved"; playbook: PlaybookView } | { status: "not_found" };
 
 /**
@@ -380,7 +377,6 @@ export async function listPlaybooks(
   return filters.usable ? views.filter((view) => view.usable) : views;
 }
 
-/** The most suggestions that one list of sender suggestions holds. */
 const SUGGESTION_LIMIT = 10;
 
 export type SenderSuggestions = {

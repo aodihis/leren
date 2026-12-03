@@ -2,7 +2,6 @@ import { and, eq, gt, isNull, lte, or } from "drizzle-orm";
 
 import { users } from "./schema";
 
-/** The status reason of a message that Leren stopped handling because its user is banned. */
 export const USER_BANNED = "user_banned";
 
 /**

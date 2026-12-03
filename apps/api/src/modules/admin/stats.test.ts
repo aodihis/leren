@@ -16,7 +16,6 @@ const NOW = new Date();
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
-/** Values that an admin must never see. Each appears in a row that the statistics read. */
 const PRIVATE = ["private-subject", "private-sender@example.com", "private-reply-body"];
 
 function ago(milliseconds: number): Date {

@@ -8,20 +8,10 @@ import { KNOWLEDGE_COLLECTION } from "./indexing";
 import type { KnowledgeVectorMetadata } from "./indexing";
 import { isKnowledgeUsable } from "./usable";
 
-/** The number of items a search returns at most. */
 export const KNOWLEDGE_SEARCH_LIMIT = 5;
 
-/**
- * The cosine similarity below which a vector is not a match. It lies between the highest score of
- * an unrelated query and the lowest score of a paraphrase, as measured with
- * `openai/text-embedding-3-small`, so a change of embedding model must revisit it.
- */
 export const DEFAULT_MIN_SCORE = 0.36;
 
-/**
- * The number of vectors read from the index before validity is applied. It is larger than the
- * result limit so that items which are filtered out do not leave the result short.
- */
 const CANDIDATE_LIMIT = 25;
 
 export type KnowledgeSearchDependencies = {
@@ -30,11 +20,7 @@ export type KnowledgeSearchDependencies = {
   embedder: Embedder;
 };
 
-/**
- * What a search is for. `userId` is mandatory, so a search can never read the playbooks of another
- * user. `playbookIds`, when it is a list, limits the search to those playbooks inside the index, so
- * the other playbooks of the user never take a place among the candidates.
- */
+/** What a search is for. */
 export type KnowledgeSearchQuery = {
   userId: string;
   text: string;
@@ -55,10 +41,7 @@ export type KnowledgeMatch = {
   score: number;
 };
 
-/**
- * The outcome of a search. `no_reliable_result` is an explicit answer that nothing usable is close
- * enough to the query, so a caller can abstain instead of guessing from weak matches.
- */
+/** The outcome of a search. */
 export type KnowledgeSearchResult =
   | { status: "found"; matches: KnowledgeMatch[] }
   | { status: "no_reliable_result" };

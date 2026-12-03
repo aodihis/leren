@@ -22,7 +22,6 @@ export interface RunAgentOptions extends Pick<
 /** What one Reply Agent run produced: its text answer and the messages of the run. */
 export interface ReplyRun {
   readonly output: string;
-  /** The messages of the run, including the results of the tools that the agent called. */
   readonly messages: readonly Message[];
 }
 

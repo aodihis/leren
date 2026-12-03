@@ -31,10 +31,6 @@ const queue = await createRabbitMqQueue({
 
 const db = createDb(config.DATABASE_URL);
 
-/**
- * The one observer of the process. It batches telemetry, so it is flushed after each reply run and
- * closed when the process stops, or the last batch is lost.
- */
 const observer = createObserver();
 
 /**
@@ -133,7 +129,6 @@ logger.info("Worker started", {
   jobs: jobs.map((job) => job.name),
 });
 
-/** The timers of the started roles. Each belongs to one role, so a process runs only its own. */
 const timers: NodeJS.Timeout[] = [];
 
 /** Runs `request` now and every `intervalMs`. A failure is logged, and the next tick asks again. */

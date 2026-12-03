@@ -87,26 +87,15 @@ export type AppDependencies = {
   logger: Logger;
   /** Asks the worker to bring the vector index of a playbook up to date. Must not throw. */
   requestKnowledgeIndex: (playbookId: string) => Promise<void>;
-  /** Runs the Assistant Agent for the chat. Without it, the chat reports that it is unavailable. */
   assistant?: Agent | undefined;
-  /**
-   * Where chat runs are registered and their events are kept. Without it, they are kept in this
-   * process, which suits tests and a single process.
-   */
   chatRuns?: ChatRunStores | undefined;
-  /** The enabled channel providers and their settings. Without it, no provider is enabled. */
   channelAccounts?: ChannelAccountsRouterDependencies | undefined;
   connectors?: ConnectorsRouterDependencies | undefined;
-  /** Records received emails for the gate. Without it, no email can be simulated. */
   inbox?: MessagesRouterDependencies | undefined;
   mcp: {
-    /** Signs MCP session tokens. At least 32 characters. */
     secret: string;
-    /** The address of the web application. Without it, a saved playbook has no link. */
     platformUrl?: string;
-    /** The retrieval collaborators of the `search_playbooks` tool. */
     search?: McpToolDependencies["search"];
-    /** Limits the access tokens of users per user. Without it, no call is limited. */
     rateLimiter?: RateLimiter;
   };
 };

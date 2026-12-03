@@ -37,9 +37,7 @@ export type AssistantRouterDependencies = {
   auth: Auth;
   db: Db;
   logger: Logger;
-  /** Runs the Assistant Agent. Without it the chat is unavailable and the other routes still work. */
   agent?: Agent | undefined;
-  /** Where runs are registered and their events are kept, shared by every API process. */
   runs: ChatRunStores;
 };
 

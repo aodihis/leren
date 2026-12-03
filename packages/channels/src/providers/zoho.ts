@@ -9,11 +9,6 @@ import {
   sendZohoReply,
 } from "./zoho-mail";
 
-/**
- * The domains of the Zoho data centers, keyed by the value of `ZOHO_REGION`. A Zoho account lives
- * in one data center, and its tokens are served at `accounts.<domain>` and its mail at
- * `mail.<domain>`.
- */
 export const ZOHO_REGIONS = {
   com: "zoho.com",
   eu: "zoho.eu",
@@ -27,10 +22,6 @@ export const ZOHO_REGIONS = {
 
 export type ZohoRegion = keyof typeof ZOHO_REGIONS;
 
-/**
- * The scopes of the Zoho provider. They let the product find the mailbox and its inbox, read mail,
- * and create drafts and replies (decision 0061). Zoho separates scopes with commas.
- */
 export const ZOHO_SCOPES = [
   "ZohoMail.accounts.READ",
   "ZohoMail.folders.READ",
@@ -38,14 +29,12 @@ export const ZOHO_SCOPES = [
   "ZohoMail.messages.CREATE",
 ] as const;
 
-/** The token error with which Zoho answers a refresh token that it no longer honours. */
 const REVOKED_GRANT_ERRORS = ["invalid_code"];
 
 export type ZohoProviderOptions = {
   clientId: string;
   clientSecret: string;
   region: ZohoRegion;
-  /** Replaces the global `fetch`, so tests can run without the network. */
   fetch?: typeof fetch;
 };
 

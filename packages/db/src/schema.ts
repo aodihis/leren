@@ -14,12 +14,6 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-/**
- * Application users, following Better Auth's `user` model with `firstName` and `lastName` added.
- * Users sign in with an emailed code and have no password. `name` stays empty until a profile is
- * saved. `replyInstruction` is the default reply instruction (0051). Roles and bans come from
- * Better Auth's admin plugin (0076).
- */
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -39,10 +33,6 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/**
- * Browser sessions. A session is created when a user enters a valid sign-in code and is removed
- * with its user.
- */
 export const sessions = pgTable(
   "sessions",
   {
@@ -61,10 +51,6 @@ export const sessions = pgTable(
   (table) => [index("sessions_user_id_idx").on(table.userId)],
 );
 
-/**
- * Sign-in methods linked to a user. Email code sign-in does not create rows here. The table exists
- * because Better Auth's data model requires it for other providers.
- */
 export const accounts = pgTable(
   "accounts",
   {
@@ -87,10 +73,6 @@ export const accounts = pgTable(
   (table) => [index("accounts_user_id_idx").on(table.userId)],
 );
 
-/**
- * Pending sign-in codes. `identifier` is the code's purpose and the email address, and `value`
- * holds the code and its attempt count.
- */
 export const verifications = pgTable(
   "verifications",
   {
@@ -104,10 +86,6 @@ export const verifications = pgTable(
   (table) => [index("verifications_identifier_idx").on(table.identifier)],
 );
 
-/**
- * The email templates of a user (decision 0072). `body` is sanitized HTML that contains the reply
- * placeholder `{reply}` exactly once, which the API checks before it stores the row.
- */
 export const emailTemplates = pgTable(
   "email_templates",
   {
@@ -123,12 +101,6 @@ export const emailTemplates = pgTable(
   (table) => [index("email_templates_user_id_idx").on(table.userId)],
 );
 
-/**
- * Playbooks: each row is one topic that says when the assistant replies and what it says.
- * `instruction` applies together with the user's default instruction (decision 0051). A null period
- * bound is open. Whether a playbook is usable is derived from `enabled` and the period and never
- * stored (decision 0036).
- */
 export const playbooks = pgTable(
   "playbooks",
   {
@@ -158,12 +130,6 @@ export const playbooks = pgTable(
 
 export const channelAccountStatusEnum = pgEnum("channel_account_status", ["active", "revoked"]);
 
-/**
- * A user's authorised account on a channel, such as one Gmail mailbox. `providerAccountId` is the
- * provider's stable identifier, so an account belongs to exactly one user. `credentials` is
- * encrypted. `syncCursor` is opaque outside its provider (decision 0041). Disabling a provider in
- * the configuration changes no row (decision 0038).
- */
 export const channelAccounts = pgTable(
   "channel_accounts",
   {
@@ -193,11 +159,6 @@ export const channelAccounts = pgTable(
 
 export const connectorStatusEnum = pgEnum("connector_status", ["active", "revoked"]);
 
-/**
- * A user's authorisation of an external MCP server, such as one Notion workspace (decision 0054).
- * `connector` names a definition in `@leren/connectors`. `credentials` is encrypted text with the
- * same format as `channel_accounts.credentials`. A user has at most one row for each connector.
- */
 export const connectors = pgTable(
   "connectors",
   {
@@ -216,11 +177,6 @@ export const connectors = pgTable(
   (table) => [unique("connectors_user_connector_unique").on(table.userId, table.connector)],
 );
 
-/**
- * The reply conditions of a playbook for one channel, at most one row per channel. `channel` is
- * text, so a new channel needs no migration. `settings` is defined and validated per channel by the
- * API and `@leren/auto-reply`, which keeps `playbooks` channel-agnostic.
- */
 export const replyConditions = pgTable(
   "reply_conditions",
   {
@@ -241,11 +197,6 @@ export const replyConditions = pgTable(
   ],
 );
 
-/**
- * The sender allowlist entries of the email conditions of a playbook, one row for each entry
- * (decision 0088). The API writes them in the transaction that writes the conditions, so they
- * always equal the allowlist. An entry is a lower case address or `@domain`.
- */
 export const playbookSenderEntries = pgTable(
   "playbook_sender_entries",
   {
@@ -271,12 +222,6 @@ export const messageStatusEnum = pgEnum("message_status", [
   "failed",
 ]);
 
-/**
- * The record of one received message and where it stands in the pipeline (decision 0039). The body
- * is cut to a fixed length, and `bodyTruncated` says when. A message is unique on the user,
- * channel, provider and `providerMessageId`, so recording is idempotent. `status` only moves
- * forward.
- */
 export const messages = pgTable(
   "messages",
   {
@@ -322,22 +267,10 @@ export const messages = pgTable(
   ],
 );
 
-/**
- * How the reply pipeline ended for one message (decision 0043): a reply to approve, a message that
- * the user must handle, or a message that is not for the user.
- */
 export const replyOutcomeEnum = pgEnum("reply_outcome", ["answer", "escalate", "ignore"]);
 
-/**
- * How a reply is delivered (decision 0046): as a draft in the user's mailbox, or sent at once.
- */
 export const deliveryModeEnum = pgEnum("delivery_mode", ["draft", "send"]);
 
-/**
- * How far the delivery of a reply got (decision 0046): `pending` is queued, `started` has called or
- * is about to call the provider without an answer, `completed` has the provider's id stored, and
- * `failed` ended with an error.
- */
 export const deliveryStateEnum = pgEnum("delivery_state", [
   "pending",
   "started",
@@ -345,12 +278,6 @@ export const deliveryStateEnum = pgEnum("delivery_state", [
   "failed",
 ]);
 
-/**
- * The result of the reply pipeline, at most one row per message (decision 0043). `body` is set only
- * for the `answer` outcome. The `delivery*` columns record delivering the reply (decision 0046).
- * `deliveryRequest` is written before the provider is called, and check constraints keep the
- * delivery record complete for each state.
- */
 export const replyDecisions = pgTable(
   "reply_decisions",
   {
@@ -403,11 +330,6 @@ export const replyDecisions = pgTable(
 
 export const mcpClientRoleEnum = pgEnum("mcp_client_role", ["assistant", "reply"]);
 
-/**
- * MCP sessions. The id is the signed token's `jti`, so a token is valid only while its row exists
- * and is neither expired nor revoked. A reply session can read only the `playbookIds` that the gate
- * allowed for `messageId`. `name` is set only for access tokens that the user created.
- */
 export const mcpSessions = pgTable(
   "mcp_sessions",
   {
@@ -427,10 +349,6 @@ export const mcpSessions = pgTable(
   (table) => [index("mcp_sessions_user_id_idx").on(table.userId)],
 );
 
-/**
- * One row for each MCP tool call. `summary` holds the redacted arguments and never a token or a
- * knowledge body. `sessionId` is not a foreign key, so the log outlives its session.
- */
 export const mcpAuditLog = pgTable(
   "mcp_audit_log",
   {
@@ -447,10 +365,8 @@ export const mcpAuditLog = pgTable(
   (table) => [index("mcp_audit_log_user_id_idx").on(table.userId)],
 );
 
-/** The actions of the admin audit log that the command line records. They have no admin. */
 export const COMMAND_LINE_AUDIT_ACTIONS = ["admin.created_by_cli", "admin.granted_by_cli"] as const;
 
-/** Every action that the admin audit log records. */
 export const ADMIN_AUDIT_ACTIONS = [
   ...COMMAND_LINE_AUDIT_ACTIONS,
   "user.banned",
@@ -461,11 +377,6 @@ export const ADMIN_AUDIT_ACTIONS = [
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
 
-/**
- * One row for each action an admin takes in the backoffice, and for each admin the command line
- * creates. `adminUserId` is null for the command line. `targetEmail` is copied at the time of the
- * action, so the record of a deleted user still names who was deleted.
- */
 export const adminAuditLog = pgTable(
   "admin_audit_log",
   {

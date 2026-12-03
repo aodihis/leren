@@ -28,10 +28,6 @@ const logger = createLogger({ name: "api" });
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 
-/**
- * The one observer of the process. It batches telemetry, so it must be closed when the process
- * stops, or the last batch is lost.
- */
 const observer = createObserver();
 
 const queue = await createRabbitMqQueue({

@@ -4,12 +4,10 @@ import type { ReplyPipelineDeps } from "@leren/reply-agent";
 
 import type { PipelineRunner } from "./service";
 
-/** What the pipeline runner needs from the process. It is built once and shared by every run. */
+/** What the pipeline runner needs from the process. */
 export type PipelineRunnerOptions = {
-  /** The answering agent and the stages of the reply pipeline. */
   agents: ReplyPipelineDeps["agents"];
   observer: Observer;
-  /** The address of the MCP server of the API. */
   mcpUrl: string;
 };
 

@@ -2,12 +2,7 @@ import type { EvalReporter } from "@anvia/core/evals";
 import type { AgentObservabilityOptions } from "@anvia/core/observability";
 import type { PipelineObservabilityOptions } from "@anvia/core/pipeline";
 
-/**
- * The vendor-neutral surface that applications and packages use for tracing.
- *
- * Callers never see which backend records the traces. A backend is one implementation of this
- * interface, so replacing it changes only the factory in `index.ts`.
- */
+/** The vendor-neutral surface that applications and packages use for tracing. */
 export interface Observer {
   readonly enabled: boolean;
 

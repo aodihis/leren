@@ -5,9 +5,7 @@ import type {
   KnowledgeSearchQuery,
 } from "./search";
 
-/**
- * A labelled retrieval case: a search and the ids of the playbooks that a correct search returns.
- */
+/** A labelled retrieval case: a search and the playbook ids a correct search returns. */
 export type RecallCase = {
   query: KnowledgeSearchQuery;
   relevantIds: string[];

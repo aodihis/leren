@@ -14,16 +14,12 @@ import {
 } from "./schema";
 import { buildSimulatedEmail, getMessage, listMessages, suggestSenders } from "./service";
 
-/**
- * What the router needs beyond the database. `recordEmail` records an email and publishes it to
- * the gate. `simulate` turns on the route that records a simulated email.
- */
+/** What the router needs beyond the database. */
 export type MessagesRouterDependencies = {
   recordEmail: (email: InboundEmail) => Promise<RecordResult>;
   simulate: boolean;
 };
 
-/** The dependencies of an API without an inbox. The simulation route answers with not found. */
 export const NO_INBOX: MessagesRouterDependencies = {
   recordEmail: async () => {
     throw new Error("No inbox is configured");

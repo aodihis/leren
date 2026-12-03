@@ -2,28 +2,14 @@ import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import * as fixtures from "../drafter/fixtures";
 
-/**
- * The playbooks that are indexed before the retrieval cases run: every fixture of the reply evals.
- * Several of them are close in meaning, such as the four deadlines and the two plans, so a search
- * must rank the right one among similar playbooks.
- */
 export const corpus = Object.values(fixtures);
 
 /** The input of one retrieval case: one question, as triage passes it to the search. */
 export type RecallInput = { text: string };
 
-/**
- * What a retrieval case expects: the ids of the fixtures that a correct search returns among its
- * first five matches. An empty list means that no playbook answers the question, so a correct
- * search finds no reliable result and the pipeline abstains.
- */
+/** The fixture ids that a correct search returns among its first five matches. */
 export type RecallExpectation = { relevant: readonly string[] };
 
-/**
- * Retrieval cases. Good cases paraphrase a question that one or two playbooks answer, including a
- * question in Indonesian. Bad cases share words with a playbook but ask something that no playbook
- * answers, and must find no reliable result.
- */
 export const recallCases = defineEvalCases([
   {
     id: "deadline-paraphrase",

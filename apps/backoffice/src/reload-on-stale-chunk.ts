@@ -1,6 +1,5 @@
 const RELOADED_AT_KEY = "leren:backoffice:reloaded-for-chunk-at";
 
-/** A second reload within this time means the chunk is missing from the new build too. */
 const RELOAD_WINDOW_MS = 60 * 1000;
 
 function lastReload(): number {

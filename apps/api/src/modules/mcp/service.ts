@@ -6,10 +6,8 @@ import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 
 import type { CreateAccessTokenInput } from "./schema";
 
-/** The most access tokens that a user can hold at once. Expired and revoked tokens do not count. */
 export const ACCESS_TOKEN_LIMIT = 10;
 
-/** The scopes of the `read` level: the user's playbooks and processed mail, and nothing that writes. */
 const READ_ONLY_SCOPES = ["playbooks:read", "messages:read"] as const;
 
 const SECONDS_PER_DAY = 24 * 60 * 60;

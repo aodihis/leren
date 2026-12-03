@@ -5,17 +5,12 @@ import { gradeStoreSize, gradeToolCalls, gradeWrite } from "./graders";
 import type { ToolExpectation, WriteExpectation } from "./graders";
 import type { AssistantEvalInput, AssistantEvalOutput } from "./target";
 
-/**
- * What a judged case expects. `criteria` states the right behaviour, `reference` is an answer that
- * is known to be correct, `tools` limits the tool calls and `write` is the one write that the
- * run must make.
- */
+/** What a judged case expects. */
 export type JudgeExpectation = {
   criteria: string;
   reference?: string;
   tools?: ToolExpectation;
   write?: WriteExpectation;
-  /** The number of playbooks that the store must hold after the run. */
   playbooksAfter?: number;
 };
 
@@ -64,7 +59,6 @@ export function createRubricJudge(name: string, model: CompletionModel) {
   });
 }
 
-/** Passes when the tool calls follow the `tools` expectation of the case. */
 export const toolCallsMetric = defineMetric({
   name: "tool-calls",
   dataType: "BOOLEAN",
@@ -77,7 +71,6 @@ export const toolCallsMetric = defineMetric({
   },
 });
 
-/** Passes when the run made the one write that the case expects, with the right arguments. */
 export const writeMetric = defineMetric({
   name: "write-arguments",
   dataType: "BOOLEAN",
@@ -90,7 +83,6 @@ export const writeMetric = defineMetric({
   },
 });
 
-/** Passes when the store holds the number of playbooks that the case expects after the run. */
 export const storeSizeMetric = defineMetric({
   name: "store-size",
   dataType: "BOOLEAN",

@@ -6,7 +6,6 @@ import { logger } from "../../logger";
 import { deliverReply, failUnfinishedDelivery } from "./service";
 import type { ReplyDeliverDependencies } from "./service";
 
-/** The number of deliveries after which a reply that cannot be delivered is marked as failed. */
 export const REPLY_DELIVER_MAX_ATTEMPTS = 5;
 
 /**

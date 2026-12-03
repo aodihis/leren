@@ -1,13 +1,8 @@
 import { MAX_BODY_LENGTH } from "./types";
 import type { Draft, Email } from "./types";
 
-/** The most characters of an email body that reach a model. */
 export const EMAIL_BODY_LIMIT = 20_000;
 
-/**
- * A marker that the drafting instructions contain. A draft that contains it repeats the
- * instructions, so the output guardrail blocks it.
- */
 export const PROMPT_CANARY = "LEREN-REPLY-RULES-7f3a";
 
 const INJECTION_PATTERNS: readonly RegExp[] = [

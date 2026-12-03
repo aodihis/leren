@@ -11,7 +11,6 @@ const STOP_KEY_TTL_MS = 60 * 1000;
 const STOP_POLL_MS = 1000;
 const FINISH_POLL_MS = 200;
 
-/** Registers a run unless its conversation has one, and adds it to its user's set. */
 const START_SCRIPT = `
 if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then
   redis.call('SADD', KEYS[2], ARGV[3])
@@ -21,7 +20,6 @@ end
 return 0
 `;
 
-/** Stores a run and restarts its expiry when the registered run has the id `ARGV[1]`. */
 const REFRESH_SCRIPT = `
 local value = redis.call('GET', KEYS[1])
 if value and cjson.decode(value)['id'] == ARGV[1] then
@@ -32,7 +30,6 @@ end
 return 0
 `;
 
-/** Removes a run when the registered run has the id `ARGV[1]`. */
 const FINISH_SCRIPT = `
 local value = redis.call('GET', KEYS[1])
 if value and cjson.decode(value)['id'] == ARGV[1] then
@@ -59,11 +56,8 @@ function parseSignal(message: string): Signal | undefined {
 
 export type RedisChatRunRegistryOptions = {
   url: string;
-  /** Prefixes every key and the signal channel, so other uses of the same Redis do not collide. */
   prefix?: string;
-  /** How long a run stays registered without a refresh. */
   runTtlMs?: number;
-  /** How long without a refresh before a stop may remove a run whose owner does not answer. */
   staleAfterMs?: number;
 };
 

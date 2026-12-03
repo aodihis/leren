@@ -2,10 +2,6 @@ import { Redis } from "ioredis";
 
 import type { RateLimitResult, RateLimitRule, RateLimiter } from "./types";
 
-/**
- * Increments the counter and sets its expiry in one step, so a crash between the two can never
- * leave a counter that does not expire. Returns the count and the milliseconds left in the window.
- */
 const CONSUME_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 local ttl = redis.call('PTTL', KEYS[1])
@@ -18,7 +14,6 @@ return { count, ttl }
 
 export type RedisRateLimiterOptions = {
   url: string;
-  /** Prefixes every key, so the limiter does not collide with other uses of the same Redis. */
   prefix?: string;
 };
 

@@ -22,7 +22,6 @@ import { BACKOFFICE_CLIENT, CLIENT_HEADER, createAdmin, createAuth } from "../au
 const ORIGIN = "http://localhost:5173";
 const MISSING_ID = "00000000-0000-4000-8000-000000000000";
 
-/** Values that an admin must never see. Each appears in a row that belongs to the member. */
 const PRIVATE = [
   "private-mailbox-label",
   "private-credentials",

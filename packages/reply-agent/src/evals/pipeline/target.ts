@@ -11,28 +11,17 @@ import type { Playbook } from "../../pipeline/playbooks";
 import type { Email, ReplyResult } from "../../pipeline/types";
 import { observer } from "../observer";
 
-/** The input of one pipeline case: the message as the worker passes it, and what search returns. */
+/** One pipeline case's input: the message as the worker passes it, and search results. */
 export type PipelineCaseInput = {
   email: Email;
-  /** Whether the gate asked triage to check that the email addresses the user. */
   checkMention?: boolean;
   replyInstructions?: string;
-  /** The user's playbooks that match any query. An empty list is no reliable result. */
   playbooks: readonly Playbook[];
-  /**
-   * The ids that the email gate allowed for the message. The fake tools return only these
-   * playbooks, as a reply session of the MCP server does, and the pipeline gets the same set. Unset
-   * means that every playbook of the case is allowed.
-   */
   allowedPlaybookIds?: readonly string[];
-  /**
-   * The search score of each playbook, by id, which orders the matches from highest to lowest as a
-   * vector search ranks them. A playbook without a score gets 0.8. Unset keeps the order of the case.
-   */
   ranking?: Readonly<Record<string, number>>;
 };
 
-/** What one pipeline run produced, with the ids of the playbooks that the tools could return. */
+/** One pipeline run's output, with the playbook ids the tools could return. */
 export type PipelineCaseOutput = {
   result: ReplyResult;
   readableIds: readonly string[];

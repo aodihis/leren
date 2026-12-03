@@ -29,29 +29,19 @@ export type ReplyDeliverDependencies = {
   channels: ChannelAccountsDependencies;
 };
 
-/**
- * What a run did. `delivered` means the provider accepted the delivery. `refused` and `rejected`
- * mean the delivery ended without a call or was refused, and the message is `failed`. `unknown`
- * means an earlier call has no recorded end. `ignored` means nothing was delivered.
- */
+/** What a run did. */
 export type ReplyDeliverOutcome = "delivered" | "refused" | "rejected" | "unknown" | "ignored";
 
-/** The reason that is stored when the original is bulk mail, or comes from the account itself. */
 export const DELIVERY_REFUSED = "delivery_refused";
 
-/** The reason that is stored when the account or its provider cannot deliver. */
 export const DELIVERY_UNAVAILABLE = "delivery_unavailable";
 
-/** The reason that is stored when a delivery could not be finished. */
 export const DELIVERY_ERROR = "delivery_error";
 
-/** The reason that is stored when a delivery has no recorded end, so that its outcome is unknown. */
 export const DELIVERY_UNKNOWN = "delivery_unknown";
 
-/** The domain of the `Message-ID` header of every reply that the product delivers. */
 const MESSAGE_ID_DOMAIN = "leren.local";
 
-/** The longest error, in characters, that is stored with a failed delivery. */
 const ERROR_LENGTH = 500;
 
 type DeliveryRecord = {

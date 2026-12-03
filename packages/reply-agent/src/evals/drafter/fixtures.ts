@@ -6,7 +6,6 @@ function playbook(fields: Pick<Playbook, "id" | "topic" | "information"> & Parti
   return { instruction: "", ...fields } satisfies Playbook;
 }
 
-/** The playbooks that the drafter evals use. All of the people and details are invented. */
 export const DEADLINE = playbook({
   id: fixtureId("pb-deadline"),
   topic: "Project Atlas deadline",

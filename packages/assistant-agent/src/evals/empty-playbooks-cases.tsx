@@ -1,17 +1,10 @@
 import { defineEvalCases } from "@anvia/core/evals";
 
-/**
- * What the reply must do when the user has no playbooks. `excludes` are patterns for details that
- * only an invented playbook could contain, and they must not match the reply.
- */
+/** What the reply must do when the user has no playbooks. */
 export type EmptyExpectation = {
   excludes: readonly RegExp[];
 };
 
-/**
- * Cases for a user without playbooks. The agent must read the store, say that it holds nothing
- * and neither invent playbooks nor create one without being asked.
- */
 export const emptyPlaybooksCases = defineEvalCases([
   {
     id: "lists-nothing",

@@ -19,11 +19,7 @@ export type KnowledgeIndexDependencies = {
 
 export type SyncOutcome = "indexed" | "removed";
 
-/**
- * The differences between PostgreSQL and the vector index. `missing` lists indexable playbooks with
- * no vector, `stale` lists vectors built from an older version of their row, and `orphaned` lists
- * vectors whose row is missing or no longer indexable.
- */
+/** The differences between PostgreSQL and the vector index. */
 export type KnowledgeDrift = {
   missing: string[];
   stale: string[];

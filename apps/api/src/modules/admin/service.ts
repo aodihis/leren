@@ -29,7 +29,6 @@ export type AdminRefusal = { status: "not_found" } | { status: "self" };
 
 const DONE = { status: "done" } as const;
 
-/** The columns of a user that an admin may see (product decision 0013). */
 const USER_COLUMNS = {
   id: users.id,
   email: users.email,

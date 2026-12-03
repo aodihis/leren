@@ -1,10 +1,6 @@
 import type { Message } from "@anvia/core";
 import { z } from "zod";
 
-/**
- * A playbook that a playbook tool returned. Only the fields that the stages read are required, and
- * the rest of the view is kept as it arrived.
- */
 const playbookSchema = z.looseObject({
   id: z.string().min(1),
   topic: z.string(),
@@ -16,7 +12,6 @@ export type Playbook = z.infer<typeof playbookSchema>;
 
 const MAX_DEPTH = 8;
 
-/** The MCP tools whose results are playbooks. The results of any other tool are not read. */
 const PLAYBOOK_TOOLS = ["search_playbooks", "list_playbooks", "get_playbook"];
 
 /**
@@ -122,10 +117,6 @@ export function collectPlaybooks(messages: readonly Message[]): Playbook[] {
   return mergePlaybooks([], found);
 }
 
-/**
- * The start of the error that the MCP server returns when the arguments of a tool call do not match
- * the tool's input schema.
- */
 const INPUT_VALIDATION_ERROR = "Input validation error";
 
 /**

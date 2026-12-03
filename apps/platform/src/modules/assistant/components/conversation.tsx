@@ -24,7 +24,6 @@ const STARTERS = [
 const TITLE_LENGTH = 60;
 const MAX_MESSAGE_LENGTH = 4000;
 
-/** How far from the bottom, in pixels, the conversation still counts as scrolled to the end. */
 const BOTTOM_THRESHOLD = 32;
 
 function titleFrom(text: string): string {
@@ -33,11 +32,6 @@ function titleFrom(text: string): string {
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line;
 }
 
-/**
- * Styles for the elements of an assistant reply. The assistant writes Markdown, so lists, bold text
- * and links are rendered as elements instead of showing their markers. Raw HTML in a reply is not
- * rendered, because react-markdown ignores it by default.
- */
 const MARKDOWN_COMPONENTS: Components = {
   p: ({ node: _node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
   ul: ({ node: _node, ...props }) => <ul className="list-disc space-y-1.5 pl-6" {...props} />,
@@ -109,21 +103,13 @@ function textOf(message: UIMessage): string {
 }
 
 interface ConversationProps {
-  /** The id of the conversation, which is the agent's memory session. */
   id: string;
-  /** The title that was stored with an existing conversation. */
   title: string | undefined;
-  /** The stored messages. They replace the shown ones when a server run of this chat ends. */
   initialMessages: readonly UIMessage[];
-  /** Whether a run of this conversation is answering on the server, as the route last loaded it. */
   running: boolean;
-  /** The stream of the running answer, which the page resumes when it streamed it before. */
   streamId: string | null;
-  /** Whether the server could tell if the conversation runs, so `running` can be trusted. */
   runStatusKnown: boolean;
-  /** Whether the server has an assistant to talk to. */
   available: boolean;
-  /** The name the welcome screen greets. */
   userName: string;
   /**
    * Called when a run ends, so that the history list can show the conversation. It settles once the

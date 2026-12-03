@@ -1,12 +1,7 @@
 import { Redis } from "ioredis";
 
-/** The key prefix of the verification codes that Better Auth would otherwise cache. */
 const VERIFICATION_PREFIX = "verification:";
 
-/**
- * Adds one to a counter and sets its expiry only when the counter is created, in one step, so a
- * crash between the two can never leave a counter that does not expire.
- */
 const INCREMENT_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -32,7 +27,6 @@ export type SessionStorage = {
 
 export type RedisSessionStorageOptions = {
   url: string;
-  /** Prefixes every key, so the storage does not collide with other uses of the same Redis. */
   prefix?: string;
   /** Receives each failure that the storage absorbs, so the caller can log it. */
   onError?: (error: unknown) => void;

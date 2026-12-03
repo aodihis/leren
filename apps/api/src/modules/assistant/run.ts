@@ -9,10 +9,8 @@ import type { Logger } from "@leren/logger";
 import type { Agent } from "./agent";
 import { closeUnfinishedTurn } from "./service";
 
-/** How often a run restarts its expiry in the registry, well within the registry's expiry. */
 const HEARTBEAT_MS = 60 * 1000;
 
-/** The abort reason of a run that a shutdown of its process stopped, not its user. */
 const SHUTDOWN = "shutdown";
 
 /** The note that ends the history of a run that ended without an answer, by how it ended. */
@@ -24,7 +22,7 @@ function unfinishedNote(signal: AbortSignal): string {
   return signal.reason === SHUTDOWN ? INTERRUPTED_NOTE : STOPPED_NOTE;
 }
 
-/** The runs that this process owns, so that a shutdown can stop them while Redis is reachable. */
+/** The runs this process owns, so a shutdown can stop them while Redis is reachable. */
 export type LocalChatRuns = {
   /** Whether the process is shutting down, so it must not start a run. */
   closed(): boolean;
@@ -74,18 +72,14 @@ export function createLocalChatRuns(): LocalChatRuns {
   };
 }
 
-/** How long a run stops writing events after a write fails, so a down Redis cannot slow it. */
 const WRITE_PAUSE_MS = 5000;
 
-/**
- * A store of the client events of runs. `keepAlive`, when the store has it, restarts the expiry of
- * a running stream, so the stream of a crashed process ends with its run.
- */
+/** A store of the client events of runs. */
 export type ChatStreamStore = ResumableStreamStore<ClientResumableEvent> & {
   keepAlive?(input: { streamId: string }): Promise<void>;
 };
 
-/** Where the runs of the chat are registered, where their events are written and who owns them. */
+/** Where the chat's runs are registered, where their events go, and who owns them. */
 export type ChatRunStores = {
   registry: ChatRunRegistry;
   streams: ChatStreamStore;

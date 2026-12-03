@@ -4,7 +4,6 @@ export type SuiteMap = Readonly<Record<string, () => Promise<unknown>>>;
 /** Options of `runSuites`. */
 export interface RunSuitesOptions {
   readonly suites: SuiteMap;
-  /** Suite names to run. Empty runs all. */
   readonly requested: readonly string[];
   /** Releases shared resources after the run. */
   readonly close?: () => Promise<void>;

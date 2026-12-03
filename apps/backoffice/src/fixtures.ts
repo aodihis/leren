@@ -1,4 +1,3 @@
-/** An overview as the API returns it, for tests that render the overview page. */
 export const OVERVIEW = {
   users: { total: 12, newLast7Days: 3, newLast30Days: 7, banned: 1 },
   mailboxes: [

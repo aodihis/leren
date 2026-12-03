@@ -135,10 +135,8 @@ function createScriptedAgent(steps: readonly FakeStep[]): Agent {
     });
 }
 
-/** The saved end of a stopped answer. */
 const STOPPED = { role: "assistant", content: [{ type: "text", text: STOPPED_NOTE }] };
 
-/** The saved end of an answer that a shutdown interrupted. */
 const INTERRUPTED = { role: "assistant", content: [{ type: "text", text: INTERRUPTED_NOTE }] };
 
 /** A registry read that fails as it does while Redis is unreachable. */

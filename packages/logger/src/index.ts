@@ -1,17 +1,9 @@
 import pino from "pino";
 
-/**
- * Structured key-value data attached to a log entry. An `Error` stored under the `error` key is
- * serialized with its message and stack trace.
- */
+/** Structured key-value data attached to a log entry. */
 export type LogMetadata = Record<string, unknown>;
 
-/**
- * A logger that does not depend on any logging library.
- *
- * Every method takes a message and optional metadata. Metadata from `child` is included in every
- * entry written by the returned logger, such as a request ID or a job ID.
- */
+/** A logger that does not depend on any logging library. */
 export interface Logger {
   debug(message: string, metadata?: LogMetadata): void;
   info(message: string, metadata?: LogMetadata): void;

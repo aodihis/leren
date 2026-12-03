@@ -6,10 +6,7 @@ export type MentionDetection = "alias" | "alias_then_llm";
 
 export type ThreadMode = "new" | "reply" | "both";
 
-/**
- * The email conditions of an auto-reply rule. A sender allowlist holds full addresses and
- * `@domain` entries. `mentionAliases` extends the user's own names when detecting a mention.
- */
+/** The email conditions of an auto-reply rule. */
 export interface EmailConditions {
   senderMode: SenderMode;
   senderAllowlist: readonly string[];
@@ -23,11 +20,7 @@ export interface EmailConditions {
   skipBulkMail: boolean;
 }
 
-/**
- * The facts about a received email that the conditions look at. `isBulk` is true for a mailing
- * list or an automatically generated message, and `isReply` is true when the message belongs to an
- * existing thread. The caller derives both from the headers.
- */
+/** The facts about a received email that the conditions look at. */
 export interface EmailFacts {
   from: string;
   to: readonly string[];
@@ -37,9 +30,7 @@ export interface EmailFacts {
   isBulk: boolean;
 }
 
-/**
- * The mailbox owner. `names` holds the user's own names, such as the first name and the full name.
- */
+/** The mailbox owner. */
 export interface EmailRecipient {
   email: string;
   names: readonly string[];
@@ -56,11 +47,7 @@ export type SkipReason =
 
 export type HandleReason = "recipient" | "mention";
 
-/**
- * The result of evaluating the conditions. `check_mention` means that the conditions exclude the
- * message unless it addresses the user by name, that no alias matched and that the rule allows a
- * model to decide. The caller asks the model and then handles or skips the message.
- */
+/** The result of evaluating the conditions. */
 export type EmailVerdict =
   | { outcome: "handle"; reason: HandleReason }
   | { outcome: "skip"; reason: SkipReason }

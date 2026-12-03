@@ -12,12 +12,7 @@ export type EmailPollDependencies = {
   recordEmail: (email: InboundEmail) => Promise<unknown>;
 };
 
-/**
- * What a poll did: `ingested` recorded `count` emails and lists the `unreadable` ones, `baseline`
- * stored the mailbox position without recording, and `gap` means the old cursor could not be
- * resumed. `skipped` means the account cannot be polled, and `revoked` means the mailbox refused
- * its credentials (decision 0062).
- */
+/** What a poll did: ingested emails, stored a baseline position, or found an unresumable cursor. */
 export type PollOutcome =
   | { kind: "ingested"; count: number; unreadable: string[] }
   | { kind: "baseline"; gap: boolean }

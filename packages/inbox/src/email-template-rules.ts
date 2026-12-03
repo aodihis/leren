@@ -3,10 +3,8 @@
  * module has no dependencies, so the platform can import it through `@leren/inbox/email-template-rules`.
  */
 
-/** The placeholder that marks where the reply goes in the body of an email template. */
 export const REPLY_PLACEHOLDER = "{reply}";
 
-/** The scheme of an address that a link may use: `http`, `https` or `mailto`. */
 export const LINK_SCHEME = /^(https?:\/\/|mailto:)/i;
 
 /** Counts the reply placeholders in the body of an email template. */

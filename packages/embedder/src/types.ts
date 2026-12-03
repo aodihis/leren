@@ -1,9 +1,5 @@
-/**
- * Vendor-neutral contract for turning text into vectors. Application code depends on this file
- * only, so the provider can be replaced by implementing `Embedder`.
- */
+/** Vendor-neutral contract for turning text into vectors. */
 export interface Embedder {
-  /** The length of every vector that `embed` returns. */
   readonly dimensions: number;
 
   /**

@@ -90,7 +90,6 @@ function BackLink() {
 
 type PlaybookStats = User["playbooks"][number];
 
-/** The status of a playbook's period, which decides whether the pipeline may use it. */
 const PERIOD_LABELS = {
   scheduled: "Scheduled",
   active: "Active",

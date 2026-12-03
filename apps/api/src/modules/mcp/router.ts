@@ -14,7 +14,6 @@ export type McpRouterDependencies = {
   auth: Auth;
   db: Db;
   sessions: SessionDependencies;
-  /** Serves one MCP request. It authenticates the request itself with a session token. */
   endpoint: { fetch: (request: Request) => Promise<Response> };
 };
 

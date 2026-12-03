@@ -18,17 +18,11 @@ const CODE_LENGTH = 6;
 const CODE_LIFETIME_SECONDS = 10 * 60;
 const CODE_MAX_ATTEMPTS = 3;
 
-/** The request header that the backoffice sends with every auth request, and its value. */
 export const CLIENT_HEADER = "x-leren-client";
 export const BACKOFFICE_CLIENT = "backoffice";
 
 export const ADMIN_ROLE = "admin";
 
-/**
- * The cache key prefix under which Better Auth records, per user, the time before which every
- * session of that user is revoked. A cached session created before that time is refused. It
- * mirrors a private key of Better Auth's internal adapter, which does not export it.
- */
 const REVOKED_BEFORE_PREFIX = "revoked-sessions-before-";
 
 export type CreateAuthOptions = {
@@ -38,7 +32,6 @@ export type CreateAuthOptions = {
   secret: string;
   baseURL: string;
   trustedOrigins: string[];
-  /** Caches login sessions. Without it, every request reads its session from Postgres. */
   sessionStorage?: SessionStorage;
 };
 
@@ -80,7 +73,6 @@ function invalidCode() {
   return new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
 }
 
-/** Refuses the admin plugin's HTTP routes, so admin actions go only through the API's admin module. */
 const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
   if (ctx.request && ctx.path.startsWith("/admin/")) {
     throw new APIError("NOT_FOUND");

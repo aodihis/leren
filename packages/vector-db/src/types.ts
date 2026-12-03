@@ -12,10 +12,7 @@ export type VectorRecord = {
   metadata?: VectorMetadata;
 };
 
-/**
- * A search filter. A record matches when, for every key, its metadata equals the value, or equals
- * one of the values of a list. An empty list matches no record.
- */
+/** A search filter. */
 export type VectorFilter = Record<string, string | number | boolean | readonly string[]>;
 
 export type SearchQuery = {

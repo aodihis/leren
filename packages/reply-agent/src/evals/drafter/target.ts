@@ -14,18 +14,12 @@ import { answerSchema } from "../../pipeline/types";
 import type { Answer, Category, Email } from "../../pipeline/types";
 import { observer } from "../observer";
 
-/** The input of one drafter case: the email, what triage found in it, and what search returns. */
+/** One drafter case's input: the email, what triage found, and what search returns. */
 export type DrafterInput = {
   email: Email;
   category: Category;
-  /** The questions that triage would list. They are fixed, so triage cannot change the result. */
   questions: readonly string[];
-  /** The user's playbooks that match any query. An empty list is no reliable result. */
   playbooks: readonly Playbook[];
-  /**
-   * The ids that the email gate allowed for the message. As in a reply session of the MCP server,
-   * the tools return only these playbooks. Unset means that every playbook of the case is allowed.
-   */
   allowedPlaybookIds?: readonly string[];
   replyInstructions?: string;
 };
@@ -35,16 +29,11 @@ export type ToolCall = { name: string; input: Readonly<Record<string, unknown>> 
 
 /** What one drafter run produced. */
 export type DrafterOutput = {
-  /** The final text of the run, or an empty string when the run reached its turn limit. */
   raw: string;
-  /** The answer read from `raw`, or undefined when `raw` is not a valid answer. */
   answer: Answer | undefined;
   toolCalls: readonly ToolCall[];
-  /** The names of the MCP tools that the drafter was offered. */
   offeredTools: readonly string[];
-  /** The ids of the playbooks that the tools could return: the case's playbooks that the gate allowed. */
   readableIds: readonly string[];
-  /** The ids of the playbooks that the drafter's tool calls returned. */
   foundIds: readonly string[];
   turnLimitReached: boolean;
 };

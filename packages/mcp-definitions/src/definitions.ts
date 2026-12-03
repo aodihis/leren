@@ -7,13 +7,10 @@ import { z } from "zod";
  * and `@leren/auto-reply`, so it loads without the server.
  */
 
-/** The page size of `list_messages` when the caller names none. */
 export const DEFAULT_MESSAGE_PAGE_SIZE = 20;
 
-/** The largest page size that `list_messages` accepts. */
 export const MAX_MESSAGE_PAGE_SIZE = 50;
 
-/** The statuses that a processed message can have. */
 export const MESSAGE_STATUSES = [
   "received",
   "not_applicable",
@@ -25,10 +22,8 @@ export const MESSAGE_STATUSES = [
   "failed",
 ] as const;
 
-/** The outcomes of the decision about a message. */
 export const MESSAGE_OUTCOMES = ["answer", "escalate", "ignore"] as const;
 
-/** The values of the playbook fields that a caller may leave out. */
 export const PLAYBOOK_DEFAULTS = {
   enabled: true,
   instruction: "",
@@ -36,10 +31,6 @@ export const PLAYBOOK_DEFAULTS = {
   endsAt: null,
 } as const;
 
-/**
- * The conditions of each channel that the web form starts from. A playbook that the assistant
- * creates has these unless the user chose otherwise.
- */
 export const CHANNEL_DEFAULTS = {
   email: {
     channel: "email",
@@ -110,7 +101,6 @@ const playbookFields = z.object({
     ),
 });
 
-/** The tools as the server registers them. */
 export const TOOLS = {
   listPlaybooks: {
     name: "list_playbooks",
@@ -288,11 +278,6 @@ function listFields(
   });
 }
 
-/**
- * The guide that the assistant reads to learn which fields a playbook has and which of them it
- * must ask the user for. A field that is not required has a default, so the assistant never asks
- * for it unless the user wants to change it.
- */
 export const PLAYBOOK_FIELD_GUIDE = {
   playbook: listFields(TOOLS.createPlaybook.inputSchema, PLAYBOOK_DEFAULTS),
   emailConditions: listFields(

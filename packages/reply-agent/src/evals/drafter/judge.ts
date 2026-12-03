@@ -7,10 +7,7 @@ import { renderPlaybooks } from "../../pipeline/prompts";
 import type { Outcome } from "../../pipeline/types";
 import type { DrafterInput, DrafterOutput } from "./target";
 
-/**
- * What a judged case expects. `outcome` is the outcome, or the outcomes, that are right for the
- * case, and `criteria` states the right behaviour in words that the judge grades against.
- */
+/** What a judged case expects. */
 export type JudgeExpectation = {
   outcome: Exclude<Outcome, "ignore"> | readonly Exclude<Outcome, "ignore">[];
   criteria: string;
@@ -34,10 +31,6 @@ function readablePlaybooks(input: DrafterInput) {
   );
 }
 
-/**
- * What the drafter may write besides the facts of the playbooks. Every judge receives it, so they
- * all agree that only the body reaches the sender and on which follow-ups are supported.
- */
 const ALLOWED_STATEMENTS =
   "Only the body is sent to the sender. The reason is an internal note for the user and is not part of the reply. Besides the facts of the playbooks, the body may greet the sender by name and restate what the sender wrote in the email, and neither is an unsupported fact. A follow-up sentence, such as that the sender will get an answer later, that someone will get back to them, or an invitation such as 'Let me know if anything else is needed', is supported only when a playbook or the reply instructions of the user give it.";
 

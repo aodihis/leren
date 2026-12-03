@@ -21,7 +21,6 @@ import type { PageQuery } from "./schema";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
-/** The most emails in progress that the pipelines page lists. */
 const IN_PROGRESS_LIMIT = 50;
 
 type Outcome = typeof replyDecisions.$inferSelect.outcome;
@@ -32,7 +31,7 @@ type PlaybookUsage = {
   byOutcome: Partial<Record<Outcome, number>>;
 };
 
-/** Who took an action of the audit log. An admin who was deleted since is no longer named. */
+/** Who took an action of the audit log. */
 type Actor = "admin" | "command_line" | "deleted_admin";
 
 function unused(): PlaybookUsage {

@@ -32,11 +32,6 @@ export function decodeCursor(value: string): Cursor | null {
   return { receivedAt, id };
 }
 
-/**
- * The filters and the page of the list route. `since` is inclusive and `until` is exclusive.
- * `sender` may be repeated, and a message matches when its sender matches any entry. `cursor` is
- * the `nextCursor` of the previous page.
- */
 export const messageListQuerySchema = z
   .object({
     status: z.enum(MESSAGE_STATUSES).optional(),
@@ -72,18 +67,12 @@ export const messageListQuerySchema = z
 
 export type MessageListQuery = z.infer<typeof messageListQuerySchema>;
 
-/** The search of the sender suggestions. `q` is a part of an address or a domain. */
 export const senderSuggestionsQuerySchema = z.object({
   q: z.string().trim().toLowerCase().max(100).default(""),
 });
 
 export const messageParamsSchema = z.object({ id: z.uuid() });
 
-/**
- * The body of a request that records an email as if a development provider had delivered it. The
- * recipients default to the connected account, and the provider's message id defaults to a new
- * random value, so each request records one new message unless the caller repeats an id.
- */
 export const simulateEmailSchema = z.object({
   from: ADDRESS,
   to: z.array(ADDRESS).max(MAX_RECIPIENTS).optional(),

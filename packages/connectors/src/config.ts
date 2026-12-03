@@ -14,11 +14,6 @@ const connectorList = z
   )
   .pipe(z.array(z.enum(CONNECTOR_IDS)));
 
-/**
- * The environment variables that choose and configure the connectors (decision 0054). The API adds
- * them to its schema and calls `checkConnectorEnv` on the result. The Google connectors reuse
- * `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CHANNEL_TOKEN_ENCRYPTION_KEY`.
- */
 export const connectorEnvShape = {
   CONNECTORS: connectorList,
 };
@@ -29,7 +24,6 @@ export type ConnectorEnv = z.infer<z.ZodObject<typeof connectorEnvShape>> & {
   CHANNEL_TOKEN_ENCRYPTION_KEY?: string | undefined;
 };
 
-/** The variables that each connector needs. A connector that is not enabled needs none of them. */
 const REQUIRED: Readonly<Record<(typeof CONNECTOR_IDS)[number], readonly (keyof ConnectorEnv)[]>> =
   {
     notion: [],

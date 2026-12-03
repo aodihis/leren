@@ -4,7 +4,6 @@ import type { AgentName } from "@leren/agents";
 
 /** Options of `getJudgeModel`. */
 export interface JudgeModelOptions {
-  /** The agents under evaluation. The judge differs from the models of all of them. */
   readonly agents: readonly AgentName[];
 }
 

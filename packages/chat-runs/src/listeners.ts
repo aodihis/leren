@@ -1,4 +1,4 @@
-/** Callbacks by run id, for the stop requests and the finished runs that a registry announces. */
+/** Callbacks by run id for the stop requests and finished runs that a registry announces. */
 export type Listeners = Map<string, Set<() => void>>;
 
 /** Adds `listener` for `runId` and returns the function that removes it. */

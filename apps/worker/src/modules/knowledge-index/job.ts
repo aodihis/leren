@@ -6,7 +6,6 @@ import { knowledgeDriftPayloadSchema, knowledgeIndexPayloadSchema } from "./sche
 import { repairKnowledgeDrift, syncPlaybook } from "./service";
 import type { KnowledgeIndexDependencies } from "./service";
 
-/** The name of the queue that triggers a drift check and repair. */
 export const KNOWLEDGE_DRIFT_QUEUE = "knowledge.drift";
 
 /**

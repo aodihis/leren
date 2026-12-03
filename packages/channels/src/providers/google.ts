@@ -14,10 +14,6 @@ const AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
-/**
- * The scopes of the Google provider. The first two identify the account. The Gmail scopes let the
- * product read mail, send replies and create drafts (decisions 0038 and 0046).
- */
 export const GOOGLE_SCOPES = [
   "openid",
   "email",
@@ -31,7 +27,6 @@ const idTokenClaimsSchema = z.object({ sub: z.string().min(1), email: z.string()
 export type GoogleProviderOptions = {
   clientId: string;
   clientSecret: string;
-  /** Replaces the global `fetch`, so tests can run without the network. */
   fetch?: typeof fetch;
 };
 

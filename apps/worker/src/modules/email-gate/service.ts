@@ -22,11 +22,7 @@ export type EmailGateDependencies = {
   publishProcess: (message: EmailProcessMessage) => Promise<void>;
 };
 
-/**
- * What the gate did. `queued` published the message to `email.process`. `deleted` removed a message
- * that no playbook handles or that the user's own account sent. `failed` ended a queued message whose
- * account is no longer available. `ignored` found the record gone or already past the gate.
- */
+/** What the gate did. */
 export type GateOutcome = "queued" | "deleted" | "failed" | "ignored";
 
 /**
@@ -43,7 +39,6 @@ function namesOf(user: {
   return [user.firstName, user.lastName, full, user.name].flatMap((name) => name?.trim() || []);
 }
 
-/** The reason that is stored on a queued message whose account is no longer available. */
 export const ACCOUNT_UNAVAILABLE = "account_unavailable";
 
 /**

@@ -4,10 +4,6 @@ import { api } from "../../../modules/api/api-client";
 import { PlaybookForm } from "../../../modules/playbooks/components/playbook-form";
 import { loadPlaybookFormOptions } from "../../../modules/playbooks/load-form-options";
 
-/**
- * The form reads the playbook only when it mounts, so the route keeps no cached data. A cached
- * playbook would be shown again on the next visit while a fresh one loads in the background.
- */
 export const Route = createFileRoute("/_authed/playbooks/$playbookId")({
   gcTime: 0,
   loader: async ({ params }) => {

@@ -1,12 +1,6 @@
 import { connectMcp } from "@leren/agents";
 import type { McpConnection, McpOptions } from "@leren/agents";
 
-/**
- * The MCP tools the Reply Agent may use: only searching and reading playbooks, because the pipeline
- * saves the result itself (decision 0042). There is no list tool, because returned playbooks count
- * as found (decision 0066). This list is a client-side filter in addition to the scopes the server
- * enforces.
- */
 export const allowedTools = ["search_playbooks", "get_playbook"] as const;
 
 /**

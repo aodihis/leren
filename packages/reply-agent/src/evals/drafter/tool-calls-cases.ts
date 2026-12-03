@@ -5,17 +5,11 @@ import type { DrafterInput } from "./target";
 
 /** What a tool-call case expects beyond the rules that every case checks. */
 export type ToolCallExpectation = {
-  /** The most searches that the drafter may make. Unset means no limit beyond the turn limit. */
   maxSearches?: number;
 };
 
 const SENDER = "Sam Lee <sam@client.example>";
 
-/**
- * Cases for the tools that the drafter calls. Every case checks that no write tool is offered,
- * that only the playbook tools that read are called, that the drafter searches for each question,
- * reads only ids that a search returned, and answers within its turn limit.
- */
 export const toolCallsCases = defineEvalCases([
   {
     id: "one-question-one-search",

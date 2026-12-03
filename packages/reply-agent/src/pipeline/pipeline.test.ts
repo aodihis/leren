@@ -101,12 +101,9 @@ const turnLimit = new MaxTurnsError(6, [], {
 
 interface Setup {
   readonly triage?: FakeStep[];
-  /** The answers of the style model, which runs on the draft model. */
   readonly style?: FakeStep[];
   readonly judge?: FakeStep[];
-  /** The agent runs in order. An error is thrown by that run. */
   readonly runs?: (ReplyRun | Error)[];
-  /** The reasoning effort of every agent but triage, which is configured with `low`. */
   readonly defaultEffort?: ReasoningEffort;
 }
 

@@ -46,10 +46,6 @@ function isolateCollection(store: VectorStore): VectorStore {
   };
 }
 
-/**
- * The case ids that `EVAL_CASES` names, separated by commas. Without it, every case runs. They are
- * checked before the temporary database exists, so a wrong id leaves nothing behind.
- */
 const only = process.env.EVAL_CASES?.split(",")
   .map((id) => id.trim())
   .filter(Boolean);
@@ -140,10 +136,6 @@ function createTarget(userId: string): EvalTarget<RecallInput, RecallOutput> {
   };
 }
 
-/**
- * Passes when every relevant playbook is among the first five matches, which is a Recall@5 of 1 for
- * the case. It applies to the cases that have a relevant playbook.
- */
 const recall = defineMetric({
   name: "recall-at-5",
   dataType: "BOOLEAN",
@@ -164,11 +156,6 @@ const recall = defineMetric({
   },
 });
 
-/**
- * Passes when a question that no playbook answers finds no reliable result, so the pipeline
- * abstains instead of drafting from an unrelated playbook. It applies to the cases without a
- * relevant playbook.
- */
 const abstains = defineMetric({
   name: "correct-abstention",
   dataType: "BOOLEAN",
@@ -185,11 +172,6 @@ const abstains = defineMetric({
   },
 });
 
-/**
- * The quality gate of the retrieval suite, as pass rates over the cases that each metric applies
- * to. Both depend on the embedding model and on `DEFAULT_MIN_SCORE`, so changing either must
- * revisit them.
- */
 const thresholds: Thresholds = {
   "recall-at-5": 0.9,
   "correct-abstention": 0.75,

@@ -1,6 +1,5 @@
 import { defineRule } from "@oxlint/plugins";
 
-/** Reject module-level mutable bindings, which act as hidden shared state. */
 export const noImplicitStateRule = defineRule({
   meta: {
     type: "problem",

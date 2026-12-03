@@ -1,11 +1,6 @@
 import { connectMcp } from "@leren/agents";
 import type { McpConnection, McpOptions } from "@leren/agents";
 
-/**
- * The MCP tools the Assistant Agent may use: it can create, change and toggle playbooks and read
- * processed mail, but never delete anything or send email. This list is a client-side filter in
- * addition to the scopes the server enforces.
- */
 export const allowedTools = [
   "list_playbooks",
   "get_playbook",
@@ -35,7 +30,7 @@ export function connectAssistantMcp(
   });
 }
 
-/** One external MCP server that the user has connected, and the read-only tools it may expose. */
+/** One external MCP server the user connected, and the read-only tools it may expose. */
 export interface ExternalMcpServer {
   readonly id: string;
   readonly url: string;

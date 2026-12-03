@@ -54,11 +54,6 @@ interface SwitchFieldProps {
   description: string;
 }
 
-/**
- * Maps each request field that the API can reject to the form field that shows its message and the
- * tab that holds it, or `null` for the sidebar. The API reports nested failures under their
- * top-level key, so `conditions` maps to the sender allowlist.
- */
 const ERROR_FIELDS = {
   topic: { field: "topic", tab: "knowledge" },
   information: { field: "information", tab: "knowledge" },

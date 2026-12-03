@@ -6,50 +6,33 @@ import { SignJWT, jwtVerify } from "jose";
 import { CLIENT_ROLES, ROLE_SCOPES, isScope } from "./scopes";
 import type { ClientRole, Scope } from "./scopes";
 
-/** How long a session lasts when the caller does not choose, in seconds. */
 export const DEFAULT_SESSION_TTL_SECONDS = 15 * 60;
 
 const MIN_SECRET_LENGTH = 32;
 
 export type SessionDependencies = {
   db: Db;
-  /** The HMAC secret that signs session tokens. */
   secret: string;
   now?: () => Date;
 };
 
-/**
- * A verified MCP session. Every value comes from the stored session row and not from the token, so
- * revoking or changing the row takes effect on the next call.
- */
+/** A verified MCP session. */
 export type McpSession = {
   id: string;
   userId: string;
   role: ClientRole;
   scopes: readonly Scope[];
   messageId: string | null;
-  /**
-   * The only playbooks that a reply session can read: the ones that the email gate allowed for its
-   * message. It is null for every other role, whose sessions can read all of the user's playbooks.
-   */
   playbookIds: readonly string[] | null;
-  /** The label of an access token that a user created, and null for a session of a built-in agent. */
   name: string | null;
 };
 
 export type MintSessionInput = {
   userId: string;
   role: ClientRole;
-  /** The scopes to grant. Defaults to every scope of the role and may not exceed it. */
   scopes?: readonly Scope[];
-  /** The message a reply session is for. Required for the reply role and rejected for others. */
   messageId?: string;
-  /**
-   * The playbooks that the email gate allowed for the message of a reply session. Required for the
-   * reply role and rejected for others. An empty list lets the session read no playbook.
-   */
   playbookIds?: readonly string[];
-  /** A label that marks the session as an access token that the user created and can list. */
   name?: string;
   ttlSeconds?: number;
 };

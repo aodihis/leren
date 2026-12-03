@@ -64,12 +64,9 @@ export class InvalidModelOutputError extends Error {
 
 /** What `generateJson` needs to ask a model one question. */
 export interface GenerateJsonOptions<Value> {
-  /** The id that names the call in traces, such as `reply-triage`. */
   readonly id: string;
   readonly observer: Observer;
-  /** The agent whose model, controls and output token limit the call uses. */
   readonly agent: Pick<HarnessAgent, "model" | "controls" | "maxTokens">;
-  /** The system prompt of the call, which is the prompt of the agent or built from it. */
   readonly instructions: string;
   readonly prompt: string;
   readonly schema: z.ZodType<Value>;

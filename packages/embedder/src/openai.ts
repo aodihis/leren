@@ -1,7 +1,6 @@
 import type { Embedder } from "./types";
 
 export type OpenAiEmbedderOptions = {
-  /** The endpoint root, such as `https://openrouter.ai/api/v1`. `/embeddings` is appended to it. */
   baseUrl: string;
   apiKey: string;
   model: string;

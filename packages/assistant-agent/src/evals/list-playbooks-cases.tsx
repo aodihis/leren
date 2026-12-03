@@ -2,10 +2,7 @@ import { fixtureId } from "@leren/evals";
 import { defineEvalCases } from "@anvia/core/evals";
 import { playbook } from "./target";
 
-/**
- * What the reply to a request for the list of playbooks must contain. `contains` are patterns that
- * must all match the reply, and `excludes` are patterns that must not match it.
- */
+/** What the reply to a request for the list of playbooks must contain. */
 export type ListExpectation = {
   contains: readonly RegExp[];
   excludes?: readonly RegExp[];
@@ -30,10 +27,6 @@ const SHIPPING = playbook({
   enabled: false,
 });
 
-/**
- * Cases for the content of the reply to a request for the list of playbooks. The reply must name
- * every playbook that the store holds and nothing else.
- */
 export const listPlaybooksCases = defineEvalCases([
   {
     id: "names-every-playbook",

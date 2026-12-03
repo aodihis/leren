@@ -24,11 +24,6 @@ function cleanAttributes(tagName: string, attribs: sanitizeHtml.Attributes) {
   return { tagName, attribs: cleaned };
 }
 
-/**
- * What an email template may contain (decision 0072). The only style kept is text alignment. Links
- * must be absolute `http`, `https` or `mailto` addresses, images must load from absolute `https`
- * addresses, and the placeholder may not sit in an attribute.
- */
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     "p",
@@ -64,10 +59,6 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   exclusiveFilter: (frame) => frame.tag === "img" && !isExternalImageSrc(frame.attribs.src ?? ""),
 };
 
-/**
- * Writes the plain text version. Headings keep their case, so the placeholder in a heading is still
- * found, and images are left out instead of being written as their address.
- */
 const toText = compile({
   wordwrap: false,
   selectors: [

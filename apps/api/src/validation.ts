@@ -25,12 +25,10 @@ export function validate<Target extends keyof ValidationTargets, Schema extends 
   });
 }
 
-/** The body of a `400` answer for a rejected request. */
 export const fieldErrorsSchema = z.object({
   fieldErrors: z.record(z.string(), z.array(z.string()).optional()),
 });
 
-/** The body of an error answer, such as `401` or `404`. */
 export const errorSchema = z.object({ error: z.string() });
 
 /**

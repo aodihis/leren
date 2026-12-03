@@ -1,9 +1,4 @@
-/**
- * Records which units of work have started or finished, keyed by an idempotency key.
- *
- * `begin` returns true for the caller that may do the work, and false when another run has
- * already begun or completed it. `release` makes the key available again after a failed run.
- */
+/** Records which units of work have started or finished, keyed by an idempotency key. */
 export type IdempotencyStore = {
   begin(key: string): Promise<boolean>;
   complete(key: string): Promise<void>;

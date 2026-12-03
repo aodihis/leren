@@ -1,14 +1,7 @@
-/**
- * The derived period state of a playbook. The status is computed from the period and the current
- * time and is never stored, so it cannot be stale (decision 0035).
- */
+/** The derived period state of a playbook. */
 export type AutoReplyStatus = "scheduled" | "active" | "expired";
 
-/**
- * The fields of a playbook that determine its period status. `startsAt` and `endsAt` are instants.
- * A missing bound is open. The playbook's timezone only controls how the bounds are entered and
- * shown, so it does not take part in the computation.
- */
+/** The fields of a playbook that determine its period status. */
 export interface AutoReplyWindow {
   startsAt: Date | null;
   endsAt: Date | null;

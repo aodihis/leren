@@ -28,11 +28,6 @@ import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Toggle } from "./ui/toggle";
 
-/**
- * The formatting that the editor offers: paragraphs, second-level headings, bold, italic,
- * underline, strike, lists, block quotes, dividers, alignment, links and resizable images by
- * address. Code blocks are left out, because email clients show them poorly.
- */
 const BASE_EXTENSIONS = [
   Image.configure({
     inline: true,
@@ -115,12 +110,9 @@ const CONTENT_CLASS =
 export type ValidateAddress = (kind: "link" | "image", address: string) => string | null;
 
 interface RichTextEditorProps {
-  /** The HTML that the editor starts with. Later changes are ignored, so reset it with a `key`. */
   defaultValue: string;
   onChange: (html: string) => void;
-  /** Extensions added to the base formatting, such as a custom node. Keep the array stable. */
   extensions?: AnyExtension[];
-  /** Checks a link or image address before it is set. Any address is accepted when unset. */
   validateAddress?: ValidateAddress | undefined;
   /** Controls added to the end of the toolbar, given the editor. */
   renderToolbarEnd?: (editor: Editor) => ReactNode;

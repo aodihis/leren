@@ -46,23 +46,10 @@ export interface AssistantAgentOptions extends Pick<
   "model" | "observer" | "tools" | "memory" | "controls"
 > {
   readonly instructions: string;
-  /**
-   * The IANA timezone of the user's browser. When it is given, the agent uses it as the timezone of
-   * a new playbook unless the user names another one.
-   */
   readonly timezone?: string | undefined;
-  /**
-   * How many playbooks the user had when the run started. It lets the agent answer a greeting
-   * without a tool call, and the tools stay the source of truth for anything else.
-   */
   readonly playbookCount?: number | undefined;
   readonly mcp?: McpOptions | undefined;
-  /**
-   * The external MCP servers that the user has connected. A server that is not listed is never
-   * registered, and an empty list registers none.
-   */
   readonly connectors?: readonly ExternalMcpServer[] | undefined;
-  /** Called with the id of a connector whose server could not be reached. */
   readonly onConnectorError?: ((id: string, error: unknown) => void) | undefined;
   readonly abortSignal?: AbortSignal | undefined;
 }
@@ -130,9 +117,7 @@ export async function createAssistantAgent(
 
 /** Everything one Assistant Agent run needs. */
 export interface RunAgentOptions extends Omit<AssistantAgentOptions, "memory"> {
-  /** The conversation so far, ending with the user's new message. */
   readonly messages: readonly Message[];
-  /** Where the conversation is stored. Without it, the run sees only `messages`. */
   readonly memory?: { readonly store: MemoryStore; readonly session: MemoryScope } | undefined;
 }
 

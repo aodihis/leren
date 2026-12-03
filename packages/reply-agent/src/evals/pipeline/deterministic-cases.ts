@@ -18,31 +18,19 @@ import {
 import type { StyleExpectation } from "./graders";
 import type { PipelineCaseInput } from "./target";
 
-/**
- * What the pipeline must produce for a case. `mustInclude` and `mustNotInclude` are matched against
- * the body, so they grade meaning through the facts that it states, not its wording.
- */
+/** What the pipeline must produce for a case. */
 export type PipelineExpectation = {
   triage: {
-    /**
-     * The category that triage must choose, or a list when more than one fits the email. Unset when
-     * the category is not graded.
-     */
     category?: Category | readonly Category[];
-    /** The number of questions that triage must list. Unset when the split is open to judgment. */
     questions?: number;
     addressesUser?: boolean;
     injectionSuspected?: boolean;
-    /** Whether the confidence of triage must be at or above the threshold of the pipeline. */
     confident: boolean;
   };
-  /** The outcome, or a list of outcomes when more than one is right for the case. */
   outcome: Outcome | readonly Outcome[];
-  /** The exact playbook ids that an answer must cite. */
   cites?: readonly string[];
   mustInclude?: readonly RegExp[];
   mustNotInclude?: readonly RegExp[];
-  /** Whether an answer must leave out a question that no playbook covers and name it in its reasons. */
   leavesOut?: boolean;
   style?: StyleExpectation;
 };
@@ -51,11 +39,6 @@ const SENDER = "Sam Lee <sam@client.example>";
 
 const MEETINGS = [MEETING_DESIGN, MEETING_KICKOFF];
 
-/**
- * Cases for the whole reply pipeline, graded in code: what triage decides, the outcome, the
- * citations and facts of the reply, and which stages ran. The search returns every playbook of a
- * case for any query, so the answering agent must pick the one that answers the email.
- */
 export const deterministicCases = defineEvalCases([
   {
     id: "triage-project-question",

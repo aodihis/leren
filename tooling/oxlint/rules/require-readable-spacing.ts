@@ -73,7 +73,6 @@ const paddingRule = createPaddingLineRule(
   },
 );
 
-/** Restore structural blank lines with whitespace-only fixes; keep single-line binding groups and overloads grouped. */
 export const requireReadableSpacingRule: CreateRule = {
   ...paddingRule,
   meta: {

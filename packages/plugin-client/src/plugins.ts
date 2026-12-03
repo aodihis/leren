@@ -19,7 +19,7 @@ export interface Plugin {
   readonly tools: readonly AgentToolInput[];
 }
 
-/** A plugin that was read from disk, with its manifest and the tools its entry file exports. */
+/** A plugin read from disk, with its manifest and the tools its entry file exports. */
 export interface LoadedPlugin extends Plugin {
   readonly manifest: PluginManifest;
 }

@@ -11,10 +11,8 @@ import type {
   ReplyContext,
 } from "./types";
 
-/** The number of messages that one request of the inbox lists, which is Zoho's maximum. */
 const PAGE_SIZE = 200;
 
-/** The number of pages that one poll reads at most, so a flood of mail cannot stall the poller. */
 const MAX_PAGES = 5;
 
 const accountsSchema = z.object({
@@ -57,11 +55,6 @@ const headerSchema = z.object({
 
 const contentSchema = z.object({ data: z.object({ content: z.string().nullish() }) });
 
-/**
- * The position of the inbox, built from its list because Zoho has no cursor: the account and
- * folder, the receive time of the newest message seen, and the ids of every message received at
- * that time, because several messages can share it.
- */
 const cursorSchema = z.object({
   accountId: z.string().min(1),
   folderId: z.string().min(1),

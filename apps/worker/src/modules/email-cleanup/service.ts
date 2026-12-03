@@ -5,7 +5,6 @@ import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
-/** The number of records that one statement deletes, so no delete holds its locks for long. */
 const BATCH_SIZE = 1000;
 
 /** The instant before which an email recorded is deleted, `retentionDays` before `now`. */

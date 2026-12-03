@@ -21,13 +21,8 @@ import { countPlaybooks } from "./service";
 export type AgentRunInput = {
   userId: string;
   messages: readonly Message[];
-  /** The IANA timezone of the user's browser, when it is known. */
   timezone?: string | undefined;
   memory: { store: MemoryStore; session: MemoryScope };
-  /**
-   * Cancels the run. The chat route owns it instead of taking the request's signal, so a run
-   * outlives the request that started it.
-   */
   abortSignal?: AbortSignal | undefined;
 };
 
@@ -36,7 +31,6 @@ export type Agent = (input: AgentRunInput) => AsyncIterable<AgentStreamEvent>;
 
 export type AgentOptions = {
   sessions: SessionDependencies;
-  /** The URL of the API's own MCP endpoint. */
   mcpUrl: string;
   instructions: string;
   model: CompletionModel;
@@ -44,7 +38,6 @@ export type AgentOptions = {
   observer: Observer;
   logger: Logger;
   db: Db;
-  /** The enabled connectors. A user's own connections decide which of them an agent run uses. */
   connectors: ConnectorsDependencies;
 };
 

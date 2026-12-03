@@ -7,12 +7,6 @@ import { triage } from "../pipeline/stages";
 import type { Triage } from "../pipeline/types";
 import { closeObserver, observer } from "./observer";
 
-/**
- * Runs the triage stage on one email several times and prints each answer, using the model, effort
- * and token limit of the product. `--prompt FILE` replaces the triage prompt for the run only.
- *
- * Usage: pnpm try:triage [--subject S] [--body B] [--from F] [--runs N] [--prompt FILE]
- */
 const { values } = parseArgs({
   options: {
     from: { type: "string", default: "someone@example.com" },

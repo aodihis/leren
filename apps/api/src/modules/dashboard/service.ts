@@ -6,7 +6,7 @@ import { and, count, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 const RECENT_FAILURES = 5;
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
-/** The number of rows for each value of a column, keyed by the value. A value without rows is absent. */
+/** The number of rows for each value of a column, keyed by the value. */
 type Counts<Key extends string> = Partial<Record<Key, number>>;
 
 type Status = typeof messages.$inferSelect.status;

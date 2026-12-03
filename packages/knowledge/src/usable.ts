@@ -1,7 +1,4 @@
-/**
- * The fields of a playbook that decide whether the assistant may use it. `startsAt` and
- * `endsAt` are instants and a missing bound is open.
- */
+/** The fields of a playbook that decide whether the assistant may use it. */
 export interface KnowledgeUsability {
   enabled: boolean;
   startsAt: Date | null;

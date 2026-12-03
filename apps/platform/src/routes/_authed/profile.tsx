@@ -61,11 +61,6 @@ export const Route = createFileRoute("/_authed/profile")({
   component: ProfilePage,
 });
 
-/**
- * The reply placeholder as one atomic block. It is stored as `<p>{reply}</p>`, the form that puts
- * the paragraphs of a reply between the blocks of the email template (decision 0072), and a
- * paragraph that holds only the placeholder is read back as this node.
- */
 const ReplyPlaceholder = Node.create({
   name: "replyPlaceholder",
   group: "block",
@@ -91,10 +86,6 @@ const ReplyPlaceholder = Node.create({
   },
 });
 
-/**
- * The body of a new email template: only the reply. The reply already has its greeting and its
- * sign-off, so the user adds what goes around them, such as a logo or a footer.
- */
 const NEW_TEMPLATE_BODY = `<p>${REPLY_PLACEHOLDER}</p>`;
 
 type EmailTemplateValues = InferRequestType<(typeof api.api)["email-templates"]["$post"]>["json"];

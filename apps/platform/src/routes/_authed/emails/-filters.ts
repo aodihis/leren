@@ -12,11 +12,7 @@ import type { EmailSummary } from "../../../modules/emails/types";
 
 type DeliveryState = NonNullable<EmailSummary["deliveryState"]>;
 
-/**
- * The filters of the list that the address holds. `sender` holds entries like those of a rule's
- * sender allowlist: a full address, or `@domain` for every address of a domain. `since` is
- * inclusive and `until` is exclusive.
- */
+/** The filters of the list that the address holds. */
 export interface EmailsSearch {
   status?: EmailSummary["status"];
   outcome?: NonNullable<EmailSummary["outcome"]>;
@@ -28,13 +24,9 @@ export interface EmailsSearch {
   cursor?: string;
 }
 
-/** The filters without the page, which a change of filter starts again from the newest email. */
+/** The filters without the page, which resets whenever a filter changes. */
 export type EmailsFilters = Omit<EmailsSearch, "cursor">;
 
-/**
- * The filters that are one choice from a short list. The toolbar renders a select for each entry,
- * so a filter of this kind is added here and in `EmailsSearch`.
- */
 export const SELECT_FILTERS = [
   {
     key: "status",
@@ -78,7 +70,7 @@ export function hasActiveFilters(filters: EmailsFilters): boolean {
   return Object.values(filters).some((value) => value !== undefined);
 }
 
-/** An active filter as a label, with the filters that remain once the user removes it. */
+/** An active filter as a label, with the filters left once it is removed. */
 interface ActiveFilter {
   label: string;
   remove: EmailsFilters;

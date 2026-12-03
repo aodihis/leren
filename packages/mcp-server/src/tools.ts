@@ -16,35 +16,21 @@ import type { McpSession } from "./sessions";
 
 export type McpToolDependencies = {
   db: Db;
-  /** The retrieval collaborators. Without them `search_playbooks` reports that it is unavailable. */
   search?: Pick<KnowledgeSearchDependencies, "store" | "embedder">;
   now?: () => Date;
-  /**
-   * The tools that create and change playbooks. The API supplies them, because the
-   * business rules for saving live there and a package cannot import an app. Without them the
-   * write tools are not registered, whatever scopes the session holds.
-   */
   actions?: McpWriteActions;
-  /**
-   * The tools that read the user's processed mail. The API supplies them, because the message
-   * records and their decisions are served by the API. Each is registered only for a session that
-   * holds the `messages:read` scope.
-   */
   readActions?: McpReadActions;
   /** Called after a tool body has run and been audited. */
   onToolAudited?: () => void;
 };
 
-/** The outcome of a write action. `saved` carries the id of the playbook that was written. */
+/** The outcome of a write action. */
 export type McpWriteOutcome =
   | { status: "saved"; id: string; data: unknown }
   | { status: "invalid"; message: string }
   | { status: "not_found" };
 
-/**
- * One tool that changes data. `run` receives the session's user id and the validated arguments, so
- * the user is never an argument, and it must scope every query by that user.
- */
+/** One tool that changes data. */
 export type McpWriteAction = {
   description: string;
   inputSchema: z.ZodObject;
@@ -57,10 +43,7 @@ export type McpReadOutcome =
   | { status: "invalid"; message: string }
   | { status: "not_found" };
 
-/**
- * One tool that reads the user's mail. `run` receives the session's user id and the validated
- * arguments, so the user is never an argument, and it must scope every query by that user.
- */
+/** One tool that reads the user's mail. */
 export type McpReadAction = {
   description: string;
   inputSchema: z.ZodObject;
@@ -73,13 +56,11 @@ export type McpReadActions = {
   getMessage: McpReadAction;
 };
 
-/** The names of the tools that read mail. */
 export const READ_TOOLS = {
   listMessages: TOOLS.listMessages.name,
   getMessage: TOOLS.getMessage.name,
 } as const;
 
-/** The names of the tools that change data. */
 export const WRITE_TOOLS = {
   createPlaybook: TOOLS.createPlaybook.name,
   updatePlaybook: TOOLS.updatePlaybook.name,
