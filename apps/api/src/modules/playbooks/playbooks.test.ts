@@ -734,6 +734,24 @@ describe("playbooks API", () => {
       expect(await ids(cookie, `sender=${enc("new@example.com")}`)).toEqual([]);
     });
 
+    it("always includes the playbooks that answer any sender in a sender filter", async () => {
+      const cookie = await signIn("anyone@example.com");
+
+      await create(cookie, {
+        topic: "anyone",
+        ...withEmail({ senderAllowlist: ["old@acme.com"] }),
+      });
+      await create(cookie, {
+        topic: "listed",
+        ...withEmail({ senderMode: "allowlist", senderAllowlist: ["bob@other.org"] }),
+      });
+
+      const enc = encodeURIComponent;
+
+      expect(await ids(cookie, `sender=${enc("ann@example.com")}`)).toEqual(["anyone"]);
+      expect(await ids(cookie, `sender=${enc("bob@other.org")}`)).toEqual(["anyone", "listed"]);
+    });
+
     it("suggests the sender entries of the user's own playbooks only", async () => {
       const cookie = await signIn("suggest@example.com");
       const other = await signIn("suggest-other@example.com");

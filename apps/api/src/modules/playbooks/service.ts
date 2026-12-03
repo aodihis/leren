@@ -278,9 +278,9 @@ function statusCondition(status: PlaybookListQuery["status"], now: Date) {
 }
 
 /**
- * The condition that a playbook's allowlist names any of the senders, read from the entry rows. An
- * address also matches an allowlist entry for its domain, and a `@domain` also matches the address
- * entries of that domain, so a search for a domain finds every playbook that names it.
+ * The condition that a playbook would answer any of the senders: it answers any sender, or its
+ * allowlist names one. An address also matches the `@domain` entry of its domain, and a `@domain`
+ * also matches the addresses of that domain.
  */
 function senderCondition(db: Db, senders: readonly string[]) {
   const exact = senders.flatMap((sender) =>
@@ -289,18 +289,27 @@ function senderCondition(db: Db, senders: readonly string[]) {
 
   const domains = senders.filter((sender) => sender.startsWith("@"));
 
-  return inArray(
-    playbooks.id,
-    db
-      .select({ id: playbookSenderEntries.playbookId })
-      .from(playbookSenderEntries)
-      .where(
-        or(
-          inArray(playbookSenderEntries.entry, exact),
-          ...domains.map((domain) => like(playbookSenderEntries.entry, `%${escapeLike(domain)}`)),
-        ),
+  const answersAnyone = db
+    .select({ id: replyConditions.playbookId })
+    .from(replyConditions)
+    .where(
+      and(
+        eq(replyConditions.channel, "email"),
+        sql`${replyConditions.settings}->>'senderMode' = 'any'`,
       ),
-  );
+    );
+
+  const namesSender = db
+    .select({ id: playbookSenderEntries.playbookId })
+    .from(playbookSenderEntries)
+    .where(
+      or(
+        inArray(playbookSenderEntries.entry, exact),
+        ...domains.map((domain) => like(playbookSenderEntries.entry, `%${escapeLike(domain)}`)),
+      ),
+    );
+
+  return or(inArray(playbooks.id, answersAnyone), inArray(playbooks.id, namesSender));
 }
 
 /**
