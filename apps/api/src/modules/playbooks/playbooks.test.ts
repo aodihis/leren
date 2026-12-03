@@ -714,7 +714,9 @@ describe("playbooks API", () => {
       expect(await ids(cookie, `sender=${enc("ann@example.com")}`)).toEqual(["first"]);
       expect(await ids(cookie, `sender=${enc("@acme.com")}`)).toEqual(["first"]);
       expect(await ids(cookie, `sender=${enc("zed@acme.com")}`)).toEqual(["first"]);
-      expect(await ids(cookie, `sender=${enc("@other.org")}`)).toEqual([]);
+      expect(await ids(cookie, `sender=${enc("@other.org")}`)).toEqual(["second"]);
+      expect(await ids(cookie, `sender=${enc("@example.com")}`)).toEqual(["first"]);
+      expect(await ids(cookie, `sender=${enc("@ample.com")}`)).toEqual([]);
       expect(
         await ids(cookie, `sender=${enc("bob@other.org")}&sender=${enc("ann@example.com")}`),
       ).toEqual(["first", "second"]);

@@ -6,13 +6,13 @@
 
 ## Context
 
-The playbook list can be filtered by sender, so a user can find the playbooks that answer an address or a domain. The allowlist is an array inside the `settings` JSON of `reply_conditions` ([0033](0033-reply-conditions-table.md)), which a B-tree index cannot search, and `settings` is defined per channel, so an index on it would serve one channel only.
+The playbook list can be filtered by sender, so a user can find the playbooks whose allowlist names an address or a domain. A playbook that answers any sender has no allowlist and is not found this way. The allowlist is an array inside the `settings` JSON of `reply_conditions` ([0033](0033-reply-conditions-table.md)), which a B-tree index cannot search, and `settings` is defined per channel, so an index on it would serve one channel only.
 
 ## Decision
 
 - The table `playbook_sender_entries` holds one row for each entry of the sender allowlist of a playbook: `playbook_id` and `entry`, with the two as the primary key and an index on `entry`. It deletes with the playbook.
 - The allowlist in `settings` stays the source of truth that the gate reads. The playbook service replaces the rows of a playbook in the transaction that creates or replaces the playbook, so the rows always equal the allowlist that applies. A playbook that answers any sender has no rows, even when an allowlist is stored. Turning a playbook on or off does not change them.
-- The list filter matches a playbook that has any of the given entries. An address also matches a playbook that has the `@domain` of that address, as `isSenderAllowed` reads an allowlist.
+- The list filter matches a playbook whose allowlist names any of the given senders. An address also matches a playbook that has the `@domain` of that address, as `isSenderAllowed` reads an allowlist, and a `@domain` also matches the addresses of that domain.
 - `GET /api/playbooks/senders?q=` suggests the entries of the user's playbooks, most used first, from the same table.
 - The migration fills the table from the existing allowlists.
 

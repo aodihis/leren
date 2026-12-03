@@ -20,6 +20,7 @@ import {
   ilike,
   inArray,
   isNull,
+  like,
   lt,
   lte,
   notInArray,
@@ -277,20 +278,28 @@ function statusCondition(status: PlaybookListQuery["status"], now: Date) {
 }
 
 /**
- * The condition that a playbook's allowlist has any of the entries, read from the entry rows. An
- * address also matches an allowlist entry for its domain, as `isSenderAllowed` reads the allowlist.
+ * The condition that a playbook's allowlist names any of the senders, read from the entry rows. An
+ * address also matches an allowlist entry for its domain, and a `@domain` also matches the address
+ * entries of that domain, so a search for a domain finds every playbook that names it.
  */
-function senderCondition(db: Db, entries: readonly string[]) {
-  const wanted = entries.flatMap((entry) =>
-    entry.startsWith("@") ? [entry] : [entry, `@${entry.split("@")[1] ?? ""}`],
+function senderCondition(db: Db, senders: readonly string[]) {
+  const exact = senders.flatMap((sender) =>
+    sender.startsWith("@") ? [sender] : [sender, `@${sender.split("@")[1] ?? ""}`],
   );
+
+  const domains = senders.filter((sender) => sender.startsWith("@"));
 
   return inArray(
     playbooks.id,
     db
       .select({ id: playbookSenderEntries.playbookId })
       .from(playbookSenderEntries)
-      .where(inArray(playbookSenderEntries.entry, wanted)),
+      .where(
+        or(
+          inArray(playbookSenderEntries.entry, exact),
+          ...domains.map((domain) => like(playbookSenderEntries.entry, `%${escapeLike(domain)}`)),
+        ),
+      ),
   );
 }
 
