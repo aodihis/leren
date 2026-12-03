@@ -51,7 +51,7 @@ async function waitFor(condition: () => Promise<boolean>): Promise<void> {
 
 /**
  * Runs the indexing pipeline from the message to the search result against the real RabbitMQ,
- * Qdrant and PostgreSQL services from `pnpm services:up`. Queue and collection names are unique to
+ * Qdrant and PostgreSQL services from `docker-compose.dev.yml`. Queue and collection names are unique to
  * the run, so a development worker never takes its messages.
  */
 describe("knowledge indexing pipeline", () => {

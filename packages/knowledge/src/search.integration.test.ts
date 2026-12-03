@@ -40,7 +40,7 @@ function isolateCollection(store: VectorStore, name: string): VectorStore {
 /**
  * Runs the retrieval scenarios against a real Qdrant server and a real PostgreSQL database. The
  * embedder is injected, so the same scenarios cover a deterministic embedder and the real
- * embedding endpoint. The server and the database come from `pnpm services:up`.
+ * embedding endpoint. The server and the database come from `docker-compose.dev.yml`.
  */
 function describeRetrieval(name: string, createEmbedderForSuite: () => Embedder, skip = false) {
   describe.skipIf(skip)(name, () => {

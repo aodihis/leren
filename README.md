@@ -32,12 +32,12 @@ Read the [user guide](docs/overview/guide.md), the [high-level design](docs/over
 
 ## Run it
 
-You need Node.js 20+, pnpm 11 and Podman with a Compose provider.
+You need Node.js 20+, pnpm 11 and Docker with Compose.
 
 ```sh
 cp .env.example .env   # set BETTER_AUTH_SECRET, RABBITMQ_URL, EMBEDDING_API_KEY
 pnpm install
-pnpm services:up       # PostgreSQL, Qdrant, RabbitMQ, Redis, Mailpit
+docker compose -f docker-compose.dev.yml up -d   # PostgreSQL, Qdrant, RabbitMQ, Redis, Mailpit
 pnpm --filter @leren/db db:migrate
 pnpm --filter @leren/api dev
 pnpm --filter @leren/platform dev
