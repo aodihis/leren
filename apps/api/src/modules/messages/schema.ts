@@ -2,29 +2,11 @@ import { deliveryStateEnum } from "@leren/db";
 import { MESSAGE_OUTCOMES, MESSAGE_STATUSES } from "@leren/mcp-definitions";
 import { z } from "zod";
 
+import { MAX_SENDER_ENTRIES, SENDER_ENTRY, repeatable } from "../../sender-filter";
+
 const MAX_PAGE_SIZE = 100;
 const MAX_RECIPIENTS = 50;
 const ADDRESS = z.string().trim().toLowerCase().min(3).max(320);
-const MAX_SENDER_ENTRIES = 20;
-
-/**
- * One sender filter entry, written like an entry of a rule's sender allowlist: a full address, or
- * `@domain` for every address of a domain. It is lowercased, and a value of any other shape is
- * rejected.
- */
-const SENDER_ENTRY = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(320)
-  .regex(/^(@[^@\s]+|[^@\s]+@[^@\s]+)$/, "Use an address or @domain");
-
-/** A query parameter that may be repeated, as a list. A single value is a list of one. */
-const repeatable = <Schema extends z.ZodType>(schema: Schema, max: number) =>
-  z.preprocess(
-    (value) => (value === undefined || Array.isArray(value) ? value : [value]),
-    z.array(schema).max(max),
-  );
 
 export type Cursor = { receivedAt: Date; id: string };
 

@@ -7,6 +7,7 @@ const authClient = vi.hoisted(() => ({ getSession: vi.fn() }));
 const playbooksApi = vi.hoisted(() => ({
   $get: vi.fn(),
   $post: vi.fn(),
+  senders: { $get: vi.fn() },
   ":id": { $get: vi.fn(), $put: vi.fn(), $patch: vi.fn(), $delete: vi.fn() },
 }));
 
@@ -107,6 +108,9 @@ describe("playbooks routes", () => {
       error: null,
     });
     playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [] }, 200));
+    playbooksApi.senders.$get.mockImplementation(() =>
+      jsonResponse({ domains: [], addresses: [] }, 200),
+    );
     emailTemplatesApi.$get.mockImplementation(() =>
       jsonResponse(
         {
@@ -359,6 +363,73 @@ describe("playbooks routes", () => {
       await user.click(confirm);
 
       expect(playbooksApi[":id"].$delete).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("list filters", () => {
+    it("loads the list with the filters in the address and shows them as chips", async () => {
+      playbooksApi.$get.mockImplementation(() => jsonResponse({ playbooks: [active] }, 200));
+
+      await renderApp(
+        "/playbooks?q=budget&status=active&replyMode=send&sender=%5B%22%40acme.com%22%5D&since=2030-01-01T00:00:00.000Z",
+      );
+
+      expect(await screen.findByText("Budget")).toBeTruthy();
+      expect(playbooksApi.$get).toHaveBeenCalledWith({
+        query: {
+          q: "budget",
+          status: "active",
+          replyMode: "send",
+          sender: ["@acme.com"],
+          since: "2030-01-01T00:00:00.000Z",
+        },
+      });
+
+      const chips = await screen.findByRole("list", { name: "Active filters" });
+
+      expect(within(chips).getByText("Status: Active")).toBeTruthy();
+      expect(within(chips).getByText("Replies: Sent without approval")).toBeTruthy();
+    });
+
+    it("drops filters that the API would reject", async () => {
+      await renderApp("/playbooks?status=nonsense&since=yesterday&sender=%5B%22nobody%22%5D");
+
+      await vi.waitFor(() => expect(playbooksApi.$get).toHaveBeenCalled());
+
+      expect(playbooksApi.$get).toHaveBeenCalledWith({ query: {} });
+    });
+
+    it("loads the list again with the status that the user chooses", async () => {
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks");
+      await user.click(await screen.findByRole("button", { name: "Filters" }));
+      await user.selectOptions(screen.getByLabelText("Status"), "expired");
+
+      await vi.waitFor(() =>
+        expect(playbooksApi.$get).toHaveBeenLastCalledWith({ query: { status: "expired" } }),
+      );
+    });
+
+    it("searches the topic after the user stops typing", async () => {
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks");
+      await user.type(await screen.findByLabelText("Search topics"), "bud");
+
+      await vi.waitFor(() =>
+        expect(playbooksApi.$get).toHaveBeenLastCalledWith({ query: { q: "bud" } }),
+      );
+    });
+
+    it("says that the filters matched nothing, and offers to show every playbook", async () => {
+      await renderApp("/playbooks?q=zzz");
+
+      const notice = await screen.findByRole("status");
+
+      expect(within(notice).getByText("No playbook matches these filters.")).toBeTruthy();
+      expect(within(notice).getByText("Check the spelling of the topic.")).toBeTruthy();
+      expect(screen.getAllByRole("link", { name: "Show all playbooks" })).toHaveLength(1);
     });
   });
 

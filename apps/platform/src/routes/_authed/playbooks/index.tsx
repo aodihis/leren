@@ -3,6 +3,12 @@ import {
   AlertDescription,
   Badge,
   Button,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  Input,
   Table,
   TableBody,
   TableCell,
@@ -11,20 +17,42 @@ import {
   TableRow,
   toast,
 } from "@leren/ui";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../../modules/api/api-client";
 import { DeleteDialog } from "../../../modules/layout/components/delete-dialog";
 import { PlaybookStatusBadge } from "../../../modules/playbooks/components/playbook-status-badge";
 import { getPlaybookStatus, hasNoMailbox } from "../../../modules/playbooks/status";
 import { loadChannelAccounts } from "../../../modules/channels/load-channel-accounts";
+import { SenderFilter } from "../../../modules/list-filters/components/sender-filter";
+import type { LoadSenderSuggestions } from "../../../modules/list-filters/components/sender-filter";
 import type { Playbook } from "../../../modules/playbooks/types";
+import {
+  hasActiveFilters,
+  listActiveFilters,
+  parsePlaybooksSearch,
+  suggestWiderSearch,
+} from "./-filters";
+import type { PlaybooksFilters } from "./-filters";
+import { FiltersSheet } from "./-filters-sheet";
+
+const SEARCH_DELAY_MS = 300;
+
+/** Loads the sender entries of the user's playbooks that contain `search`. */
+const loadSenderSuggestions: LoadSenderSuggestions = async (search) => {
+  const response = await api.api.playbooks.senders.$get({ query: { q: search } });
+
+  return response.ok ? response.json() : null;
+};
 
 export const Route = createFileRoute("/_authed/playbooks/")({
-  loader: async () => {
+  validateSearch: parsePlaybooksSearch,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ deps }) => {
     const [response, activeAccountIds] = await Promise.all([
-      api.api.playbooks.$get({ query: {} }),
+      api.api.playbooks.$get({ query: deps }),
       loadActiveAccountIds(),
     ]);
 
@@ -78,9 +106,96 @@ function hasEnded(playbook: Playbook): boolean {
   return playbook.endsAt !== null && new Date(playbook.endsAt) <= new Date();
 }
 
+interface NoPlaybooksProps {
+  filters: PlaybooksFilters;
+}
+
+/**
+ * Explains why the list is empty. Without a filter, the user has no playbook yet. With filters, it
+ * gives a hint that fits them and offers to clear them.
+ */
+function NoPlaybooks({ filters }: NoPlaybooksProps) {
+  if (!hasActiveFilters(filters)) {
+    return (
+      <p className="text-muted-foreground">
+        You have no playbooks yet. Add what the assistant may say and when it replies.
+      </p>
+    );
+  }
+
+  return (
+    <Empty role="status" className="border">
+      <EmptyHeader>
+        <EmptyTitle>No playbook matches these filters.</EmptyTitle>
+        <EmptyDescription>{suggestWiderSearch(filters)}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild variant="outline">
+          <Link to="/playbooks">Show all playbooks</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+interface TopicSearchProps {
+  value: string;
+  onSearch: (value: string) => void;
+}
+
+/**
+ * A search field for the topic. The list follows the text a moment after the user stops typing. A
+ * change of the value from outside, such as clearing the filters, replaces the text.
+ */
+function TopicSearch({ value, onSearch }: TopicSearchProps) {
+  const [text, setText] = useState(value);
+  const applied = useRef(value);
+  const latest = useRef(onSearch);
+
+  useEffect(() => {
+    latest.current = onSearch;
+  });
+
+  useEffect(() => {
+    if (value !== applied.current) {
+      applied.current = value;
+      setText(value);
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const search = text.trim();
+
+    if (search === applied.current) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      applied.current = search;
+      latest.current(search);
+    }, SEARCH_DELAY_MS);
+
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  return (
+    <Input
+      type="search"
+      aria-label="Search topics"
+      placeholder="Search topics"
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+    />
+  );
+}
+
 function PlaybooksPage() {
   const { playbooks, activeAccountIds } = Route.useLoaderData();
+  const filters = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
+  const activeFilters = listActiveFilters(filters);
+  const setFilters = (next: PlaybooksFilters) => navigate({ search: next });
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Playbook | null>(null);
 
@@ -131,10 +246,52 @@ function PlaybooksPage() {
           <AlertDescription>{failure}</AlertDescription>
         </Alert>
       )}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-48 flex-1 flex-col gap-1 text-sm sm:max-w-xs">
+          Topic
+          <TopicSearch
+            value={filters.q ?? ""}
+            onSearch={(q) =>
+              navigate({ search: (previous) => ({ ...previous, q: q || undefined }) })
+            }
+          />
+        </div>
+        <div className="flex min-w-64 flex-1 flex-col gap-1 text-sm sm:max-w-md">
+          Sender
+          <SenderFilter
+            value={filters.sender ?? []}
+            loadSuggestions={loadSenderSuggestions}
+            onChange={(next) =>
+              setFilters({ ...filters, sender: next.length > 0 ? next : undefined })
+            }
+          />
+        </div>
+        <FiltersSheet filters={filters} activeCount={activeFilters.length} onChange={setFilters} />
+        {hasActiveFilters(filters) && (
+          <Button asChild variant="ghost">
+            <Link to="/playbooks">Clear all filters</Link>
+          </Button>
+        )}
+      </div>
+      {activeFilters.length > 0 && (
+        <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+          {activeFilters.map((filter) => (
+            <li key={filter.label}>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`Remove filter ${filter.label}`}
+                onClick={() => setFilters(filter.remove)}
+              >
+                {filter.label}
+                <XIcon aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {playbooks.length === 0 ? (
-        <p className="text-muted-foreground">
-          You have no playbooks yet. Add what the assistant may say and when it replies.
-        </p>
+        <NoPlaybooks filters={filters} />
       ) : (
         <Table>
           <TableHeader>

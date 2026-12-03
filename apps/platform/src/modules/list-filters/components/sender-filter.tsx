@@ -12,14 +12,23 @@ import {
 } from "@leren/ui";
 import { useEffect, useState } from "react";
 
-import { api } from "../../../modules/api/api-client";
-import { MAX_SENDER_ENTRIES, MAX_SENDER_LENGTH, SENDER_ENTRY } from "./-filters";
+import { MAX_SENDER_ENTRIES, MAX_SENDER_LENGTH, SENDER_ENTRY } from "../list-filters";
 
 const SUGGESTION_DELAY_MS = 250;
+
+/** The sender suggestions that an API returns: full addresses and `@domain` entries. */
+export interface SenderSuggestions {
+  domains: readonly { value: string }[];
+  addresses: readonly { value: string }[];
+}
+
+/** Loads the suggestions that contain a search, or `null` when the request failed. */
+export type LoadSenderSuggestions = (search: string) => Promise<SenderSuggestions | null>;
 
 interface SenderFilterProps {
   value: readonly string[];
   onChange: (value: string[]) => void;
+  loadSuggestions: LoadSenderSuggestions;
 }
 
 /** Returns `value` after it has stopped changing for `delayMs`. */
@@ -36,33 +45,25 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 }
 
 /**
- * Loads the senders of the user's mail that contain `search`, domains first. The suggestions are
- * a convenience, so a failed request leaves none and the user can still type an entry.
+ * Loads the senders that contain `search`, domains first. The suggestions are a convenience, so a
+ * failed request leaves none and the user can still type an entry.
  */
-function useSenderSuggestions(search: string): string[] {
+function useSenderSuggestions(search: string, loadSuggestions: LoadSenderSuggestions): string[] {
   const [suggestions, setSuggestions] = useState<string[]>([]);
 
   useEffect(() => {
     let current = true;
 
     async function load() {
-      const response = await api.api.messages.senders.$get({ query: { q: search } });
+      const found = await loadSuggestions(search);
 
       if (!current) {
         return;
       }
 
-      if (!response.ok) {
-        setSuggestions([]);
-
-        return;
-      }
-
-      const { domains, addresses } = await response.json();
-
-      if (current) {
-        setSuggestions([...domains, ...addresses].map((suggestion) => suggestion.value));
-      }
+      setSuggestions(
+        found ? [...found.domains, ...found.addresses].map((suggestion) => suggestion.value) : [],
+      );
     }
 
     load().catch(() => setSuggestions([]));
@@ -70,23 +71,30 @@ function useSenderSuggestions(search: string): string[] {
     return () => {
       current = false;
     };
-  }, [search]);
+  }, [search, loadSuggestions]);
 
   return suggestions;
 }
 
 /**
- * Chooses the senders to filter by. The user searches the senders of their mail, or types an
+ * Chooses the senders to filter by. The user searches the known senders, or types an
  * address or `@domain`, which is offered once it has that shape. Several choices match any of them.
  * Selected senders stay known while the list shows only matches, so a selection survives typing.
  */
-export function SenderFilter({ value, onChange }: SenderFilterProps) {
+export function SenderFilter({ value, onChange, loadSuggestions }: SenderFilterProps) {
   const [query, setQuery] = useState("");
   const anchor = useComboboxAnchor();
+
   const search = query.trim().toLowerCase();
-  const suggestions = useSenderSuggestions(useDebouncedValue(search, SUGGESTION_DELAY_MS));
+
+  const suggestions = useSenderSuggestions(
+    useDebouncedValue(search, SUGGESTION_DELAY_MS),
+    loadSuggestions,
+  );
+
   const typed = search.length <= MAX_SENDER_LENGTH && SENDER_ENTRY.test(search) ? [search] : [];
   const shown = [...new Set([...(search ? [] : value), ...typed, ...suggestions])];
+
   const items = [...new Set([...value, ...shown])];
 
   return (

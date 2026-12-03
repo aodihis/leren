@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -237,6 +238,25 @@ export const replyConditions = pgTable(
   },
   (table) => [
     unique("reply_conditions_playbook_channel_unique").on(table.playbookId, table.channel),
+  ],
+);
+
+/**
+ * The sender allowlist entries of the email conditions of a playbook, one row for each entry
+ * (decision 0088). The API writes them in the transaction that writes the conditions, so they
+ * always equal the allowlist. An entry is a lower case address or `@domain`.
+ */
+export const playbookSenderEntries = pgTable(
+  "playbook_sender_entries",
+  {
+    playbookId: uuid("playbook_id")
+      .notNull()
+      .references(() => playbooks.id, { onDelete: "cascade" }),
+    entry: text("entry").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.playbookId, table.entry] }),
+    index("playbook_sender_entries_entry_idx").on(table.entry),
   ],
 );
 

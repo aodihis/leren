@@ -1,9 +1,33 @@
 import { getAutoReplyStatus } from "@leren/auto-reply";
-import { channelAccounts, emailTemplates, playbooks, replyConditions } from "@leren/db";
+import {
+  channelAccounts,
+  emailTemplates,
+  playbookSenderEntries,
+  playbooks,
+  replyConditions,
+} from "@leren/db";
 import type { Db } from "@leren/db";
 import { isKnowledgeUsable } from "@leren/knowledge";
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 
+import { escapeLike } from "../../escape-like";
 import type { PlaybookInput, PlaybookListQuery, ReplyConditionsInput } from "./schema";
 
 type PlaybookRow = typeof playbooks.$inferSelect;
@@ -188,6 +212,89 @@ async function assertAccountsAvailable(
 }
 
 /**
+ * The sender allowlist entries that the email conditions apply, which are the rows of
+ * `playbook_sender_entries`. A playbook that answers any sender has none, even when an allowlist
+ * is stored. They are unique, because the table has one row for each entry.
+ */
+function toSenderEntries(conditions: { channel: string; settings: Record<string, unknown> }[]) {
+  const email = conditions.find((entry) => entry.channel === "email");
+
+  if (email?.settings.senderMode !== "allowlist") {
+    return [];
+  }
+
+  return [...new Set((email.settings.senderAllowlist ?? []) as string[])];
+}
+
+/**
+ * Replaces the stored sender entries of a playbook with those of its conditions. It runs in the
+ * transaction that writes the conditions, so the entries never differ from the allowlist.
+ */
+async function replaceSenderEntries(
+  tx: Pick<Db, "insert" | "delete">,
+  playbookId: string,
+  conditions: { channel: string; settings: Record<string, unknown> }[],
+): Promise<void> {
+  await tx.delete(playbookSenderEntries).where(eq(playbookSenderEntries.playbookId, playbookId));
+
+  const entries = toSenderEntries(conditions);
+
+  if (entries.length > 0) {
+    await tx.insert(playbookSenderEntries).values(entries.map((entry) => ({ playbookId, entry })));
+  }
+}
+
+/**
+ * The condition that a playbook shows `status`. A disabled playbook shows `disabled`, and an enabled
+ * one shows the status of its period, whose bounds are inclusive as in `getAutoReplyStatus`.
+ */
+function statusCondition(status: PlaybookListQuery["status"], now: Date) {
+  switch (status) {
+    case "disabled": {
+      return eq(playbooks.enabled, false);
+    }
+
+    case "scheduled": {
+      return and(eq(playbooks.enabled, true), gt(playbooks.startsAt, now));
+    }
+
+    case "expired": {
+      return and(eq(playbooks.enabled, true), lt(playbooks.endsAt, now));
+    }
+
+    case "active": {
+      return and(
+        eq(playbooks.enabled, true),
+        or(isNull(playbooks.startsAt), lte(playbooks.startsAt, now)),
+        or(isNull(playbooks.endsAt), gte(playbooks.endsAt, now)),
+      );
+    }
+
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
+ * The condition that a playbook's allowlist has any of the entries, read from the entry rows. An
+ * address also matches an allowlist entry for its domain, as `isSenderAllowed` reads the allowlist.
+ */
+function senderCondition(db: Db, entries: readonly string[]) {
+  const wanted = entries.flatMap((entry) =>
+    entry.startsWith("@") ? [entry] : [entry, `@${entry.split("@")[1] ?? ""}`],
+  );
+
+  return inArray(
+    playbooks.id,
+    db
+      .select({ id: playbookSenderEntries.playbookId })
+      .from(playbookSenderEntries)
+      .where(inArray(playbookSenderEntries.entry, wanted)),
+  );
+}
+
+/**
  * Lists a user's playbooks, newest first, narrowed by the optional filters. The query is scoped to
  * `userId`. The `usable` filter applies the same rule as retrieval does.
  */
@@ -204,6 +311,29 @@ export async function listPlaybooks(
       and(
         eq(playbooks.userId, userId),
         filters.enabled ? eq(playbooks.enabled, filters.enabled === "true") : undefined,
+        filters.q ? ilike(playbooks.topic, `%${escapeLike(filters.q)}%`) : undefined,
+        statusCondition(filters.status, now),
+        filters.since
+          ? or(isNull(playbooks.endsAt), gte(playbooks.endsAt, filters.since))
+          : undefined,
+        filters.until
+          ? or(isNull(playbooks.startsAt), lt(playbooks.startsAt, filters.until))
+          : undefined,
+        filters.sender?.length ? senderCondition(db, filters.sender) : undefined,
+        filters.replyMode
+          ? exists(
+              db
+                .select({ one: sql`1` })
+                .from(replyConditions)
+                .where(
+                  and(
+                    eq(replyConditions.playbookId, playbooks.id),
+                    eq(replyConditions.channel, "email"),
+                    sql`${replyConditions.settings}->>'replyMode' = ${filters.replyMode}`,
+                  ),
+                ),
+            )
+          : undefined,
       ),
     )
     .orderBy(desc(playbooks.createdAt));
@@ -230,6 +360,49 @@ export async function listPlaybooks(
   );
 
   return filters.usable ? views.filter((view) => view.usable) : views;
+}
+
+/** The most suggestions that one list of sender suggestions holds. */
+const SUGGESTION_LIMIT = 10;
+
+export type SenderSuggestions = {
+  addresses: { value: string; count: number }[];
+  domains: { value: string; count: number }[];
+};
+
+/**
+ * Suggests the sender entries of the user's playbooks that contain `search`, most used first: the
+ * addresses, and the domains as `@domain`. The leading `@` of a search is ignored, so a search for a
+ * domain finds both kinds.
+ */
+export async function suggestSenders(
+  db: Db,
+  userId: string,
+  search: string,
+): Promise<SenderSuggestions> {
+  const pattern = `%${escapeLike(search.replace(/^@/, ""))}%`;
+
+  const top = (isDomain: boolean) =>
+    db
+      .select({ value: playbookSenderEntries.entry, count: count() })
+      .from(playbookSenderEntries)
+      .innerJoin(playbooks, eq(playbooks.id, playbookSenderEntries.playbookId))
+      .where(
+        and(
+          eq(playbooks.userId, userId),
+          isDomain
+            ? sql`${playbookSenderEntries.entry} like '@%'`
+            : sql`${playbookSenderEntries.entry} not like '@%'`,
+          ilike(playbookSenderEntries.entry, pattern),
+        ),
+      )
+      .groupBy(playbookSenderEntries.entry)
+      .orderBy(desc(count()), asc(playbookSenderEntries.entry))
+      .limit(SUGGESTION_LIMIT);
+
+  const [addresses, domains] = await Promise.all([top(false), top(true)]);
+
+  return { addresses, domains };
 }
 
 /**
@@ -283,6 +456,8 @@ export async function createPlaybook(
       .insert(replyConditions)
       .values(conditions.map((entry) => ({ ...entry, playbookId: created.id })))
       .returning();
+
+    await replaceSenderEntries(tx, created.id, conditions);
 
     return toView(created, createdConditions, now);
   });
@@ -351,6 +526,8 @@ export async function updatePlaybook(
         },
       })
       .returning();
+
+    await replaceSenderEntries(tx, id, conditions);
 
     return { status: "saved", playbook: toView(updated, updatedConditions, now) };
   });

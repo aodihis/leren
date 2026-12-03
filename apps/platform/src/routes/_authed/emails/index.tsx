@@ -27,9 +27,17 @@ import {
 } from "./-filters";
 import type { EmailsFilters } from "./-filters";
 import { FiltersSheet } from "./-filters-sheet";
-import { SenderFilter } from "./-sender-filter";
+import { SenderFilter } from "../../../modules/list-filters/components/sender-filter";
+import type { LoadSenderSuggestions } from "../../../modules/list-filters/components/sender-filter";
 
 const PAGE_SIZE = "25";
+
+/** Loads the senders of the user's mail that contain `search`. */
+const loadSenderSuggestions: LoadSenderSuggestions = async (search) => {
+  const response = await api.api.messages.senders.$get({ query: { q: search } });
+
+  return response.ok ? response.json() : null;
+};
 
 export const Route = createFileRoute("/_authed/emails/")({
   validateSearch: parseEmailsSearch,
@@ -118,6 +126,7 @@ function EmailsPage() {
           Sender
           <SenderFilter
             value={filters.sender ?? []}
+            loadSuggestions={loadSenderSuggestions}
             onChange={(next) =>
               setFilters({ ...filters, sender: next.length > 0 ? next : undefined })
             }
