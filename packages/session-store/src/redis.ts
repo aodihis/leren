@@ -39,9 +39,9 @@ export type RedisSessionStorageOptions = {
 };
 
 /**
- * Creates the storage that caches login sessions in Redis for every API process. A failed read is
- * a miss and a failed write is dropped, so Postgres, the durable record, serves a Redis outage.
- * A failed delete throws, because a cached session must never outlive its revocation.
+ * Creates the storage that caches login sessions in Redis. A failed read is a miss and a failed
+ * write is dropped, so Postgres answers instead. Reads and writes fail at once while Redis is
+ * not connected. A failed delete throws, because a cached session must never outlive its revocation.
  */
 export function createRedisSessionStorage({
   url,
@@ -54,6 +54,9 @@ export function createRedisSessionStorage({
 
   const keyOf = (key: string) => `${prefix}:${key}`;
 
+  const whenConnected = <T>(command: () => Promise<T>): Promise<T> =>
+    redis.status === "ready" ? command() : Promise.reject(new Error("Redis is not connected"));
+
   return {
     async get(key) {
       if (!isCached(key)) {
@@ -61,7 +64,7 @@ export function createRedisSessionStorage({
       }
 
       try {
-        return await redis.get(keyOf(key));
+        return await whenConnected(() => redis.get(keyOf(key)));
       } catch (error) {
         onError(error);
 
@@ -74,7 +77,7 @@ export function createRedisSessionStorage({
       }
 
       try {
-        return await redis.getdel(keyOf(key));
+        return await whenConnected(() => redis.getdel(keyOf(key)));
       } catch (error) {
         onError(error);
 
@@ -90,11 +93,11 @@ export function createRedisSessionStorage({
       }
 
       try {
-        if (ttlSeconds === undefined) {
-          await redis.set(keyOf(key), value);
-        } else {
-          await redis.set(keyOf(key), value, "EX", Math.max(1, Math.floor(ttlSeconds)));
-        }
+        await whenConnected(() =>
+          ttlSeconds === undefined
+            ? redis.set(keyOf(key), value)
+            : redis.set(keyOf(key), value, "EX", Math.max(1, Math.floor(ttlSeconds))),
+        );
       } catch (error) {
         onError(error);
       }

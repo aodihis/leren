@@ -342,6 +342,22 @@ describe("login sessions cached in a session storage", () => {
     expect(await status(cookie)).toBe(401);
   });
 
+  it("shows a profile update in the cached session", async () => {
+    const cookie = await signIn("renamed@example.com");
+
+    const update = await app.request("/api/me", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ firstName: "Grace", lastName: "Hopper" }),
+    });
+
+    expect(update.status).toBe(200);
+
+    const session = await app.request("/api/auth/get-session", { headers: { cookie } });
+
+    expect(await session.json()).toMatchObject({ user: { name: "Grace Hopper" } });
+  });
+
   it("fails to end the sessions of a user when the cache cannot be cleared", async () => {
     const cookie = await signIn("stuck@example.com");
 

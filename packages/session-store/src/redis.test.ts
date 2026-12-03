@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createRedisSessionStorage } from "./redis";
 
@@ -9,6 +9,8 @@ const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:56379";
 describe("Redis session storage", () => {
   const prefix = `test-sessions-${randomUUID()}`;
   const storage = createRedisSessionStorage({ url: REDIS_URL, prefix });
+
+  beforeAll(() => storage.ping());
 
   afterAll(() => storage.close());
 
