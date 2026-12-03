@@ -28,7 +28,15 @@ import {
   styleVerdictSchema,
   triageSchema,
 } from "./types";
-import type { Category, ContentVerdict, Draft, Evaluation, StyleVerdict, Triage } from "./types";
+import type {
+  Category,
+  ContentVerdict,
+  Draft,
+  Evaluation,
+  ModelFailure,
+  StyleVerdict,
+  Triage,
+} from "./types";
 
 /** Everything the stages need from the outside: agents, the MCP connection and the observer. */
 export interface ReplyPipelineDeps {
@@ -139,6 +147,9 @@ const UNREADABLE_DRAFT = "(the previous output could not be read)";
 
 const TURN_LIMIT_REACHED = "The answering agent reached its turn limit without an answer.";
 
+const TOKEN_LIMIT_REACHED =
+  "The answer was cut off at the output token limit. Keep the answer shorter.";
+
 const TURN_LIMIT_FEEDBACK =
   "You used all your turns without an answer. Do not search again. Answer from the playbooks you have, and say that the sender will get an answer later for any question they do not cover.";
 
@@ -221,7 +232,12 @@ export async function answerAndEvaluate(
       }
 
       remember(error.chatHistory);
-      evaluations.push({ stage: "content", pass: false, issues: [TURN_LIMIT_REACHED] });
+      evaluations.push({
+        stage: "content",
+        pass: false,
+        issues: [TURN_LIMIT_REACHED],
+        modelFailure: "turn-limit",
+      });
       feedback = [TURN_LIMIT_FEEDBACK];
       previousBody = UNREADABLE_DRAFT;
       continue;
@@ -232,8 +248,12 @@ export async function answerAndEvaluate(
     const parsed = parseJsonOutput(run.output, answerSchema);
 
     if (!parsed.ok) {
-      evaluations.push({ stage: "content", pass: false, issues: [parsed.error] });
-      feedback = [parsed.error];
+      const [issue, modelFailure]: [string, ModelFailure] = run.truncated
+        ? [TOKEN_LIMIT_REACHED, "token-limit"]
+        : [parsed.error, "invalid-output"];
+
+      evaluations.push({ stage: "content", pass: false, issues: [issue], modelFailure });
+      feedback = [issue];
       previousBody = UNREADABLE_DRAFT;
       continue;
     }
@@ -281,7 +301,12 @@ export async function answerAndEvaluate(
 
       const reason = `The evaluator failed: ${error.message}`;
 
-      evaluations.push({ stage: "content", pass: false, issues: [reason] });
+      evaluations.push({
+        stage: "content",
+        pass: false,
+        issues: [reason],
+        modelFailure: error.kind,
+      });
 
       return fail(attempt, [reason]);
     }
@@ -345,9 +370,12 @@ export async function styleAndEvaluate(
   deps: ReplyPipelineDeps,
   context: StyleContext,
 ): Promise<StyleOutcome> {
-  const fallBack = (issues: readonly string[], verdict?: StyleVerdict): StyleOutcome => ({
+  const fallBack = (
+    issues: readonly string[],
+    { verdict, modelFailure }: { verdict?: StyleVerdict; modelFailure?: ModelFailure } = {},
+  ): StyleOutcome => ({
     body: context.draft.body,
-    evaluation: { stage: "style", pass: false, issues, verdict },
+    evaluation: { stage: "style", pass: false, issues, verdict, modelFailure },
     fallback: `The styled reply was not used: ${issues.join(" ")}`,
   });
 
@@ -375,7 +403,7 @@ export async function styleAndEvaluate(
       throw error;
     }
 
-    return fallBack([error.message]);
+    return fallBack([error.message], { modelFailure: error.kind });
   }
 
   const cited = new Set(context.draft.citations);
@@ -401,13 +429,13 @@ export async function styleAndEvaluate(
       throw error;
     }
 
-    return fallBack([`The evaluator failed: ${error.message}`]);
+    return fallBack([`The evaluator failed: ${error.message}`], { modelFailure: error.kind });
   }
 
   const failed = STYLE_CRITERIA.filter((criterion) => !verdict[criterion]);
 
   if (failed.length > 0) {
-    return fallBack(describeVerdict(failed, verdict.feedback), verdict);
+    return fallBack(describeVerdict(failed, verdict.feedback), { verdict });
   }
 
   return { body: styled, evaluation: { stage: "style", pass: true, issues: [], verdict } };

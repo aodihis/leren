@@ -1,8 +1,7 @@
 import { EMAIL_PROCESS_QUEUE, emailProcessMessageSchema, transitionMessage } from "@leren/inbox";
 import type { Observer } from "@leren/observability";
-import { NonRetryableError } from "@leren/queue";
 
-import { defineJob } from "../../job";
+import { defineJob, isFinalFailure } from "../../job";
 import { logger } from "../../logger";
 import { processMessage } from "./service";
 import type { ReplyRunDependencies } from "./service";
@@ -35,10 +34,7 @@ export function createReplyRunJob(dependencies: ReplyRunJobDependencies) {
 
         log.info("Message processed", { messageId: payload.messageId, outcome });
       } catch (error) {
-        const final =
-          error instanceof NonRetryableError || context.attempt >= REPLY_RUN_MAX_ATTEMPTS;
-
-        if (final) {
+        if (isFinalFailure(error, context, REPLY_RUN_MAX_ATTEMPTS)) {
           await transitionMessage(db, payload.messageId, "failed", PIPELINE_ERROR, [
             "queued",
             "processing",

@@ -22,6 +22,8 @@ export type McpToolDependencies = {
   readActions?: McpReadActions;
   /** Called after a tool body has run and been audited. */
   onToolAudited?: () => void;
+  /** Called with the error of a tool body that threw, which the model never sees. */
+  onToolError?: (tool: string, error: unknown) => void;
 };
 
 /** The outcome of a write action. */
@@ -247,14 +249,15 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
 
   /**
    * Runs a tool body, audits it and shapes the result. A body that throws is audited as
-   * `unavailable` and reports a generic error, so internals are not exposed to the model.
+   * `unavailable`, reports a generic error so internals are not exposed to the model, and passes
+   * the error to `onToolError`.
    */
   const run = async (tool: string, body: () => Promise<ToolOutcome>): Promise<CallToolResult> => {
-    const result = await body().catch((): ToolOutcome => ({
-      outcome: "unavailable",
-      message: "The tool failed",
-      summary: {},
-    }));
+    const result = await body().catch((error: unknown): ToolOutcome => {
+      deps.onToolError?.(tool, error);
+
+      return { outcome: "unavailable", message: "The tool failed", summary: {} };
+    });
 
     await writeAudit(db, session, tool, result.outcome, result.summary);
     deps.onToolAudited?.();

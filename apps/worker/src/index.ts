@@ -18,6 +18,10 @@ import { KNOWLEDGE_DRIFT_QUEUE } from "./modules/knowledge-index/job";
 import { createPipelineRunner } from "./modules/reply-run/pipeline";
 import { Worker } from "./worker";
 
+process.on("uncaughtExceptionMonitor", (error, origin) => {
+  logger.fatal("The process is crashing", { error, origin });
+});
+
 const config = loadConfig();
 const roles = new Set(config.WORKER_ROLES);
 

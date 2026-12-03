@@ -3,6 +3,8 @@ import type { HarnessAgent } from "@leren/agents";
 import type { Observer } from "@leren/observability";
 import type { z } from "zod";
 
+import type { ModelFailure } from "./types";
+
 /** The result of reading a model's text as JSON that matches a schema. */
 export type ParsedOutput<Value> =
   | { readonly ok: true; readonly value: Value }
@@ -51,12 +53,15 @@ export function parseJsonOutput<Value>(
 }
 
 /**
- * Thrown when a model answered but its answer is not the expected JSON. It is the only model call
- * failure about the answer's content. Every other error, such as an abort or a provider failure, is
- * a failure of the call that a retry may fix.
+ * Thrown when a model answered but its answer is not the expected JSON, and `kind` says whether it
+ * was cut off. It is the only model call failure about the answer's content. Every other error,
+ * such as an abort or a provider failure, is one that a retry may fix.
  */
 export class InvalidModelOutputError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly kind: Exclude<ModelFailure, "turn-limit"> = "invalid-output",
+  ) {
     super(message);
     this.name = "InvalidModelOutputError";
   }
@@ -104,6 +109,7 @@ export async function generateJson<Value>(options: GenerateJsonOptions<Value>): 
   if (response.finishReason === "length") {
     throw new InvalidModelOutputError(
       `The answer was cut off at the limit of ${maxTokens ?? "the model's"} output tokens.`,
+      "token-limit",
     );
   }
 

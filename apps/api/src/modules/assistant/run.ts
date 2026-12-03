@@ -144,6 +144,10 @@ export async function startChatRun(
           runLogger.error("The assistant run reported an error", { error: event.error });
         }
 
+        if (event.type === "turn_end" && event.response.finishReason === "length") {
+          runLogger.warn("An answer of the assistant was cut off at its output token limit");
+        }
+
         yield event;
       }
     } catch (error) {

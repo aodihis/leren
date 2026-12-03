@@ -80,14 +80,27 @@ const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Creates the Better Auth instance. Users sign in, and register, with a one-time code sent to their
- * email address, and there are no passwords. The code email is sent without awaiting delivery, so
- * the response time does not reveal whether an address is deliverable. A banned user cannot
- * sign in.
+ * Creates the Better Auth instance. Users sign in, and register, with a one-time code by email and
+ * no password. The code email is not awaited, so the response time does not reveal whether an
+ * address is deliverable. A banned user cannot sign in. Better Auth logs through the API logger.
  */
 export function createAuth(options: CreateAuthOptions) {
+  const authLogger = options.logger.child({ component: "better-auth" });
+
   const auth = betterAuth({
     appName: "Leren",
+    logger: {
+      log: (level, message, ...args) => {
+        const values: unknown[] = [message, ...args];
+        const error = values.find((value) => value instanceof Error);
+        const details = args.filter((arg) => arg !== error);
+
+        authLogger[level](typeof message === "string" ? message : "Better Auth reported an error", {
+          ...(error !== undefined && { error }),
+          ...(details.length > 0 && { details }),
+        });
+      },
+    },
     secret: options.secret,
     baseURL: options.baseURL,
     trustedOrigins: options.trustedOrigins,

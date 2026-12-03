@@ -111,13 +111,18 @@ export type Evaluation =
       readonly pass: boolean;
       readonly issues: readonly string[];
       readonly verdict?: ContentVerdict | undefined;
+      readonly modelFailure?: ModelFailure | undefined;
     }
   | {
       readonly stage: "style";
       readonly pass: boolean;
       readonly issues: readonly string[];
       readonly verdict?: StyleVerdict | undefined;
+      readonly modelFailure?: ModelFailure | undefined;
     };
+
+/** Why a model gave no usable answer: turn limit, token limit, or unreadable output. */
+export type ModelFailure = "turn-limit" | "token-limit" | "invalid-output";
 
 /** What the pipeline returns for one message. */
 export interface ReplyResult {

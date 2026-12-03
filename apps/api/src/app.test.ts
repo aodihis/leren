@@ -96,7 +96,7 @@ describe("createApp", () => {
     expect(response.headers.get("content-type")).toContain("text/html");
   });
 
-  it("logs each completed request with the request id, method, path and status", async () => {
+  it("logs each completed request with the request id, method, path, status and duration", async () => {
     const { app, logger, requestLogger } = createTestApp();
 
     await app.request("/health", { headers: { "x-request-id": "req-1" } });
@@ -106,6 +106,7 @@ describe("createApp", () => {
       method: "GET",
       path: "/health",
       status: 200,
+      durationMs: expect.any(Number),
     });
   });
 });

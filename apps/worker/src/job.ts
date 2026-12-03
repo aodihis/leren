@@ -1,3 +1,4 @@
+import { NonRetryableError } from "@leren/queue";
 import type { BackoffPolicy } from "@leren/queue";
 import type { ZodType } from "zod";
 
@@ -17,6 +18,17 @@ export type JobDefinition<T = unknown> = {
   concurrency?: number;
   handler(payload: T, context: JobContext): Promise<void>;
 };
+
+/**
+ * Whether a failure of this attempt ends the job: it cannot succeed on a retry, or it is the last
+ * attempt. An attempt that the stopping worker aborted is never final, because the queue requeues it.
+ */
+export function isFinalFailure(error: unknown, context: JobContext, maxAttempts: number): boolean {
+  return (
+    !context.signal.aborted &&
+    (error instanceof NonRetryableError || context.attempt >= maxAttempts)
+  );
+}
 
 export function defineJob<T>(job: JobDefinition<T>): JobDefinition<T> {
   return job;

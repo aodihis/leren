@@ -98,6 +98,29 @@ describe("email code authentication", () => {
     await database.drop();
   });
 
+  it("sends Better Auth's own errors to the API logger with their stack", async () => {
+    const logger = createSilentLogger();
+    const failure = new Error("adapter failed");
+
+    const auth = createAuth({
+      db: database.db,
+      emailSender: sender,
+      logger,
+      secret: "test-secret-test-secret-test-secret-1234",
+      baseURL: "http://localhost:3000",
+      trustedOrigins: [ORIGIN],
+    });
+
+    const context = await auth.$context;
+
+    context.logger.error("Could not save", failure, { table: "user" });
+
+    expect(logger.error).toHaveBeenCalledWith("Could not save", {
+      error: failure,
+      details: [{ table: "user" }],
+    });
+  });
+
   it("emails a code to the address", async () => {
     await post("/api/auth/email-otp/send-verification-otp", {
       email: "mail@example.com",

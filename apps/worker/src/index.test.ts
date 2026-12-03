@@ -69,7 +69,7 @@ const baseConfig = {
   CHANNEL_TOKEN_ENCRYPTION_KEY: "a".repeat(64),
 };
 
-const handlers = new Map<string, () => Promise<void>>();
+const handlers = new Map<string, (...args: unknown[]) => Promise<void> | void>();
 
 /** Starts the worker process with `config`, as running the entry point does. */
 async function start(config: Record<string, unknown>) {
@@ -93,7 +93,10 @@ describe("worker entry point", () => {
     mocks.createJobs.mockReturnValue([{ name: "email.process" }]);
     mocks.loadHarness.mockResolvedValue({ createModel: vi.fn() });
     vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
-    vi.spyOn(process, "on").mockImplementation(((event: string, handler: () => Promise<void>) => {
+    vi.spyOn(process, "on").mockImplementation(((
+      event: string,
+      handler: (...args: unknown[]) => Promise<void> | void,
+    ) => {
       handlers.set(event, handler);
 
       return process;
@@ -200,6 +203,19 @@ describe("worker entry point", () => {
       expect(process.exit).toHaveBeenCalledWith(0);
     },
   );
+
+  it("logs an uncaught error before the process crashes", async () => {
+    await start({ WORKER_ROLES: ["listener"] });
+
+    const error = new Error("boom");
+
+    await handlers.get("uncaughtExceptionMonitor")?.(error, "unhandledRejection");
+
+    expect(mocks.logger.fatal).toHaveBeenCalledWith("The process is crashing", {
+      error,
+      origin: "unhandledRejection",
+    });
+  });
 
   it("exits when the RabbitMQ connection is lost", async () => {
     await start({ WORKER_ROLES: ["listener"] });

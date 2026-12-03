@@ -126,6 +126,13 @@ export function createApp({
     ...sessions,
     search: mcp.search,
     rateLimit: mcp.rateLimiter && createMcpRateLimit(mcp.rateLimiter, logger),
+    onToolError: (tool, error) => {
+      if (error instanceof Error && error.name === "AbortError") {
+        logger.warn("An MCP tool call was cancelled", { tool });
+      } else {
+        logger.error("An MCP tool failed", { tool, error });
+      }
+    },
     readActions: createMessageMcpActions(db, mcp.platformUrl),
     actions: {
       ...createPlaybookMcpActions(db, requestKnowledgeIndex, mcp.platformUrl),
@@ -146,11 +153,13 @@ export function createApp({
 
   app.use(async (c, next) => {
     const requestLogger = logger.child({ requestId: c.get("requestId") });
+    const startedAt = performance.now();
 
     await next();
 
     const status = c.res.status;
-    const metadata = { method: c.req.method, path: c.req.path, status };
+    const durationMs = Math.round(performance.now() - startedAt);
+    const metadata = { method: c.req.method, path: c.req.path, status, durationMs };
 
     if (status >= 500) {
       requestLogger.error("Request failed", metadata);

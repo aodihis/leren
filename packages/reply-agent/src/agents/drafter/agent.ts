@@ -19,9 +19,10 @@ export interface RunAgentOptions extends Pick<
   readonly abortSignal?: AbortSignal | undefined;
 }
 
-/** What one Reply Agent run produced: its text answer and the messages of the run. */
+/** One Reply Agent run: its answer, its messages, and whether the answer was cut off. */
 export interface ReplyRun {
   readonly output: string;
+  readonly truncated: boolean;
   readonly messages: readonly Message[];
 }
 
@@ -59,7 +60,11 @@ export async function generateReply(options: RunAgentOptions): Promise<ReplyRun>
       throw new Error(`The Reply Agent stopped without an answer: ${response.type}.`);
     }
 
-    return { output: response.output, messages: response.messages };
+    return {
+      output: response.output,
+      truncated: response.finishReason === "length",
+      messages: response.messages,
+    };
   } finally {
     await connection?.close();
   }

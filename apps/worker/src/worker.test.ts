@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { defineJob } from "./job";
+import { logger } from "./logger";
 import { Worker } from "./worker";
 
 const FAST_BACKOFF = { initialDelayMs: 10, factor: 1, maxDelayMs: 10 };
@@ -63,8 +64,11 @@ describe("Worker", () => {
     );
   });
 
-  it("dead-letters an invalid payload without running the handler", async () => {
+  it("dead-letters and logs an invalid payload without running the handler", async () => {
     const handler = vi.fn().mockResolvedValue(undefined);
+    const log = { ...logger, error: vi.fn() };
+
+    vi.spyOn(logger, "child").mockReturnValue(log);
     const deadLetters: QueueMessage[] = [];
 
     const job = defineJob({
@@ -85,6 +89,10 @@ describe("Worker", () => {
 
     expect(handler).not.toHaveBeenCalled();
     expect(deadLetters[0]?.lastError).toContain('Invalid payload for job "greet"');
+    expect(log.error).toHaveBeenCalledWith(
+      "Job failed",
+      expect.objectContaining({ attempt: 1, final: true }),
+    );
   });
 
   it("retries a failing handler up to the job's maximum attempts and then dead-letters", async () => {
@@ -113,6 +121,35 @@ describe("Worker", () => {
 
     expect(attempts).toEqual([1, 2, 3]);
     expect(deadLetters[0]?.lastError).toBe("unavailable");
+  });
+
+  it("logs a retried attempt as a warning and only the final failure as an error", async () => {
+    const log = { ...logger, warn: vi.fn(), error: vi.fn() };
+
+    vi.spyOn(logger, "child").mockReturnValue(log);
+
+    const job = defineJob({
+      name: "flaky",
+      schema: z.object({}),
+      maxAttempts: 2,
+      backoff: FAST_BACKOFF,
+      handler: vi.fn().mockRejectedValue(new Error("unavailable")),
+    });
+
+    worker = new Worker({ queue, jobs: [job] });
+    await worker.start();
+    await queue.publish("flaky", {});
+
+    await waitFor(() => log.error.mock.calls.length === 1);
+
+    expect(log.warn).toHaveBeenCalledWith(
+      "Job attempt failed and will be retried",
+      expect.objectContaining({ attempt: 1, final: false }),
+    );
+    expect(log.error).toHaveBeenCalledWith(
+      "Job failed",
+      expect.objectContaining({ attempt: 2, final: true }),
+    );
   });
 
   it("stops consuming every job queue", async () => {
