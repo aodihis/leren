@@ -19,7 +19,7 @@ const POSTGRES_UNIQUE_VIOLATION = "23505";
 
 type AccountRow = typeof channelAccounts.$inferSelect;
 
-/** The account as the API returns it. */
+/** The account as the API returns it. Credentials are never part of a view. */
 export type ChannelAccountView = {
   id: string;
   channel: string;

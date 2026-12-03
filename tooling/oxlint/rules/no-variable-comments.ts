@@ -10,13 +10,28 @@ const FUNCTION_VALUES = new Set([
 ]);
 
 function holdsFunction(declaration: ESTree.VariableDeclaration): boolean {
-  return declaration.declarations.some(
+  return declaration.declarations.every(
     (declarator) => declarator.init !== null && FUNCTION_VALUES.has(declarator.init.type),
   );
 }
 
+const EMPTY_TYPES = new Set(["TSUndefinedKeyword", "TSNullKeyword"]);
+
+/**
+ * Whether a property is annotated with a function type literal, alone or in a union with
+ * `undefined` or `null`. The check is syntactic, so a named alias of a function type is not seen.
+ */
 function hasFunctionType(property: ESTree.TSPropertySignature): boolean {
-  return property.typeAnnotation?.typeAnnotation.type === "TSFunctionType";
+  const type = property.typeAnnotation?.typeAnnotation;
+
+  if (!type) return false;
+
+  const members = type.type === "TSUnionType" ? type.types : [type];
+
+  return (
+    members.some((member) => member.type === "TSFunctionType") &&
+    members.every((member) => member.type === "TSFunctionType" || EMPTY_TYPES.has(member.type))
+  );
 }
 
 export const noVariableCommentsRule = defineRule({

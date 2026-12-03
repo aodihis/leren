@@ -203,9 +203,10 @@ export function createAuth(options: CreateAuthOptions) {
   });
 
   /**
-   * Ends every login session of a user, in Postgres and in the session cache. Better Auth only logs
-   * a failed cache write, so this reads back the revocation time it records and throws unless that
-   * time covers this call, because a cached session must never outlive its revocation.
+   * Ends every login session of a user in Postgres and in the session cache. Better Auth only logs a
+   * failed cache write, so this throws unless the cache recorded a revocation that covers this call.
+   * `REVOKED_BEFORE_PREFIX` mirrors a private key of Better Auth's internal adapter, so recheck it on
+   * upgrades.
    */
   async function endUserSessions(userId: string): Promise<void> {
     const storage = options.sessionStorage;

@@ -53,8 +53,8 @@ export function restrictTools(
 /**
  * Connects to the MCP server with a user-bound session token and exposes only `allowedTools`.
  *
- * The token carries the user, scopes and expiry, and is minted by the API for one run. It is sent
- * as a bearer header and never appears in a tool argument or prompt.
+ * The token is minted by the API for one run and never appears in a tool argument or prompt. Only
+ * Leren's own endpoint may set `ssrfProtection` to `disabled`; any other server stays `strict`.
  */
 export async function connectMcp(options: McpConnectionOptions): Promise<McpConnection> {
   const clientOptions: McpClientOptions = {

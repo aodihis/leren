@@ -16,6 +16,7 @@ export type JobDefinition<T = unknown> = {
   maxAttempts?: number;
   backoff?: BackoffPolicy;
   concurrency?: number;
+  /** Delivery is at least once, so the handler must be safe to run again for the same message. */
   handler(payload: T, context: JobContext): Promise<void>;
 };
 

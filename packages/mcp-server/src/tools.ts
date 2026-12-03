@@ -32,12 +32,16 @@ export type McpWriteOutcome =
   | { status: "invalid"; message: string }
   | { status: "not_found" };
 
-/** One tool that changes data. */
-export type McpWriteAction = {
+/** One tool that the API supplies, whose run resolves to an `Outcome`. */
+type McpAction<Outcome> = {
   description: string;
   inputSchema: z.ZodObject;
-  run: (userId: string, input: never) => Promise<McpWriteOutcome>;
+  /** Receives the session's user id, never a user argument, and must scope every query by it. */
+  run: (userId: string, input: never) => Promise<Outcome>;
 };
+
+/** One tool that changes data. */
+export type McpWriteAction = McpAction<McpWriteOutcome>;
 
 /** The outcome of a read action. */
 export type McpReadOutcome =
@@ -46,11 +50,7 @@ export type McpReadOutcome =
   | { status: "not_found" };
 
 /** One tool that reads the user's mail. */
-export type McpReadAction = {
-  description: string;
-  inputSchema: z.ZodObject;
-  run: (userId: string, input: never) => Promise<McpReadOutcome>;
-};
+export type McpReadAction = McpAction<McpReadOutcome>;
 
 /** The read actions, keyed by what they do. */
 export type McpReadActions = {
