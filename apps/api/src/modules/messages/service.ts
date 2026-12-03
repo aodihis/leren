@@ -8,6 +8,7 @@ import type { InboundEmail } from "@leren/inbox";
 import { and, count, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { escapeLike } from "../../escape-like";
 import { encodeCursor } from "./schema";
 import type { MessageListQuery, SimulateEmailInput } from "./schema";
 
@@ -101,11 +102,6 @@ const MESSAGE_COLUMNS = {
 
 /** The sender address as `isSenderAllowed` compares it: trimmed and in lower case. */
 const NORMALIZED_SENDER = sql<string>`lower(trim(${messages.fromAddress}))`;
-
-/** Escapes the characters that `LIKE` treats as wildcards, so that a value matches only itself. */
-function escapeLike(value: string): string {
-  return value.replaceAll(/[\\%_]/g, (character) => `\\${character}`);
-}
 
 /**
  * The condition that a message's sender matches any of the entries. An entry that starts with `@`

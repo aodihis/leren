@@ -1,6 +1,7 @@
 import { emailConditionsSchema, isTimezone } from "@leren/auto-reply";
 import { z } from "zod";
 
+import { MAX_SENDER_ENTRIES, SENDER_ENTRY, repeatable } from "../../sender-filter";
 import type { PlaybookView } from "./service";
 
 /**
@@ -51,13 +52,39 @@ export const playbookParamsSchema = z.object({ id: z.uuid() });
 
 export const playbookEnabledSchema = z.object({ enabled: z.boolean() });
 
+/** The statuses that a playbook shows: disabled, or the status of its period when it is enabled. */
+export const PLAYBOOK_STATUSES = ["disabled", "active", "scheduled", "expired"] as const;
+
 /**
- * The filters of the list route. `enabled` keeps only the enabled or only the disabled playbooks,
- * and `usable=true` keeps only the playbooks that the assistant may use now.
+ * The filters of the list route. `enabled` and `usable` keep the playbooks that are on or usable
+ * now. A playbook matches when its period overlaps `since` (inclusive) and `until` (exclusive),
+ * and when its allowlist has any repeated `sender` entry.
  */
-export const playbookListQuerySchema = z.object({
-  enabled: z.enum(["true", "false"]).optional(),
-  usable: z.enum(["true"]).optional(),
+export const playbookListQuerySchema = z
+  .object({
+    enabled: z.enum(["true", "false"]).optional(),
+    usable: z.enum(["true"]).optional(),
+    q: z.string().trim().max(200).optional(),
+    status: z.enum(PLAYBOOK_STATUSES).optional(),
+    replyMode: z.enum(["draft", "send"]).optional(),
+    since: z.iso.datetime().pipe(z.coerce.date()).optional(),
+    until: z.iso.datetime().pipe(z.coerce.date()).optional(),
+    sender: repeatable(SENDER_ENTRY, MAX_SENDER_ENTRIES).optional(),
+  })
+  .refine(({ since, until }) => !since || !until || since < until, {
+    message: "since must be before until",
+    path: ["until"],
+  });
+
+/** The search of the sender suggestions. `q` is a part of an address or a domain. */
+export const playbookSenderSuggestionsQuerySchema = z.object({
+  q: z.string().trim().toLowerCase().max(100).default(""),
+});
+
+/** The body of an answer that lists the sender entries of the user's playbooks. */
+export const playbookSenderSuggestionsResponseSchema = z.object({
+  addresses: z.array(z.object({ value: z.string(), count: z.number() })),
+  domains: z.array(z.object({ value: z.string(), count: z.number() })),
 });
 
 export type PlaybookInput = z.infer<typeof playbookSchema>;

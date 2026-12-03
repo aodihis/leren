@@ -11,6 +11,8 @@ import {
 import type { AdminAuditAction, Db } from "@leren/db";
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 
+import { escapeLike } from "../../escape-like";
+
 import { isActiveAccessToken } from "../mcp/service";
 import type { ListUsersQuery } from "./schema";
 import { countWhere, listPlaybookStats } from "./stats";
@@ -39,10 +41,6 @@ const USER_COLUMNS = {
   createdAt: users.createdAt,
   lastSignInAt: users.lastSignInAt,
 };
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
 
 function countPerUser(db: Db, table: typeof channelAccounts | typeof playbooks, userIds: string[]) {
   return db

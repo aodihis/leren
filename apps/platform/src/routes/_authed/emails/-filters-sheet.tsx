@@ -16,7 +16,8 @@ import {
 } from "@leren/ui";
 import { SlidersHorizontalIcon } from "lucide-react";
 
-import { SELECT_FILTERS, fromLocalInput, toLocalInput } from "./-filters";
+import { fromLocalInput, toLocalInput } from "../../../modules/list-filters/list-filters";
+import { SELECT_FILTERS } from "./-filters";
 import type { EmailsFilters } from "./-filters";
 
 interface FiltersSheetProps {

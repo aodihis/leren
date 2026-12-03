@@ -58,6 +58,10 @@ const validBody = {
   conditions: [validEmail],
 };
 
+function withEmail(overrides: Partial<typeof validEmail>) {
+  return { conditions: [{ ...validEmail, ...overrides }] };
+}
+
 function body(overrides: Partial<PlaybookInput> = {}) {
   return { ...validBody, ...overrides };
 }
@@ -148,6 +152,12 @@ describe("playbooks API", () => {
     const { playbook } = await response.json();
 
     return playbook as Created;
+  };
+
+  const ids = async (cookie: string, query: string) => {
+    const { playbooks } = await (await call(cookie, "GET", `${PATH}?${query}`)).json();
+
+    return playbooks.map((playbook: { topic: string }) => playbook.topic).toSorted();
   };
 
   const setEnabled = (cookie: string, id: string, enabled: boolean) =>
@@ -619,6 +629,150 @@ describe("playbooks API", () => {
       const { playbooks } = await (await call(cookie, "GET", `${PATH}?enabled=false`)).json();
 
       expect(playbooks.map((playbook: { id: string }) => playbook.id)).toEqual([off.id]);
+    });
+  });
+
+  describe("list filters", () => {
+    it("searches the topic without case and without wildcards", async () => {
+      const cookie = await signIn("search@example.com");
+
+      await create(cookie, { topic: "Refund policy" });
+      await create(cookie, { topic: "Opening hours" });
+      await create(cookie, { topic: "100% sure" });
+
+      expect(await ids(cookie, "q=REFUND")).toEqual(["Refund policy"]);
+      expect(await ids(cookie, "q=%25")).toEqual(["100% sure"]);
+    });
+
+    it("filters by the status that the list shows", async () => {
+      const cookie = await signIn("status@example.com");
+
+      await create(cookie, { topic: "active" });
+      await create(cookie, { topic: "off", enabled: false });
+      await create(cookie, { topic: "early", startsAt: FUTURE });
+      await create(cookie, { topic: "late", endsAt: PAST });
+
+      expect(await ids(cookie, "status=active")).toEqual(["active"]);
+      expect(await ids(cookie, "status=disabled")).toEqual(["off"]);
+      expect(await ids(cookie, "status=scheduled")).toEqual(["early"]);
+      expect(await ids(cookie, "status=expired")).toEqual(["late"]);
+    });
+
+    it("filters by the reply mode of the email conditions", async () => {
+      const cookie = await signIn("replies@example.com");
+
+      await create(cookie, { topic: "draft", ...withEmail({ replyMode: "draft" }) });
+      await create(cookie, { topic: "send", ...withEmail({ replyMode: "send" }) });
+
+      expect(await ids(cookie, "replyMode=send")).toEqual(["send"]);
+      expect(await ids(cookie, "replyMode=draft")).toEqual(["draft"]);
+    });
+
+    it("keeps the playbooks whose period overlaps the range, and rejects a reversed range", async () => {
+      const cookie = await signIn("period@example.com");
+
+      await create(cookie, { topic: "always" });
+      await create(cookie, {
+        topic: "march",
+        startsAt: "2030-03-01T00:00:00.000Z",
+        endsAt: "2030-03-31T00:00:00.000Z",
+      });
+
+      const range = "since=2030-04-01T00:00:00.000Z&until=2030-05-01T00:00:00.000Z";
+
+      expect(await ids(cookie, range)).toEqual(["always"]);
+      expect(await ids(cookie, "since=2030-03-31T00:00:00.000Z")).toEqual(["always", "march"]);
+      expect(await ids(cookie, "until=2030-03-01T00:00:00.000Z")).toEqual(["always"]);
+
+      const reversed = await call(
+        cookie,
+        "GET",
+        `${PATH}?since=2030-05-01T00:00:00.000Z&until=2030-04-01T00:00:00.000Z`,
+      );
+
+      expect(reversed.status).toBe(400);
+    });
+
+    it("filters by the sender allowlist and keeps the entries in step with the playbook", async () => {
+      const cookie = await signIn("senders@example.com");
+
+      const first = await create(cookie, {
+        topic: "first",
+        ...withEmail({
+          senderMode: "allowlist",
+          senderAllowlist: ["Ann@Example.com", "@acme.com"],
+        }),
+      });
+
+      await create(cookie, {
+        topic: "second",
+        ...withEmail({ senderMode: "allowlist", senderAllowlist: ["bob@other.org"] }),
+      });
+
+      const enc = encodeURIComponent;
+
+      expect(await ids(cookie, `sender=${enc("ann@example.com")}`)).toEqual(["first"]);
+      expect(await ids(cookie, `sender=${enc("@acme.com")}`)).toEqual(["first"]);
+      expect(await ids(cookie, `sender=${enc("zed@acme.com")}`)).toEqual(["first"]);
+      expect(await ids(cookie, `sender=${enc("@other.org")}`)).toEqual(["second"]);
+      expect(await ids(cookie, `sender=${enc("@example.com")}`)).toEqual(["first"]);
+      expect(await ids(cookie, `sender=${enc("@ample.com")}`)).toEqual([]);
+      expect(
+        await ids(cookie, `sender=${enc("bob@other.org")}&sender=${enc("ann@example.com")}`),
+      ).toEqual(["first", "second"]);
+
+      await call(cookie, "PUT", `${PATH}/${first.id}`, {
+        ...body({ topic: "first" }),
+        ...withEmail({ senderMode: "allowlist", senderAllowlist: ["new@example.com"] }),
+      });
+
+      expect(await ids(cookie, `sender=${enc("ann@example.com")}`)).toEqual([]);
+      expect(await ids(cookie, `sender=${enc("new@example.com")}`)).toEqual(["first"]);
+
+      await call(cookie, "DELETE", `${PATH}/${first.id}`);
+
+      expect(await ids(cookie, `sender=${enc("new@example.com")}`)).toEqual([]);
+    });
+
+    it("always includes the playbooks that answer any sender in a sender filter", async () => {
+      const cookie = await signIn("anyone@example.com");
+
+      await create(cookie, {
+        topic: "anyone",
+        ...withEmail({ senderAllowlist: ["old@acme.com"] }),
+      });
+      await create(cookie, {
+        topic: "listed",
+        ...withEmail({ senderMode: "allowlist", senderAllowlist: ["bob@other.org"] }),
+      });
+
+      const enc = encodeURIComponent;
+
+      expect(await ids(cookie, `sender=${enc("ann@example.com")}`)).toEqual(["anyone"]);
+      expect(await ids(cookie, `sender=${enc("bob@other.org")}`)).toEqual(["anyone", "listed"]);
+    });
+
+    it("suggests the sender entries of the user's own playbooks only", async () => {
+      const cookie = await signIn("suggest@example.com");
+      const other = await signIn("suggest-other@example.com");
+
+      await create(cookie, {
+        ...withEmail({
+          senderMode: "allowlist",
+          senderAllowlist: ["ann@example.com", "@example.com"],
+        }),
+      });
+      await create(other, {
+        ...withEmail({ senderMode: "allowlist", senderAllowlist: ["secret@example.com"] }),
+      });
+
+      const response = await call(cookie, "GET", `${PATH}/senders?q=example`);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        addresses: [{ value: "ann@example.com", count: 1 }],
+        domains: [{ value: "@example.com", count: 1 }],
+      });
     });
   });
 

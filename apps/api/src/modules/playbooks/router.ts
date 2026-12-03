@@ -12,6 +12,8 @@ import {
   playbookParamsSchema,
   playbookResponseSchema,
   playbookSchema,
+  playbookSenderSuggestionsQuerySchema,
+  playbookSenderSuggestionsResponseSchema,
 } from "./schema";
 import {
   PlaybookReferenceError,
@@ -20,6 +22,7 @@ import {
   getPlaybook,
   listPlaybooks,
   setPlaybookEnabled,
+  suggestSenders,
   updatePlaybook,
 } from "./service";
 
@@ -70,6 +73,22 @@ const listRoute = createRoute({
   request: { query: playbookListQuerySchema },
   responses: {
     200: json(playbookListResponseSchema, "The playbooks of the signed-in user."),
+    400: invalid,
+    401: unauthorized,
+  },
+});
+
+const sendersRoute = createRoute({
+  method: "get",
+  path: "/api/playbooks/senders",
+  tags,
+  security,
+  summary: "Suggest sender entries",
+  description:
+    "Suggests the addresses and domains in the sender allowlists of the user's playbooks that contain the search, most used first.",
+  request: { query: playbookSenderSuggestionsQuerySchema },
+  responses: {
+    200: json(playbookSenderSuggestionsResponseSchema, "The matching addresses and domains."),
     400: invalid,
     401: unauthorized,
   },
@@ -177,6 +196,9 @@ export function createPlaybooksRouter(
       const playbooks = await listPlaybooks(db, c.get("userId"), c.req.valid("query"));
 
       return c.json({ playbooks }, 200);
+    })
+    .openapi(sendersRoute, async (c) => {
+      return c.json(await suggestSenders(db, c.get("userId"), c.req.valid("query").q), 200);
     })
     .openapi(createPlaybookRoute, async (c) => {
       const created = await attempt(createPlaybook(db, c.get("userId"), c.req.valid("json")));
