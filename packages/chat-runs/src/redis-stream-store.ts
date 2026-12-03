@@ -8,7 +8,6 @@ import { Redis } from "ioredis";
 const DEFAULT_STREAM_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_RUNNING_TTL_MS = 10 * 60 * 1000;
 
-/** Restarts the expiry of a stream while it is running. */
 const KEEP_ALIVE_SCRIPT = `
 if redis.call('GET', KEYS[2]) == 'running' then
   redis.call('PEXPIRE', KEYS[1], ARGV[1])
@@ -20,11 +19,9 @@ return 0
 const READ_BLOCK_MS = 1000;
 const READ_COUNT = 100;
 
-/** How many reads in a row may fail, a short Redis outage, before a reader gives up. */
 const MAX_READ_FAILURES = 10;
 const READ_RETRY_MS = 500;
 
-/** Starts a stream unless one with the id is running, and drops the events of an earlier one. */
 const OPEN_SCRIPT = `
 if redis.call('GET', KEYS[2]) == 'running' then
   return redis.error_reply('running')
@@ -34,7 +31,6 @@ redis.call('SET', KEYS[2], 'running', 'PX', ARGV[1])
 return 0
 `;
 
-/** Appends an event to a running stream, numbered from 1, and restarts the expiry of both keys. */
 const APPEND_SCRIPT = `
 if redis.call('GET', KEYS[2]) ~= 'running' then
   return redis.error_reply('not running')
@@ -46,7 +42,6 @@ redis.call('PEXPIRE', KEYS[2], ARGV[2])
 return eventId
 `;
 
-/** Marks a stream as ended and keeps both keys for the expiry. */
 const CLOSE_SCRIPT = `
 redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -59,21 +54,12 @@ type ReadReply = [key: string, entries: StreamEntry[]][] | null;
 
 export type RedisResumableStreamStoreOptions = {
   url: string;
-  /** Prefixes every key, so other uses of the same Redis do not collide. */
   prefix?: string;
-  /** How long a stream is kept after it ends. */
   streamTtlMs?: number;
-  /**
-   * How long a running stream is kept after its last event or `keepAlive`. Its owner keeps it
-   * alive, so it bounds how long readers wait on the stream of a crashed process.
-   */
   runningTtlMs?: number;
 };
 
-/**
- * A resumable stream store whose owner keeps a running stream alive with `keepAlive`, and whose
- * connection the API releases with `quit` on shutdown.
- */
+/** A resumable stream store with `keepAlive` for its owner and `quit` for shutdown. */
 export type RedisResumableStreamStore<TEvent> = ResumableStreamStore<TEvent> & {
   keepAlive(input: { streamId: string }): Promise<void>;
   quit(): Promise<void>;

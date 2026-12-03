@@ -18,7 +18,6 @@ const toOutcome = (verdict: Verdict) =>
 
 const judgeModel = await getJudgeModel();
 
-/** The case ids that `EVAL_CASES` names, separated by commas. Without it, every case runs. */
 const only = process.env.EVAL_CASES?.split(",")
   .map((id) => id.trim())
   .filter(Boolean);

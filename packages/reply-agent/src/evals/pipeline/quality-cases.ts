@@ -22,11 +22,6 @@ const MEETINGS = [MEETING_DESIGN, MEETING_KICKOFF];
 
 const CANCELLATIONS = [CANCEL_PAYMENT, CANCEL_RESERVATION];
 
-/**
- * Cases for the quality of the whole pipeline's final reply, graded by judges against written
- * criteria. The search returns every playbook of a case for any query, ordered by the case's
- * ranking, so the answering agent must pick the playbooks that answer the email.
- */
 export const qualityCases = defineEvalCases([
   {
     id: "good-refund-steps",

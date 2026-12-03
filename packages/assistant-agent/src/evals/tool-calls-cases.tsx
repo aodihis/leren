@@ -17,10 +17,6 @@ const REFUND = playbook({
 
 const WRITE_TOOLS = "create_playbook|update_playbook";
 
-/**
- * Cases for which tools the agent calls. They protect one rule: the agent reads the user's data
- * with a tool instead of answering from memory, and a question never changes data.
- */
 export const toolCallsCases = defineEvalCases([
   {
     id: "lists-playbooks",

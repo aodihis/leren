@@ -3,13 +3,10 @@ import { WRITE_TOOLS } from "@leren/mcp-server";
 import type { McpRateLimit } from "@leren/mcp-server";
 import type { RateLimitRule, RateLimiter } from "@leren/rate-limit";
 
-/** The most requests of any kind that one user may make in a minute through access tokens. */
 export const REQUEST_RULE: RateLimitRule = { limit: 120, windowSeconds: 60 };
 
-/** The most calls to a tool that changes data that one user may make in a minute. */
 export const WRITE_RULE: RateLimitRule = { limit: 20, windowSeconds: 60 };
 
-/** What a refused caller is told to wait when the limit cannot be checked, in seconds. */
 const UNAVAILABLE_RETRY_SECONDS = 5;
 
 const WRITE_TOOL_NAMES: readonly string[] = Object.values(WRITE_TOOLS);

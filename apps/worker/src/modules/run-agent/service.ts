@@ -4,10 +4,7 @@ export type AgentRunResult = {
   output: unknown;
 };
 
-/**
- * An AI agent that the worker can run. An agent run is started by a job, so it gets retries,
- * cancellation and isolation from the API process.
- */
+/** An AI agent that the worker can run. */
 export type Agent = {
   id: string;
   run(input: RunAgentPayload, context: { signal: AbortSignal }): Promise<AgentRunResult>;

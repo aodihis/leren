@@ -34,21 +34,13 @@ const pendingConnectionSchema = z.object({
   connector: z.string(),
 });
 
-/**
- * What the router needs beyond the connector functions. `cookieSecret` signs the cookie that holds
- * a pending connection. `apiUrl` is the origin that authorization servers redirect back to and
- * `platformUrl` is where the callback sends the browser afterwards.
- */
+/** What the router needs beyond the connector functions. */
 export type ConnectorsRouterDependencies = ConnectorsDependencies & {
   cookieSecret: string;
   apiUrl: string;
   platformUrl: string;
 };
 
-/**
- * The dependencies of an API without any enabled connector. Every connector route answers with
- * not found, so the other values are never used.
- */
 export const NO_CONNECTORS: ConnectorsRouterDependencies = {
   connectors: new Map(),
   encryptionKey: undefined,

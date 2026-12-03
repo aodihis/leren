@@ -13,10 +13,6 @@ import type {
 
 const API_URL = "https://graph.microsoft.com/v1.0/me";
 
-/**
- * Every request asks for immutable ids, so the id of a message stays the same when it moves between
- * folders (decision 0060). Bodies are asked for as plain text.
- */
 const PREFER = 'IdType="ImmutableId", outlook.body-content-type="text"';
 
 const MESSAGE_FIELDS = [
@@ -61,10 +57,6 @@ type GraphMessage = z.infer<typeof messageSchema>;
 
 const graphErrorSchema = z.object({ error: z.object({ code: z.string() }) });
 
-/**
- * The error codes with which Graph answers a delta link that it can no longer resume from. Graph
- * also answers such a link with status 410 whatever the code.
- */
 const EXPIRED_SYNC_CODES = new Set(["syncstatenotfound", "syncstateinvalid", "resyncrequired"]);
 
 /** Thrown when Graph answers a request with a status that is not a success. */

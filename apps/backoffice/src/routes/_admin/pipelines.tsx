@@ -18,7 +18,6 @@ import { api } from "../../modules/api/api-client";
 import { STATUS_LABELS } from "../../modules/pipelines/labels";
 import { formatTime } from "../../modules/users/format-time";
 
-/** What each failure reason means. A reason the backoffice does not know is shown as its code. */
 const FAILURE_LABELS: Record<string, string> = {
   account_unavailable: "The mailbox could not be read",
   pipeline_error: "The reply pipeline stopped with an error",

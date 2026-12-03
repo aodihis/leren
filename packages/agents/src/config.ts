@@ -1,17 +1,11 @@
 /** The wire protocols an OpenAI-compatible endpoint can speak. */
 export type ModelApi = "responses" | "chat";
 
-/** The reasoning effort levels a model can be asked to use, from the lowest to the highest. */
 export const REASONING_EFFORTS = ["minimal", "low", "medium", "high", "max"] as const;
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-/**
- * One model the harness can run an agent on. `apiKeyEnv` names the variable that holds the key, so
- * the config never contains a secret. `baseUrl` and `api` default to the provider's endpoint and
- * `"responses"`. A model with `reasoningEfforts` must name a `defaultReasoningEffort`, and a model
- * without them must not.
- */
+/** One model the harness can run an agent on. */
 export interface ModelDefinition {
   readonly provider: "openai";
   readonly modelId: string;
@@ -24,11 +18,7 @@ export interface ModelDefinition {
   readonly defaultReasoningEffort?: ReasoningEffort;
 }
 
-/**
- * One embedding model the harness can use. `baseUrl` is the endpoint root of an OpenAI-compatible
- * service, `apiKeyEnv` names the variable that holds its key, and `dimensions` is the length of
- * every vector the model returns.
- */
+/** One embedding model the harness can use. */
 export interface EmbeddingModelDefinition {
   readonly provider: "openai";
   readonly modelId: string;
@@ -37,10 +27,7 @@ export interface EmbeddingModelDefinition {
   readonly dimensions: number;
 }
 
-/**
- * The agents of the harness: the assistant, the answering agent of the reply pipeline, and the
- * fixed stages of that pipeline.
- */
+/** The harness agents: the assistant, the reply pipeline's answering agent, and its fixed stages. */
 export type AgentName =
   | "assistant"
   | "reply"
@@ -49,11 +36,7 @@ export type AgentName =
   | "replyStyle"
   | "replyStyleJudge";
 
-/**
- * One agent of the harness. `model` is a key of `models`, and `prompt` is the path of its system
- * prompt file. `reasoning` must be an effort that the model lists. `maxTokens` limits each model
- * call, reasoning included. Both default to the model's own values.
- */
+/** One agent of the harness. */
 export interface AgentDefinition {
   readonly model: string;
   readonly prompt: string;
@@ -61,12 +44,7 @@ export interface AgentDefinition {
   readonly maxTokens?: number;
 }
 
-/**
- * The single configuration file of the harness, `harness.config.ts` in the repository root. Paths
- * are relative to its directory. The `model` of every agent and `evalJudgeModel`, the model that
- * grades answers in evals, must be keys of `models`. `defaultEmbeddingModel` must be a key of
- * `embeddingModels`.
- */
+/** The single configuration file of the harness, `harness.config.ts` in the repository root. */
 export interface HarnessConfig {
   readonly agents: Readonly<Record<AgentName, AgentDefinition>>;
   readonly models: Readonly<Record<string, ModelDefinition>>;
@@ -110,7 +88,6 @@ export function resolveModel(
   return { key, definition, apiKey };
 }
 
-/** The environment variable that holds the key of the embedding model in `embeddingModels`. */
 export const EMBEDDING_MODEL_ENV = "EMBEDDING_MODEL";
 
 /** An embedding model chosen from the config, with the key it has there. */

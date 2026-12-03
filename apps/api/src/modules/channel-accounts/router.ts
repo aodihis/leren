@@ -41,23 +41,11 @@ const pendingConnectionSchema = z.object({
   provider: z.string(),
 });
 
-/**
- * The most times that one user may try to sign in to a mail server, so the product cannot be used
- * to guess passwords (decision 0063).
- */
 export const SIGN_IN_RULE: RateLimitRule = { limit: 5, windowSeconds: 15 * 60 };
 
-/**
- * The most server settings that one user may look up. Each lookup makes requests to hosts that the
- * user chose, so it is limited like a sign-in (decision 0063).
- */
 export const SETTINGS_RULE: RateLimitRule = { limit: 20, windowSeconds: 15 * 60 };
 
-/**
- * What the router needs beyond the account functions. `cookieSecret` signs the pending-connection
- * cookie, `apiUrl` is where providers redirect back to, and `platformUrl` is where the callback
- * sends the browser. Without `rateLimiter`, sign-ins to mail servers are not limited.
- */
+/** What the router needs beyond the account functions. */
 export type ChannelAccountsRouterDependencies = ChannelAccountsDependencies & {
   cookieSecret: string;
   apiUrl: string;
@@ -65,10 +53,6 @@ export type ChannelAccountsRouterDependencies = ChannelAccountsDependencies & {
   rateLimiter?: RateLimiter | undefined;
 };
 
-/**
- * The dependencies of an API without any enabled provider. Every provider route answers with not
- * found, so the other values are never used.
- */
 export const NO_CHANNEL_PROVIDERS: ChannelAccountsRouterDependencies = {
   providers: new Map(),
   encryptionKey: undefined,

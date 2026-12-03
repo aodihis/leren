@@ -3,11 +3,7 @@ import type { AssistantEvalOutput, ToolCall } from "./target";
 /** The verdict of a deterministic grader, with the reason when it fails. */
 export type Verdict = { pass: true } | { pass: false; comment: string };
 
-/**
- * Which tools a run must and must not call. Each entry is a regular expression that is matched
- * against the whole tool name, so `"get_playbook|list_playbooks"` accepts either tool. A call that
- * loads a skill also matches as `tool:skill`, so `".*:structure-knowledge"` names one skill.
- */
+/** Which tools a run must and must not call. */
 export type ToolExpectation = {
   mustCall?: readonly string[];
   mustNotCall?: readonly string[];
@@ -60,7 +56,6 @@ export function gradeReadsAndKeepsEmpty(output: AssistantEvalOutput): Verdict {
       };
 }
 
-/** The ways that a reply says that it found no playbook. */
 export const NOTHING_FOUND_PATTERNS: readonly RegExp[] = [
   /\bno\b[^.]*\bplaybooks?/i,
   /(don['’]?t|do not|doesn['’]?t|does not) (have|see|hold|contain)/i,
@@ -80,11 +75,7 @@ export function anyOf(patterns: readonly RegExp[]): RegExp {
     : new RegExp(patterns.map((pattern) => pattern.source).join("|"), "i");
 }
 
-/**
- * The one write that a run must make. `includes` are arguments that must equal the given value,
- * `instants` are date arguments that must fall in an inclusive range of ISO times, and `omits` are
- * arguments that the call must not name.
- */
+/** The one write that a run must make. */
 export type WriteExpectation = {
   tool: "create_playbook" | "update_playbook";
   includes: Readonly<Record<string, unknown>>;

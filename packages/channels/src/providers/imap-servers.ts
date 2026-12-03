@@ -7,7 +7,6 @@ import type { ResolveHost } from "./net-guard";
 import { SignInError } from "./types";
 import type { SignInFailure } from "./types";
 
-/** How long connecting, the greeting and each step of a session may take, in milliseconds. */
 const TIMEOUT_MS = 15_000;
 
 /** The part of an IMAP client that the adapter uses, so tests can replace it. */
@@ -27,10 +26,7 @@ export type SmtpSession = {
   quit(): void;
 };
 
-/**
- * Opens signed-in sessions with the servers of an account. Each method throws `SignInError` when
- * the session cannot be opened, with the reason the user can act on.
- */
+/** Opens signed-in sessions with the servers of an account. */
 export type MailServers = {
   openImap(settings: ImapSettings): Promise<ImapClient>;
   openSmtp(settings: ImapSettings): Promise<SmtpSession>;
@@ -44,10 +40,6 @@ function errorCode(error: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
-/**
- * The IMAP response codes of RFC 5530 that refuse a sign-in for a temporary reason, so the
- * credentials may still be valid.
- */
 const TEMPORARY_IMAP_CODES = new Set(["UNAVAILABLE", "INUSE", "LIMIT", "SERVERBUG"]);
 
 /**

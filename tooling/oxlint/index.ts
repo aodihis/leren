@@ -6,9 +6,9 @@ import { noChainedTypeAssertionsRule } from "./rules/no-chained-type-assertions.
 import { noConditionalEmptyObjectSpreadRule } from "./rules/no-conditional-empty-object-spread.ts";
 import { noImplicitStateRule } from "./rules/no-implicit-state.ts";
 import { noInlineCommentsRule } from "./rules/no-inline-comments.ts";
+import { noVariableCommentsRule } from "./rules/no-variable-comments.ts";
 import { requireReadableSpacingRule } from "./rules/require-readable-spacing.ts";
 
-/** Project-specific Oxlint rules that reject low-signal implementation patterns. */
 const antiSlopPlugin = eslintCompatPlugin({
   meta: { name: "rules" },
   rules: {
@@ -18,6 +18,7 @@ const antiSlopPlugin = eslintCompatPlugin({
     "no-conditional-empty-object-spread": noConditionalEmptyObjectSpreadRule,
     "no-implicit-state": noImplicitStateRule,
     "no-inline-comments": noInlineCommentsRule,
+    "no-variable-comments": noVariableCommentsRule,
     "require-readable-spacing": requireReadableSpacingRule,
   },
 });

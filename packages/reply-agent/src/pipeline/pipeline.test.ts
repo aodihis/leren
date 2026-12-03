@@ -82,7 +82,7 @@ function searched(playbooks: readonly Playbook[]): Message[] {
 
 /** An agent run that answers `answer` after its searches returned `playbooks`. */
 function run(answer: object, playbooks: readonly Playbook[] = [playbook]): ReplyRun {
-  return { output: JSON.stringify(answer), messages: searched(playbooks) };
+  return { output: JSON.stringify(answer), truncated: false, messages: searched(playbooks) };
 }
 
 const answered = {
@@ -101,12 +101,9 @@ const turnLimit = new MaxTurnsError(6, [], {
 
 interface Setup {
   readonly triage?: FakeStep[];
-  /** The answers of the style model, which runs on the draft model. */
   readonly style?: FakeStep[];
   readonly judge?: FakeStep[];
-  /** The agent runs in order. An error is thrown by that run. */
   readonly runs?: (ReplyRun | Error)[];
-  /** The reasoning effort of every agent but triage, which is configured with `low`. */
   readonly defaultEffort?: ReasoningEffort;
 }
 
@@ -390,6 +387,7 @@ describe("runReplyPipeline", () => {
     it("throws when a search fails, so that the queue retries instead of escalating", async () => {
       const failedSearch: ReplyRun = {
         output: JSON.stringify({ outcome: "escalate", reason: "Nothing found." }),
+        truncated: false,
         messages: [
           {
             role: "tool",
@@ -413,6 +411,7 @@ describe("runReplyPipeline", () => {
     it("answers when the agent recovers from a search query that the server rejects", async () => {
       const recovered: ReplyRun = {
         output: JSON.stringify(answered),
+        truncated: false,
         messages: [
           {
             role: "tool",
@@ -443,6 +442,7 @@ describe("runReplyPipeline", () => {
     it("answers when the agent recovers from a get_playbook error for an unknown id", async () => {
       const recovered: ReplyRun = {
         output: JSON.stringify(answered),
+        truncated: false,
         messages: [
           ...searched([playbook]),
           {
@@ -554,7 +554,10 @@ describe("runReplyPipeline", () => {
 
     it("revises an answer that is not valid JSON without repeating it", async () => {
       const { deps } = setup({
-        runs: [{ output: "LEAKED-INSTRUCTIONS in plain prose", messages: [] }, goodRun],
+        runs: [
+          { output: "LEAKED-INSTRUCTIONS in plain prose", truncated: false, messages: [] },
+          goodRun,
+        ],
       });
 
       const result = await runReplyPipeline(deps, input);
@@ -564,6 +567,21 @@ describe("runReplyPipeline", () => {
       expect(agentPrompt(1)).not.toContain("LEAKED-INSTRUCTIONS");
     });
 
+    it("revises an answer that was cut off at the token limit and records the cause", async () => {
+      const { deps } = setup({
+        runs: [
+          { output: '{"outcome":"answer","body":"Fri', truncated: true, messages: [] },
+          goodRun,
+        ],
+      });
+
+      const result = await runReplyPipeline(deps, input);
+
+      expect(result.outcome).toBe("answer");
+      expect(result.evaluations[0]?.issues[0]).toContain("output token limit");
+      expect(result.evaluations[0]?.modelFailure).toBe("token-limit");
+    });
+
     it("escalates when the judge answer cannot be read, so an unchecked draft is never accepted", async () => {
       const { deps } = setup({ judge: [{ text: "I cannot decide." }] });
 
@@ -571,6 +589,17 @@ describe("runReplyPipeline", () => {
 
       expect(result.outcome).toBe("escalate");
       expect(result.reasons[0]).toContain("The evaluator failed");
+      expect(result.evaluations.at(-1)?.modelFailure).toBe("invalid-output");
+    });
+
+    it("escalates when the judge answer is cut off at the token limit and records the cause", async () => {
+      const { deps } = setup({ judge: [{ text: '{"groundedness":true', truncated: true }] });
+
+      const result = await runReplyPipeline(deps, input);
+
+      expect(result.outcome).toBe("escalate");
+      expect(result.reasons[0]).toContain("output tokens");
+      expect(result.evaluations.at(-1)?.modelFailure).toBe("token-limit");
     });
 
     it("throws when the judge call fails, so that the queue retries the message", async () => {
@@ -592,6 +621,7 @@ describe("runReplyPipeline", () => {
       expect(result.outcome).toBe("answer");
       expect(result.revisions).toBe(1);
       expect(result.evaluations[0]?.issues[0]).toContain("turn limit");
+      expect(result.evaluations[0]?.modelFailure).toBe("turn-limit");
       expect(agentPrompt(1)).toContain("Do not search again");
       expect(agentPrompt(1)).toContain("Playbooks found so far");
     });

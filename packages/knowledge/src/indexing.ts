@@ -1,15 +1,10 @@
 import type { KnowledgeUsability } from "./usable";
 
-/** The queue that carries a request to bring the vector index of one playbook up to date. */
 export const KNOWLEDGE_INDEX_QUEUE = "knowledge.index";
 
-/** The vector collection that holds one vector per indexable playbook. */
 export const KNOWLEDGE_COLLECTION = "leren_knowledge";
 
-/**
- * The message on `KNOWLEDGE_INDEX_QUEUE`. It names the playbook and nothing else. The consumer reads
- * the current row, so a message never carries content that could be out of date.
- */
+/** The message on `KNOWLEDGE_INDEX_QUEUE`. */
 export type KnowledgeIndexMessage = {
   playbookId: string;
 };
@@ -25,11 +20,7 @@ export interface KnowledgeIndexable extends KnowledgeUsability {
   updatedAt: Date;
 }
 
-/**
- * The payload stored with a vector. It holds only strings, numbers and booleans, so every vector
- * store can keep it. `startsAt` and `endsAt` are epoch milliseconds and are absent when the
- * bound is open. `updatedAt` identifies the version of the row that the vector was built from.
- */
+/** The payload stored with a vector. */
 export type KnowledgeVectorMetadata = {
   playbookId: string;
   userId: string;

@@ -1,12 +1,9 @@
 import { EMAIL_DELIVER_QUEUE, emailDeliverMessageSchema } from "@leren/inbox";
-import { NonRetryableError } from "@leren/queue";
-
-import { defineJob } from "../../job";
+import { defineJob, isFinalFailure } from "../../job";
 import { logger } from "../../logger";
 import { deliverReply, failUnfinishedDelivery } from "./service";
 import type { ReplyDeliverDependencies } from "./service";
 
-/** The number of deliveries after which a reply that cannot be delivered is marked as failed. */
 export const REPLY_DELIVER_MAX_ATTEMPTS = 5;
 
 /**
@@ -27,10 +24,7 @@ export function createReplyDeliverJob(dependencies: ReplyDeliverDependencies) {
 
         log.info("Delivery run ended", { messageId: payload.messageId, outcome });
       } catch (error) {
-        const final =
-          error instanceof NonRetryableError || context.attempt >= REPLY_DELIVER_MAX_ATTEMPTS;
-
-        if (final) {
+        if (isFinalFailure(error, context, REPLY_DELIVER_MAX_ATTEMPTS)) {
           await failUnfinishedDelivery(
             dependencies.db,
             payload.messageId,

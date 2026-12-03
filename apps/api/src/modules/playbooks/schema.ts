@@ -4,23 +4,12 @@ import { z } from "zod";
 import { MAX_SENDER_ENTRIES, SENDER_ENTRY, repeatable } from "../../sender-filter";
 import type { PlaybookView } from "./service";
 
-/**
- * The reply conditions of one channel. Only the channels in this union are accepted, so a request
- * for any other channel is rejected. A channel added later is a new member of this union, with its
- * own settings, and needs no change to the tables.
- */
 export const replyConditionsSchema = z.discriminatedUnion("channel", [emailConditionsSchema], {
   error: "Only the email channel is supported",
 });
 
 export type ReplyConditionsInput = z.infer<typeof replyConditionsSchema>;
 
-/**
- * The body of a request that creates or replaces a playbook. The bounds are ISO 8601 instants with
- * an offset, a null bound is open, and the end may not precede the start. `conditions` holds one
- * entry per channel. An empty `instruction` leaves only the user's default instruction (decision
- * 0051).
- */
 export const playbookSchema = z
   .object({
     enabled: z.boolean(),
@@ -52,14 +41,8 @@ export const playbookParamsSchema = z.object({ id: z.uuid() });
 
 export const playbookEnabledSchema = z.object({ enabled: z.boolean() });
 
-/** The statuses that a playbook shows: disabled, or the status of its period when it is enabled. */
 export const PLAYBOOK_STATUSES = ["disabled", "active", "scheduled", "expired"] as const;
 
-/**
- * The filters of the list route. `enabled` and `usable` keep the playbooks that are on or usable
- * now. A playbook matches when its period overlaps `since` (inclusive) and `until` (exclusive),
- * and when its allowlist has any repeated `sender` entry.
- */
 export const playbookListQuerySchema = z
   .object({
     enabled: z.enum(["true", "false"]).optional(),
@@ -76,12 +59,10 @@ export const playbookListQuerySchema = z
     path: ["until"],
   });
 
-/** The search of the sender suggestions. `q` is a part of an address or a domain. */
 export const playbookSenderSuggestionsQuerySchema = z.object({
   q: z.string().trim().toLowerCase().max(100).default(""),
 });
 
-/** The body of an answer that lists the sender entries of the user's playbooks. */
 export const playbookSenderSuggestionsResponseSchema = z.object({
   addresses: z.array(z.object({ value: z.string(), count: z.number() })),
   domains: z.array(z.object({ value: z.string(), count: z.number() })),
@@ -91,15 +72,10 @@ export type PlaybookInput = z.infer<typeof playbookSchema>;
 
 export type PlaybookListQuery = z.infer<typeof playbookListQuerySchema>;
 
-/**
- * The body of an answer that carries one playbook. The playbook is typed from the service, so the
- * platform infers it through Hono RPC, and it is described in the OpenAPI document as an object.
- */
 export const playbookResponseSchema = z.object({
   playbook: z.custom<PlaybookView>().meta({ type: "object", description: "The playbook." }),
 });
 
-/** The body of an answer that lists playbooks. */
 export const playbookListResponseSchema = z.object({
   playbooks: z.array(z.custom<PlaybookView>().meta({ type: "object" })),
 });

@@ -16,40 +16,32 @@ import type { McpSession } from "./sessions";
 
 export type McpToolDependencies = {
   db: Db;
-  /** The retrieval collaborators. Without them `search_playbooks` reports that it is unavailable. */
   search?: Pick<KnowledgeSearchDependencies, "store" | "embedder">;
   now?: () => Date;
-  /**
-   * The tools that create and change playbooks. The API supplies them, because the
-   * business rules for saving live there and a package cannot import an app. Without them the
-   * write tools are not registered, whatever scopes the session holds.
-   */
   actions?: McpWriteActions;
-  /**
-   * The tools that read the user's processed mail. The API supplies them, because the message
-   * records and their decisions are served by the API. Each is registered only for a session that
-   * holds the `messages:read` scope.
-   */
   readActions?: McpReadActions;
   /** Called after a tool body has run and been audited. */
   onToolAudited?: () => void;
+  /** Called with the error of a tool body that threw, which the model never sees. */
+  onToolError?: (tool: string, error: unknown) => void;
 };
 
-/** The outcome of a write action. `saved` carries the id of the playbook that was written. */
+/** The outcome of a write action. */
 export type McpWriteOutcome =
   | { status: "saved"; id: string; data: unknown }
   | { status: "invalid"; message: string }
   | { status: "not_found" };
 
-/**
- * One tool that changes data. `run` receives the session's user id and the validated arguments, so
- * the user is never an argument, and it must scope every query by that user.
- */
-export type McpWriteAction = {
+/** One tool that the API supplies, whose run resolves to an `Outcome`. */
+type McpAction<Outcome> = {
   description: string;
   inputSchema: z.ZodObject;
-  run: (userId: string, input: never) => Promise<McpWriteOutcome>;
+  /** Receives the session's user id, never a user argument, and must scope every query by it. */
+  run: (userId: string, input: never) => Promise<Outcome>;
 };
+
+/** One tool that changes data. */
+export type McpWriteAction = McpAction<McpWriteOutcome>;
 
 /** The outcome of a read action. */
 export type McpReadOutcome =
@@ -57,15 +49,8 @@ export type McpReadOutcome =
   | { status: "invalid"; message: string }
   | { status: "not_found" };
 
-/**
- * One tool that reads the user's mail. `run` receives the session's user id and the validated
- * arguments, so the user is never an argument, and it must scope every query by that user.
- */
-export type McpReadAction = {
-  description: string;
-  inputSchema: z.ZodObject;
-  run: (userId: string, input: never) => Promise<McpReadOutcome>;
-};
+/** One tool that reads the user's mail. */
+export type McpReadAction = McpAction<McpReadOutcome>;
 
 /** The read actions, keyed by what they do. */
 export type McpReadActions = {
@@ -73,13 +58,11 @@ export type McpReadActions = {
   getMessage: McpReadAction;
 };
 
-/** The names of the tools that read mail. */
 export const READ_TOOLS = {
   listMessages: TOOLS.listMessages.name,
   getMessage: TOOLS.getMessage.name,
 } as const;
 
-/** The names of the tools that change data. */
 export const WRITE_TOOLS = {
   createPlaybook: TOOLS.createPlaybook.name,
   updatePlaybook: TOOLS.updatePlaybook.name,
@@ -266,14 +249,15 @@ export function createMcpServer(session: McpSession, deps: McpToolDependencies):
 
   /**
    * Runs a tool body, audits it and shapes the result. A body that throws is audited as
-   * `unavailable` and reports a generic error, so internals are not exposed to the model.
+   * `unavailable`, reports a generic error so internals are not exposed to the model, and passes
+   * the error to `onToolError`.
    */
   const run = async (tool: string, body: () => Promise<ToolOutcome>): Promise<CallToolResult> => {
-    const result = await body().catch((): ToolOutcome => ({
-      outcome: "unavailable",
-      message: "The tool failed",
-      summary: {},
-    }));
+    const result = await body().catch((error: unknown): ToolOutcome => {
+      deps.onToolError?.(tool, error);
+
+      return { outcome: "unavailable", message: "The tool failed", summary: {} };
+    });
 
     await writeAudit(db, session, tool, result.outcome, result.summary);
     deps.onToolAudited?.();

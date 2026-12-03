@@ -5,27 +5,14 @@ import { and, eq, inArray } from "drizzle-orm";
 
 export type MessageStatus = (typeof messages.$inferSelect)["status"];
 
-/**
- * The statuses of a message that waits for the gate or the reply pipeline, or is going through the
- * pipeline.
- */
 export const IN_PROGRESS_STATUSES = [
   "received",
   "queued",
   "processing",
 ] as const satisfies MessageStatus[];
 
-/**
- * How long a message may stay in one of `IN_PROGRESS_STATUSES` before it counts as stuck. The
- * cleaner sends a stuck `queued` message to the gate again (decision 0074).
- */
 export const STUCK_AFTER_MILLISECONDS = 60 * 60 * 1000;
 
-/**
- * The statuses that a message may move to from each status (decisions 0039, 0046 and 0064). An
- * empty list is final, and no path leads back to an earlier status. A message that the gate skips
- * is deleted, so it never becomes `not_applicable`.
- */
 const TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
   received: ["queued", "failed"],
   queued: ["processing", "failed"],
@@ -37,11 +24,6 @@ const TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
   failed: [],
 };
 
-/**
- * The statuses that end the processing of a message's text, so entering one redacts its body.
- * `drafted` is not one, because the delivery still reads the text, and `redactMessageText`
- * is called when the delivery ends.
- */
 const REDACTED_ON_ENTRY: readonly MessageStatus[] = [
   "not_applicable",
   "sent",

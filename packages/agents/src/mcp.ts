@@ -11,23 +11,11 @@ export interface McpConnectionOptions {
   readonly url: McpStreamableHttpTransport["url"];
   readonly token: string;
   readonly allowedTools: readonly string[];
-  /** The allowed tools whose every call needs the user's approval before it runs. */
   readonly approvalTools?: readonly string[] | undefined;
   readonly abortSignal?: McpConnectOptions["abortSignal"];
-  /**
-   * Whether URLs that resolve to loopback or private addresses are refused. It defaults to
-   * `strict`. Only Leren's own MCP endpoint, which comes from deployment configuration, may use
-   * `disabled`. A server that a user or an administrator supplies must stay `strict`.
-   */
   readonly ssrfProtection?: "strict" | "disabled" | undefined;
-  /** The client name that identifies this connection to the server. It defaults to `leren`. */
   readonly name?: string | undefined;
-  /** A prefix for the local names of the server's tools, so that two servers cannot collide. */
   readonly toolPrefix?: string | undefined;
-  /**
-   * Whether the client falls back to older protocol revisions. External servers are not under
-   * Leren's control, so they negotiate. The default is the library's own default.
-   */
   readonly negotiateVersion?: boolean | undefined;
 }
 
@@ -65,8 +53,8 @@ export function restrictTools(
 /**
  * Connects to the MCP server with a user-bound session token and exposes only `allowedTools`.
  *
- * The token carries the user, scopes and expiry, and is minted by the API for one run. It is sent
- * as a bearer header and never appears in a tool argument or prompt.
+ * The token is minted by the API for one run and never appears in a tool argument or prompt. Only
+ * Leren's own endpoint may set `ssrfProtection` to `disabled`; any other server stays `strict`.
  */
 export async function connectMcp(options: McpConnectionOptions): Promise<McpConnection> {
   const clientOptions: McpClientOptions = {

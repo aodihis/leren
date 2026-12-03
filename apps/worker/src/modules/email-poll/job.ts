@@ -8,26 +8,19 @@ import { defineJob } from "../../job";
 import { logger } from "../../logger";
 import { listPollableAccountIds, pollAccount } from "./service";
 
-/** The name of the queue that asks for one poll of one account's mailbox. */
 export const EMAIL_POLL_QUEUE = "email.poll";
 
-/**
- * The payload of `email.poll`. `requestedAt` is the time of the request in milliseconds, so a poll
- * that waited in the queue for longer than the job tolerates is dropped.
- */
 export const emailPollPayloadSchema = z.object({
   accountId: z.uuid(),
   requestedAt: z.number().int(),
 });
 
-/** A poll older than this many intervals is dropped, because a newer one has been requested. */
 const STALE_AFTER_INTERVALS = 2;
 
 export type EmailPollJobDependencies = {
   db: Db;
   channels: ChannelAccountsDependencies;
   queue: Pick<QueueClient, "publish">;
-  /** The time between the requests for polls, in milliseconds. */
   pollIntervalMs: number;
 };
 

@@ -5,11 +5,7 @@ import type { PlaybookStatus } from "../../../modules/playbooks/status";
 /** What happens to a reply that a playbook writes. */
 export type ReplyMode = "draft" | "send";
 
-/**
- * The filters of the list that the address holds. `q` is a part of the topic, and `sender` holds
- * addresses or `@domain` entries. A playbook matches when its period overlaps the range, where
- * `since` is inclusive and `until` is exclusive.
- */
+/** The filters of the list that the address holds. */
 export interface PlaybooksFilters {
   q?: string;
   status?: PlaybookStatus;
@@ -21,7 +17,6 @@ export interface PlaybooksFilters {
 
 const MAX_QUERY_LENGTH = 200;
 
-/** How each status is named in the filter, in the order of a playbook's life. */
 export const STATUS_OPTIONS: { value: PlaybookStatus; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "scheduled", label: "Scheduled" },
@@ -29,16 +24,11 @@ export const STATUS_OPTIONS: { value: PlaybookStatus; label: string }[] = [
   { value: "disabled", label: "Disabled" },
 ];
 
-/** How each reply mode is named in the filter. */
 export const REPLY_OPTIONS: { value: ReplyMode; label: string }[] = [
   { value: "draft", label: "Saved as a draft" },
   { value: "send", label: "Sent without approval" },
 ];
 
-/**
- * The filters that are one choice from a short list. The sheet renders a select for each entry, so a
- * filter of this kind is added here and in `PlaybooksFilters`.
- */
 export const SELECT_FILTERS = [
   { key: "status", label: "Status", options: STATUS_OPTIONS },
   { key: "replyMode", label: "Replies", options: REPLY_OPTIONS },
@@ -68,7 +58,7 @@ export function hasActiveFilters(filters: PlaybooksFilters): boolean {
   return Object.values(filters).some((value) => value !== undefined);
 }
 
-/** An active filter as a label, with the filters that remain once the user removes it. */
+/** An active filter as a label, with the filters left once it is removed. */
 interface ActiveFilter {
   label: string;
   remove: PlaybooksFilters;

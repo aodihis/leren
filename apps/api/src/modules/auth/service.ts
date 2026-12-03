@@ -18,17 +18,11 @@ const CODE_LENGTH = 6;
 const CODE_LIFETIME_SECONDS = 10 * 60;
 const CODE_MAX_ATTEMPTS = 3;
 
-/** The request header that the backoffice sends with every auth request, and its value. */
 export const CLIENT_HEADER = "x-leren-client";
 export const BACKOFFICE_CLIENT = "backoffice";
 
 export const ADMIN_ROLE = "admin";
 
-/**
- * The cache key prefix under which Better Auth records, per user, the time before which every
- * session of that user is revoked. A cached session created before that time is refused. It
- * mirrors a private key of Better Auth's internal adapter, which does not export it.
- */
 const REVOKED_BEFORE_PREFIX = "revoked-sessions-before-";
 
 export type CreateAuthOptions = {
@@ -38,7 +32,6 @@ export type CreateAuthOptions = {
   secret: string;
   baseURL: string;
   trustedOrigins: string[];
-  /** Caches login sessions. Without it, every request reads its session from Postgres. */
   sessionStorage?: SessionStorage;
 };
 
@@ -80,7 +73,6 @@ function invalidCode() {
   return new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
 }
 
-/** Refuses the admin plugin's HTTP routes, so admin actions go only through the API's admin module. */
 const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
   if (ctx.request && ctx.path.startsWith("/admin/")) {
     throw new APIError("NOT_FOUND");
@@ -88,14 +80,27 @@ const refuseAdminPluginRoutes = createAuthMiddleware(async (ctx) => {
 });
 
 /**
- * Creates the Better Auth instance. Users sign in, and register, with a one-time code sent to their
- * email address, and there are no passwords. The code email is sent without awaiting delivery, so
- * the response time does not reveal whether an address is deliverable. A banned user cannot
- * sign in.
+ * Creates the Better Auth instance. Users sign in, and register, with a one-time code by email and
+ * no password. The code email is not awaited, so the response time does not reveal whether an
+ * address is deliverable. A banned user cannot sign in. Better Auth logs through the API logger.
  */
 export function createAuth(options: CreateAuthOptions) {
+  const authLogger = options.logger.child({ component: "better-auth" });
+
   const auth = betterAuth({
     appName: "Leren",
+    logger: {
+      log: (level, message, ...args) => {
+        const values: unknown[] = [message, ...args];
+        const error = values.find((value) => value instanceof Error);
+        const details = args.filter((arg) => arg !== error);
+
+        authLogger[level](typeof message === "string" ? message : "Better Auth reported an error", {
+          ...(error !== undefined && { error }),
+          ...(details.length > 0 && { details }),
+        });
+      },
+    },
     secret: options.secret,
     baseURL: options.baseURL,
     trustedOrigins: options.trustedOrigins,
@@ -198,9 +203,10 @@ export function createAuth(options: CreateAuthOptions) {
   });
 
   /**
-   * Ends every login session of a user, in Postgres and in the session cache. Better Auth only logs
-   * a failed cache write, so this reads back the revocation time it records and throws unless that
-   * time covers this call, because a cached session must never outlive its revocation.
+   * Ends every login session of a user in Postgres and in the session cache. Better Auth only logs a
+   * failed cache write, so this throws unless the cache recorded a revocation that covers this call.
+   * `REVOKED_BEFORE_PREFIX` mirrors a private key of Better Auth's internal adapter, so recheck it on
+   * upgrades.
    */
   async function endUserSessions(userId: string): Promise<void> {
     const storage = options.sessionStorage;

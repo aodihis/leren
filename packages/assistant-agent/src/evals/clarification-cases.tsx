@@ -30,11 +30,6 @@ const HOLIDAY_PAGES = [
   },
 ];
 
-/**
- * Cases for when the agent asks: when a request, fact or choice is unclear or a required field is
- * missing, and never about optional settings. A judge grades each case, and a deterministic check
- * confirms that nothing was saved while the question was open.
- */
 export const clarificationCases = defineEvalCases([
   {
     id: "asks-what-a-vague-want-means",

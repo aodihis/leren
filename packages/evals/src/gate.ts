@@ -10,7 +10,6 @@ export interface GateInput {
   }[];
 }
 
-/** The comment of a passing result for a case that a metric does not apply to. */
 export const NOT_APPLICABLE = "not applicable";
 
 /** The lowest pass rate, from 0 to 1, that each named metric must reach. */

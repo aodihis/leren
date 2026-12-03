@@ -10,12 +10,6 @@ import {
 } from "./support/config";
 import { getE2eDatabaseUrl } from "./support/database";
 
-/**
- * Settings that the API would otherwise read from the development `.env` file. Node does not
- * override a variable that is already set, so each one here turns its feature off or satisfies
- * validation. The tests then behave the same with or without that file and never reach real
- * services.
- */
 const NEUTRAL_ENVIRONMENT = {
   EMAIL_FROM: "Leren <noreply@example.com>",
   GOOGLE_CLIENT_ID: "unused",

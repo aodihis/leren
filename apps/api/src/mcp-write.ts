@@ -1,7 +1,6 @@
 import type { McpWriteOutcome } from "@leren/mcp-server";
 import type { z } from "zod";
 
-/** The outcome of a write tool that is called without naming a field to change. */
 export const NOTHING_TO_CHANGE: McpWriteOutcome = {
   status: "invalid",
   message: "Name at least one field to change",

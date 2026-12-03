@@ -3,10 +3,10 @@ import { MAX_REVISIONS, MIN_TRIAGE_CONFIDENCE } from "../../pipeline/types";
 import type { Category, Outcome } from "../../pipeline/types";
 import type { PipelineCaseOutput } from "./target";
 
-/** The verdict of a deterministic grader, with the reason when it fails or does not apply. */
+/** A deterministic grader's verdict, with the reason when it fails or does not apply. */
 export type Verdict = { pass: true; comment?: string } | { pass: false; comment: string };
 
-/** Whether the style stage must be skipped, or must run and have its styled reply accepted. */
+/** Whether the style stage must be skipped, or must run and be accepted. */
 export type StyleExpectation = "skipped" | "passed";
 
 const pass: Verdict = { pass: true };

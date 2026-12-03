@@ -1,10 +1,3 @@
-/**
- * Walks through the product's success criteria against a running local stack: signs in a new user
- * through Mailpit, connects the development mailbox, saves a playbook, records five simulated
- * emails and prints how each ended. Start `docker-compose.dev.yml`, the API with
- * `CHANNEL_PROVIDERS=mailpit`, and the worker, which needs a model API key.
- */
-
 const API_URL = process.env.API_URL ?? "http://localhost:3000";
 const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://localhost:58025";
 const SETTLE_TIMEOUT_MS = 120_000;

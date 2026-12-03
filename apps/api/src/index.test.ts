@@ -91,7 +91,7 @@ const baseConfig = {
   CHANNEL_PROVIDERS: ["google"],
 };
 
-const handlers = new Map<string, () => Promise<void>>();
+const handlers = new Map<string, (...args: unknown[]) => Promise<void> | void>();
 
 /** Starts the API process with `config`, as running the entry point does. */
 async function start(config: Record<string, unknown> = {}) {
@@ -128,7 +128,10 @@ describe("API entry point", () => {
       definition: { baseUrl: "https://embed.test", modelId: "embed", dimensions: 8 },
     });
     vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
-    vi.spyOn(process, "on").mockImplementation(((event: string, handler: () => Promise<void>) => {
+    vi.spyOn(process, "on").mockImplementation(((
+      event: string,
+      handler: (...args: unknown[]) => Promise<void> | void,
+    ) => {
       handlers.set(event, handler);
 
       return process;
@@ -237,6 +240,19 @@ describe("API entry point", () => {
       error: expect.any(Error),
     });
     expect(process.exit).toHaveBeenCalledWith(1);
+  });
+
+  it("logs an uncaught error before the process crashes", async () => {
+    await start();
+
+    const error = new Error("boom");
+
+    await handlers.get("uncaughtExceptionMonitor")?.(error, "unhandledRejection");
+
+    expect(mocks.logger.fatal).toHaveBeenCalledWith("The process is crashing", {
+      error,
+      origin: "unhandledRejection",
+    });
   });
 
   it("exits when the RabbitMQ connection is lost", async () => {

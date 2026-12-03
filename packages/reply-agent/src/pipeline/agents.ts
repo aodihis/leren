@@ -6,11 +6,7 @@ export type ReplyAgentName = Extract<
   "reply" | "replyTriage" | "replyJudge" | "replyStyle" | "replyStyleJudge"
 >;
 
-/**
- * The agents of the reply pipeline, ready to run. `reply` is the answering agent, `replyTriage`
- * classifies the email, `replyJudge` and `replyStyleJudge` check the content draft and the styled
- * reply, and `replyStyle` rewrites the draft in the user's style.
- */
+/** The agents of the reply pipeline, ready to run. */
 export type ReplyAgents = Readonly<Record<ReplyAgentName, HarnessAgent>>;
 
 /** Builds the agents of the reply pipeline from the harness. */

@@ -21,11 +21,6 @@ const SENDER = "Sam Lee <sam@client.example>";
 
 const MEETINGS = [MEETING_DESIGN, MEETING_KICKOFF];
 
-/**
- * Cases for the quality of the drafter's answer, graded by a judge against written criteria. The
- * search returns every playbook of a case for any query, so the drafter must pick the playbooks
- * that answer the email and use only what they state.
- */
 export const qualityCases = defineEvalCases([
   {
     id: "deadline-single",

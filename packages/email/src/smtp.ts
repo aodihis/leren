@@ -3,9 +3,7 @@ import { createTransport } from "nodemailer";
 import type { EmailMessage, EmailSender } from "./types";
 
 export type SmtpEmailSenderOptions = {
-  /** An SMTP connection URL such as `smtp://localhost:51025` or `smtps://user:pass@host:465`. */
   url: string;
-  /** The address shown as the sender, for example `Leren <no-reply@leren.local>`. */
   from: string;
 };
 

@@ -25,11 +25,7 @@ export type ProviderSettings = {
   ZOHO_REGION?: ZohoRegion | undefined;
 } & Partial<Record<ProviderVariable, string | undefined>>;
 
-/**
- * What the codebase knows about one provider: the variables it needs, whether it stores tokens,
- * which requires `CHANNEL_TOKEN_ENCRYPTION_KEY`, and how its adapter is built. `create` runs only
- * after `checkChannelProviderEnv` has found every variable present.
- */
+/** What the codebase knows about one provider: its variables, token storage and adapter. */
 type ProviderDefinition = {
   variables: readonly ProviderVariable[];
   storesTokens: boolean;

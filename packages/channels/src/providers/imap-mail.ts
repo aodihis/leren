@@ -21,7 +21,6 @@ import type {
   ReplyContext,
 } from "./types";
 
-/** The most UIDs that one poll reads, so a poll of a large backlog stays short (decision 0063). */
 export const MAX_UIDS_PER_POLL = 100;
 
 const INBOX = "INBOX";

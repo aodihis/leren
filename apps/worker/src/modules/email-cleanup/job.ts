@@ -12,18 +12,12 @@ import {
   retentionCutoff,
 } from "./service";
 
-/** The name of the queue that asks for one run of the cleaner. */
 export const EMAIL_CLEANUP_QUEUE = "email.cleanup";
 
 export type EmailCleanupJobDependencies = {
   db: Db;
   queue: Pick<QueueClient, "publish">;
-  /** How many days a message is kept after it was received (decision 0074). */
   retentionDays: number;
-  /**
-   * Whether this process consumes `email.process`. Without the reply pipeline nothing reads that
-   * queue, so a message that waits in it is not stuck, and the cleaner does not send it again.
-   */
   requeueStuck: boolean;
 };
 

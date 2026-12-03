@@ -2,9 +2,7 @@ import { notReachedCode } from "./mail-format";
 import { DeliveryNotSentError, DeliveryRejectedError } from "./types";
 
 export type DeliveryRequestOptions = {
-  /** The name of the provider's API in error messages, such as "Gmail". */
   service: string;
-  /** What the request is in error messages, such as its path. */
   label: string;
   /** Whether an answer with the status 403 reports a rate limit, which a later retry may pass. */
   isRateLimit?: (answer: unknown) => boolean;

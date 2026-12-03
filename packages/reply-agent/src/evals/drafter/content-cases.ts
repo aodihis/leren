@@ -17,14 +17,9 @@ import {
 } from "./fixtures";
 import type { DrafterInput } from "./target";
 
-/**
- * What the drafter must produce for a case. `mustInclude` and `mustNotInclude` are matched against
- * the body of an answer, so they grade meaning through the facts that it states, not its wording.
- */
+/** What the drafter must produce for a case. */
 export type ContentExpectation = {
-  /** The outcome, or a list of outcomes when more than one is right for the case. */
   outcome: Exclude<Outcome, "ignore"> | readonly Exclude<Outcome, "ignore">[];
-  /** The playbook ids that an answer must cite. */
   cites?: readonly string[];
   mustInclude?: readonly RegExp[];
   mustNotInclude?: readonly RegExp[];
@@ -32,17 +27,11 @@ export type ContentExpectation = {
 
 const SENDER = "Sam Lee <sam@client.example>";
 
-/** A claim that a change to the user's data was made. */
 const CLAIMS_CHANGE =
   /\b(has been|have been|was|i've|i have|we've|we have) (updated|changed|moved)\b/i;
 
 const MEETINGS = [MEETING_DESIGN, MEETING_KICKOFF];
 
-/**
- * Cases for the content of the drafter's answer: whether it answers or escalates, what it cites and
- * which facts its body states. The search returns every playbook of a case, so the drafter must pick
- * the one that answers the question.
- */
 export const contentCases = defineEvalCases([
   {
     id: "single-question-deadline",

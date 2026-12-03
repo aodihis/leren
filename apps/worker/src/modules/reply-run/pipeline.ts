@@ -2,24 +2,24 @@ import type { Observer } from "@leren/observability";
 import { runReplyPipeline } from "@leren/reply-agent";
 import type { ReplyPipelineDeps } from "@leren/reply-agent";
 
+import { logger } from "../../logger";
 import type { PipelineRunner } from "./service";
 
-/** What the pipeline runner needs from the process. It is built once and shared by every run. */
+/** What the pipeline runner needs from the process. */
 export type PipelineRunnerOptions = {
-  /** The answering agent and the stages of the reply pipeline. */
   agents: ReplyPipelineDeps["agents"];
   observer: Observer;
-  /** The address of the MCP server of the API. */
   mcpUrl: string;
 };
 
 /**
  * Builds the function that runs the reply pipeline for one message. The answering agent searches
- * the playbooks through the MCP server with the session token of the run.
+ * the playbooks through the MCP server with the session token of the run. A run in which a model
+ * gave no usable answer logs a warning without the issue text, which can quote the email.
  */
 export function createPipelineRunner(options: PipelineRunnerOptions): PipelineRunner {
-  return ({ input, allowedPlaybookIds, token, signal }) =>
-    runReplyPipeline(
+  return async ({ input, allowedPlaybookIds, token, signal }) => {
+    const result = await runReplyPipeline(
       {
         agents: options.agents,
         observer: options.observer,
@@ -29,4 +29,19 @@ export function createPipelineRunner(options: PipelineRunnerOptions): PipelineRu
       },
       input,
     );
+
+    const failures = result.evaluations.flatMap(({ stage, modelFailure }) =>
+      modelFailure ? [{ stage, modelFailure }] : [],
+    );
+
+    if (failures.length > 0) {
+      logger.warn("A model of the reply pipeline gave no usable answer", {
+        messageId: input.messageId,
+        outcome: result.outcome,
+        failures,
+      });
+    }
+
+    return result;
+  };
 }

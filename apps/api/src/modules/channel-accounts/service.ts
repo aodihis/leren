@@ -11,20 +11,15 @@ import type { Db } from "@leren/db";
 import type { Logger } from "@leren/logger";
 import { and, asc, eq } from "drizzle-orm";
 
-/** How many email accounts a user may have (decision 0065). */
 export const EMAIL_ACCOUNT_LIMIT = 10;
 
-/** How many accounts a user may have on a channel. A channel that is not listed has no limit. */
 const ACCOUNT_LIMIT_PER_CHANNEL: Readonly<Record<string, number>> = { email: EMAIL_ACCOUNT_LIMIT };
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 
 type AccountRow = typeof channelAccounts.$inferSelect;
 
-/**
- * The account as the API returns it. `usable` is true when the account is active and its provider
- * is enabled. Credentials are never part of a view.
- */
+/** The account as the API returns it. Credentials are never part of a view. */
 export type ChannelAccountView = {
   id: string;
   channel: string;
@@ -34,11 +29,7 @@ export type ChannelAccountView = {
   usable: boolean;
 };
 
-/**
- * The outcome of saving a connected account. `conflict` means that the provider's account belongs
- * to another user. `limit` means that the user already has the most accounts that the channel
- * allows.
- */
+/** The outcome of saving a connected account. */
 export type SaveResult =
   | { status: "saved"; account: ChannelAccountView }
   | { status: "conflict" }

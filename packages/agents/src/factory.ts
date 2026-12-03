@@ -2,11 +2,7 @@ import { Agent } from "@anvia/core";
 import type { AgentOptions } from "@anvia/core";
 import type { Observer } from "@leren/observability";
 
-/**
- * Everything needed to build one agent, taken from Anvia's `AgentOptions`. The instructions and
- * turn limit are required, and the observer replaces Anvia's observability options. `maxTokens` and
- * `controls`, such as the reasoning effort, apply to each turn.
- */
+/** Everything needed to build one agent, taken from Anvia's `AgentOptions`. */
 export type CreateAgentOptions = Required<Pick<AgentOptions, "instructions" | "maxTurns">> &
   Pick<
     AgentOptions,

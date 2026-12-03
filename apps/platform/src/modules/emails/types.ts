@@ -9,5 +9,5 @@ export type EmailList = InferResponseType<MessagesEndpoint["$get"], 200>;
 
 export type EmailSummary = EmailList["messages"][number];
 
-/** One email with its stored body and the whole decision of the pipeline, as the API returns it. */
+/** One email with its stored body and the pipeline's whole decision. */
 export type EmailDetail = InferResponseType<MessagesEndpoint[":id"]["$get"], 200>;

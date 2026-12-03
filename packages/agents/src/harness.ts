@@ -10,11 +10,7 @@ import { createModel } from "./model";
 
 const CONFIG_FILE = "harness.config.ts";
 
-/**
- * A harness config that was loaded and validated, together with what is derived from it.
- *
- * Paths in the config are relative to `rootDir`, the directory that contains the config file.
- */
+/** A harness config that was loaded and validated, together with what is derived from it. */
 export interface Harness {
   readonly config: HarnessConfig;
   readonly rootDir: string;
@@ -23,11 +19,7 @@ export interface Harness {
   agent(name: AgentName): HarnessAgent;
 }
 
-/**
- * An agent of the harness, ready to run. `controls` holds the reasoning effort of the agent, and
- * is `undefined` for a model without reasoning efforts. `maxTokens` is `undefined` when the
- * config sets no limit.
- */
+/** An agent of the harness, ready to run. */
 export interface HarnessAgent {
   readonly model: CompletionModel;
   readonly controls: { readonly [REASONING_EFFORT_CONTROL_ID]: ReasoningEffort } | undefined;

@@ -8,7 +8,6 @@ import type { ConversationSummary } from "../types";
 
 interface ChatHistoryProps {
   conversations: readonly ConversationSummary[];
-  /** The id of the conversation that is open, if any. */
   activeId: string | undefined;
   onNavigate?: () => void;
 }

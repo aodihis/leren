@@ -11,10 +11,7 @@ import type { Draft, Evaluation, Outcome, PipelineInput, ReplyResult, Triage } f
 
 type ParsedInput = ReturnType<typeof pipelineInputSchema.parse>;
 
-/**
- * What passes from one stage to the next. A stage that ends the run sets `final`, and every later
- * stage returns the state unchanged.
- */
+/** What passes from one stage to the next. */
 interface State {
   readonly input: ParsedInput;
   readonly email: PreparedEmail;
@@ -24,7 +21,6 @@ interface State {
   readonly evaluations: readonly Evaluation[];
   readonly revisions: number;
   readonly draft?: Draft | undefined;
-  /** Why the styled reply was not used, when the style stage fell back to the content draft. */
   readonly styleFallback?: string | undefined;
   readonly final?: ReplyResult | undefined;
 }
@@ -214,7 +210,7 @@ export async function runReplyPipeline(
   return result;
 }
 
-/** The result of a run and the reference to its trace, which is absent when tracing is off. */
+/** A run's result and its trace reference, which is absent when tracing is off. */
 export interface TracedReplyResult {
   readonly result: ReplyResult;
   readonly trace?: PipelineTraceInfo | undefined;

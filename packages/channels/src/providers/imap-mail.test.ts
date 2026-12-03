@@ -28,7 +28,6 @@ const SETTINGS: ImapSettings = {
   smtpPort: 465,
 };
 
-/** The mailbox identity of `SETTINGS`, which starts every provider message id. */
 const MAILBOX = "mail.acme.com/me@acme.com";
 
 const REPLY: OutboundReply = {

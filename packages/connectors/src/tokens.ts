@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import type { Connector, ConnectorTokens } from "./types";
 
-/** An access token that expires within this many milliseconds is refreshed before it is used. */
 const REFRESH_MARGIN_MS = 60_000;
 
 /** What the connector functions need from the process: the enabled connectors and the key. */

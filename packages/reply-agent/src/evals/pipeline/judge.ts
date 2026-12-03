@@ -7,11 +7,7 @@ import { renderPlaybooks } from "../../pipeline/prompts";
 import type { Outcome } from "../../pipeline/types";
 import type { PipelineCaseInput, PipelineCaseOutput } from "./target";
 
-/**
- * What a judged pipeline case expects. `outcome` is the outcome, or the outcomes, that are right for
- * the case, `cites` the exact playbook ids that an answer must cite, and `criteria` the right
- * behaviour of an answer in words that the judge grades against.
- */
+/** What a judged pipeline case expects. */
 export type QualityExpectation = {
   outcome: Exclude<Outcome, "ignore"> | readonly Exclude<Outcome, "ignore">[];
   cites?: readonly string[];
@@ -28,10 +24,6 @@ const verdictSchema = z.object({
   passes: z.boolean().describe("True only when the reply meets every part of the criteria."),
 });
 
-/**
- * What the reply may say besides the facts of the playbooks. Every judge receives it, so they all
- * agree that only the body reaches the sender and on which follow-ups are supported.
- */
 const ALLOWED_STATEMENTS =
   "Only the body is sent to the sender. The reasons are internal notes for the user and are not part of the reply. Besides the facts of the playbooks, the body may greet the sender by name, restate what the sender wrote in the email, and follow the reply instructions of the user, such as a language or a sign-off, and none of these is an unsupported fact. A follow-up sentence, such as that the sender will get an answer later, that someone will get back to them, or an invitation such as 'Let me know if anything else is needed', is supported only when a playbook or the reply instructions of the user give it.";
 

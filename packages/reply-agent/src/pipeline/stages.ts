@@ -28,24 +28,22 @@ import {
   styleVerdictSchema,
   triageSchema,
 } from "./types";
-import type { Category, ContentVerdict, Draft, Evaluation, StyleVerdict, Triage } from "./types";
+import type {
+  Category,
+  ContentVerdict,
+  Draft,
+  Evaluation,
+  ModelFailure,
+  StyleVerdict,
+  Triage,
+} from "./types";
 
 /** Everything the stages need from the outside: agents, the MCP connection and the observer. */
 export interface ReplyPipelineDeps {
-  /** The answering agent and the stages, with their models, prompts and limits from the harness. */
   readonly agents: ReplyAgents;
   readonly observer: Observer;
-  /**
-   * The ids of the only playbooks that may be used. Playbooks that the answering agent finds outside
-   * this set are dropped. Without it, every playbook that is found may be used.
-   */
   readonly allowedPlaybookIds?: ReadonlySet<string> | undefined;
-  /** The MCP connection through which the answering agent searches the playbooks, read-only. */
   readonly mcp?: McpOptions | undefined;
-  /**
-   * Tools that the answering agent gets in addition to its own and to those of `mcp`. The evals use
-   * them to give the agent fake playbook tools with the names and results of the MCP tools.
-   */
   readonly tools?: RunAgentOptions["tools"];
   readonly abortSignal?: AbortSignal | undefined;
 }
@@ -132,38 +130,29 @@ function judgeStyle(
 export interface AnswerContext {
   readonly email: string;
   readonly category: Category;
-  /** The questions of the email, as triage listed them. */
   readonly questions: readonly string[];
   readonly replyInstructions: string | undefined;
 }
 
-/**
- * What the answer loop returns. `draft` is set only when the agent answered and the content judge
- * passed the draft. Otherwise `failure` holds the reasons for the escalation.
- */
+/** What the answer loop returns. */
 export interface AnswerOutcome {
   readonly draft?: Draft | undefined;
-  /** Every allowed playbook that the agent found with its searches. */
   readonly playbooks: readonly Playbook[];
   readonly evaluations: readonly Evaluation[];
   readonly revisions: number;
   readonly failure: readonly string[];
 }
 
-/**
- * What the next prompt shows in place of a draft that could not be read. The unreadable text is
- * never repeated, so that a model cannot keep repeating content that it should not have written.
- */
 const UNREADABLE_DRAFT = "(the previous output could not be read)";
 
-/** What the evaluation records when the answering agent uses all its turns without an answer. */
 const TURN_LIMIT_REACHED = "The answering agent reached its turn limit without an answer.";
 
-/** What the next prompt tells the agent after it used all its turns. */
+const TOKEN_LIMIT_REACHED =
+  "The answer was cut off at the output token limit. Keep the answer shorter.";
+
 const TURN_LIMIT_FEEDBACK =
   "You used all your turns without an answer. Do not search again. Answer from the playbooks you have, and say that the sender will get an answer later for any question they do not cover.";
 
-/** The reason of an answer for which the agent found no playbook. */
 const NO_PLAYBOOK = "No playbook matches the email reliably.";
 
 /** The problems that make a verdict fail, in words that the next attempt can act on. */
@@ -243,7 +232,12 @@ export async function answerAndEvaluate(
       }
 
       remember(error.chatHistory);
-      evaluations.push({ stage: "content", pass: false, issues: [TURN_LIMIT_REACHED] });
+      evaluations.push({
+        stage: "content",
+        pass: false,
+        issues: [TURN_LIMIT_REACHED],
+        modelFailure: "turn-limit",
+      });
       feedback = [TURN_LIMIT_FEEDBACK];
       previousBody = UNREADABLE_DRAFT;
       continue;
@@ -254,8 +248,12 @@ export async function answerAndEvaluate(
     const parsed = parseJsonOutput(run.output, answerSchema);
 
     if (!parsed.ok) {
-      evaluations.push({ stage: "content", pass: false, issues: [parsed.error] });
-      feedback = [parsed.error];
+      const [issue, modelFailure]: [string, ModelFailure] = run.truncated
+        ? [TOKEN_LIMIT_REACHED, "token-limit"]
+        : [parsed.error, "invalid-output"];
+
+      evaluations.push({ stage: "content", pass: false, issues: [issue], modelFailure });
+      feedback = [issue];
       previousBody = UNREADABLE_DRAFT;
       continue;
     }
@@ -303,7 +301,12 @@ export async function answerAndEvaluate(
 
       const reason = `The evaluator failed: ${error.message}`;
 
-      evaluations.push({ stage: "content", pass: false, issues: [reason] });
+      evaluations.push({
+        stage: "content",
+        pass: false,
+        issues: [reason],
+        modelFailure: error.kind,
+      });
 
       return fail(attempt, [reason]);
     }
@@ -346,15 +349,11 @@ export function needsStyle(
 export interface StyleContext {
   readonly email: string;
   readonly draft: Draft;
-  /** The playbooks that the draft cites. */
   readonly playbooks: readonly Playbook[];
   readonly replyInstructions: string | undefined;
 }
 
-/**
- * What the style stage returns: the body to use and the evaluation of the styled reply. `fallback`
- * is set when the styled reply was not used, and says why.
- */
+/** What the style stage returns: the body to use and the styled reply's evaluation. */
 export interface StyleOutcome {
   readonly body: string;
   readonly evaluation: Evaluation;
@@ -371,9 +370,12 @@ export async function styleAndEvaluate(
   deps: ReplyPipelineDeps,
   context: StyleContext,
 ): Promise<StyleOutcome> {
-  const fallBack = (issues: readonly string[], verdict?: StyleVerdict): StyleOutcome => ({
+  const fallBack = (
+    issues: readonly string[],
+    { verdict, modelFailure }: { verdict?: StyleVerdict; modelFailure?: ModelFailure } = {},
+  ): StyleOutcome => ({
     body: context.draft.body,
-    evaluation: { stage: "style", pass: false, issues, verdict },
+    evaluation: { stage: "style", pass: false, issues, verdict, modelFailure },
     fallback: `The styled reply was not used: ${issues.join(" ")}`,
   });
 
@@ -401,7 +403,7 @@ export async function styleAndEvaluate(
       throw error;
     }
 
-    return fallBack([error.message]);
+    return fallBack([error.message], { modelFailure: error.kind });
   }
 
   const cited = new Set(context.draft.citations);
@@ -427,13 +429,13 @@ export async function styleAndEvaluate(
       throw error;
     }
 
-    return fallBack([`The evaluator failed: ${error.message}`]);
+    return fallBack([`The evaluator failed: ${error.message}`], { modelFailure: error.kind });
   }
 
   const failed = STYLE_CRITERIA.filter((criterion) => !verdict[criterion]);
 
   if (failed.length > 0) {
-    return fallBack(describeVerdict(failed, verdict.feedback), verdict);
+    return fallBack(describeVerdict(failed, verdict.feedback), { verdict });
   }
 
   return { body: styled, evaluation: { stage: "style", pass: true, issues: [], verdict } };

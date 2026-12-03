@@ -578,6 +578,27 @@ describe("MCP endpoint", () => {
       expect(second).toMatchObject({ isError: true, data: "Not found" });
     });
 
+    it("reports a generic error for a tool that throws and passes the error to onToolError", async () => {
+      const failure = new Error("connection refused");
+      const failing = stubAction({ topic: z.string() });
+      const onToolError = vi.fn();
+
+      failing.run.mockRejectedValue(failure);
+
+      endpoint = createMcpEndpoint({
+        db: database.db,
+        secret: SECRET,
+        now: () => clock,
+        actions: { createPlaybook: failing.action, updatePlaybook: failing.action },
+        onToolError,
+      });
+
+      const result = await call(await tokenFor(), "create_playbook", { topic: "x" });
+
+      expect(result).toMatchObject({ isError: true, data: "The tool failed" });
+      expect(onToolError).toHaveBeenCalledWith("create_playbook", failure);
+    });
+
     it("does not register the write tools without actions", async () => {
       endpoint = createMcpEndpoint({ db: database.db, secret: SECRET, now: () => clock });
 

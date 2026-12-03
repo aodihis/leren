@@ -1,8 +1,4 @@
-/**
- * An assistant chat run in progress. `id` is unique per run. `storedCount` is how many messages the
- * conversation held when the run started, so a reader can tell whether the run has saved its prompt.
- * It is `null` until counted, which happens before the run saves anything.
- */
+/** An assistant chat run in progress. */
 export type ChatRun = {
   id: string;
   userId: string;
@@ -13,17 +9,10 @@ export type ChatRun = {
   storedCount: number | null;
 };
 
-/**
- * How a stop ended: the owner finished the run, the registry removed a run whose owner is gone, or
- * the run is still running.
- */
+/** How a stop ended: finished by its owner, removed as orphaned, or still running. */
 export type StopResult = "finished" | "removed" | "running";
 
-/**
- * The runs in progress, shared by every API process. A conversation has at most one run. A run
- * stays registered until it finishes or is not refreshed within the registry's expiry, which bounds
- * how long a run of a crashed process is reported. Owners refresh their runs every minute.
- */
+/** The runs in progress, shared by every API process. */
 export type ChatRunRegistry = {
   /**
    * Registers `run` and returns true, or returns false when its conversation already has a run.

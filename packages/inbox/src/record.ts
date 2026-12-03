@@ -3,32 +3,20 @@ import type { Db } from "@leren/db";
 import type { QueueClient } from "@leren/queue";
 import { and, eq } from "drizzle-orm";
 
-/** The name of the queue that carries a recorded message to the gate. */
 export const EMAIL_RECEIVED_QUEUE = "email.received";
 
-/** The name of the queue that carries a message that passed the gate to the pipeline. */
 export const EMAIL_PROCESS_QUEUE = "email.process";
 
-/** The name of the queue that carries a reply that is ready to the deliverer (decision 0046). */
 export const EMAIL_DELIVER_QUEUE = "email.deliver";
 
-/** The most characters of a body that the record keeps. */
 export const MESSAGE_BODY_LIMIT = 20_000;
 
-/** The most characters of a subject that the record keeps. */
 export const MESSAGE_SUBJECT_LIMIT = 500;
 
-/**
- * The message of `email.received`. It names the record and nothing else, so the gate reads the
- * current row.
- */
+/** The message of `email.received`. */
 export type EmailReceivedMessage = { messageId: string };
 
-/**
- * An email as a provider delivers it, before it is recorded. `providerMessageId` is the provider's
- * own identifier and is what makes recording idempotent. Addresses are plain addresses without
- * display names.
- */
+/** An email as a provider delivers it, before it is recorded. */
 export type InboundEmail = {
   userId: string;
   channelAccountId: string;

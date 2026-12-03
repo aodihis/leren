@@ -20,7 +20,7 @@ Lint and formatting must pass before committing. `pnpm check` runs lint, format 
 
 Custom rules live in `tooling/oxlint/` and are enabled in `tooling/oxlint/base.json`.
 
-- **Comments:** only JSDoc blocks and tool directives are allowed. Use JSDoc for a function, class or file, and keep it concise: `max-jsdoc-words` limits a JSDoc description to 50 words, not counting block tags such as `@param`. State invariants the code upholds or relies on. Do not comment what the code already makes obvious. Write complete sentences as statements of current truth, never narrating what changed.
+- **Comments:** only JSDoc blocks and tool directives are allowed. Use JSDoc for a function, class, type or file, and keep it concise: `max-jsdoc-words` limits a JSDoc description to 50 words, or 15 words on a type alias or interface, not counting block tags such as `@param`. `no-variable-comments` rejects JSDoc on variables, unless a function or class expression initializes them, and on properties of types and interfaces, unless a function type literal annotates them, alone or with `| undefined` or `| null`. The check is syntactic, so a value wrapped in a call or typed with a named alias is rejected. State what they need in the JSDoc of the code that uses them. State invariants the code upholds or relies on. Do not comment what the code already makes obvious. Write complete sentences as statements of current truth, never narrating what changed.
 - **Ternaries:** do not nest them.
 - **State:** no module-level `let` or `var`. Hold state explicitly.
 - **Spacing:** keep blank lines between logical groups. `pnpm lint:fix` fixes this.

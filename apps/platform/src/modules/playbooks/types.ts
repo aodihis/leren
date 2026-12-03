@@ -9,10 +9,7 @@ type PlaybooksEndpoint = (typeof api.api)["playbooks"];
  */
 export type PlaybookInput = InferRequestType<PlaybooksEndpoint["$post"]>["json"];
 
-/**
- * A playbook as the API returns it, including its derived period status and whether the assistant
- * may use it now.
- */
+/** A playbook as the API returns it, with its derived period status and availability. */
 export type Playbook = InferResponseType<PlaybooksEndpoint["$get"], 200>["playbooks"][number];
 
 /**
@@ -20,11 +17,7 @@ export type Playbook = InferResponseType<PlaybooksEndpoint["$get"], 200>["playbo
  */
 export type EmailConditions = Extract<Playbook["conditions"][number], { channel: "email" }>;
 
-/**
- * The values of the playbook form. The bounds are `datetime-local` strings in the playbook's
- * timezone, and the sender allowlist and the aliases are text that the user separates with new
- * lines or commas. An empty `emailTemplateId` means no email template.
- */
+/** The values of the playbook form. */
 export interface PlaybookFormValues {
   enabled: boolean;
   emailTemplateId: string;

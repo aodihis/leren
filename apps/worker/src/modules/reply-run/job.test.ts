@@ -17,7 +17,7 @@ describe("the reply run job", () => {
   const runPipeline = vi.fn();
   const flush = vi.fn(async () => {});
 
-  const run = (attempt: number) =>
+  const run = (attempt: number, signal = new AbortController().signal) =>
     createReplyRunJob({
       db: database.db,
       sessions: { db: database.db, secret: SECRET },
@@ -30,7 +30,7 @@ describe("the reply run job", () => {
         jobId: "job",
         attempt,
         idempotencyKey: messageId,
-        signal: new AbortController().signal,
+        signal,
       },
     );
 
@@ -103,6 +103,17 @@ describe("the reply run job", () => {
 
     expect(row?.status).toBe("failed");
     expect(row?.statusReason).toBe(PIPELINE_ERROR);
+  });
+
+  it("keeps the message processing when a shutdown interrupts the last attempt", async () => {
+    const controller = new AbortController();
+
+    controller.abort();
+    runPipeline.mockRejectedValue(new Error("aborted"));
+
+    await expect(run(REPLY_RUN_MAX_ATTEMPTS, controller.signal)).rejects.toThrow("aborted");
+
+    expect((await status())?.status).toBe("processing");
   });
 
   it("marks the message failed at once when the failure cannot succeed on a retry", async () => {

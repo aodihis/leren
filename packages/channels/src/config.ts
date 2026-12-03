@@ -17,11 +17,6 @@ const providerList = z
   )
   .pipe(z.array(z.enum(CHANNEL_PROVIDER_NAMES)));
 
-/**
- * The environment variables that choose and configure the channel providers (decisions 0038, 0060
- * and 0061). The API and the worker add them to their own schema and call `checkChannelProviderEnv` on
- * the result, so both fail at startup under the same conditions.
- */
 export const channelProviderEnvShape = {
   CHANNEL_PROVIDERS: providerList,
   CHANNEL_TOKEN_ENCRYPTION_KEY: z.string().optional(),

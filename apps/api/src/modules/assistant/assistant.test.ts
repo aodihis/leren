@@ -135,10 +135,8 @@ function createScriptedAgent(steps: readonly FakeStep[]): Agent {
     });
 }
 
-/** The saved end of a stopped answer. */
 const STOPPED = { role: "assistant", content: [{ type: "text", text: STOPPED_NOTE }] };
 
-/** The saved end of an answer that a shutdown interrupted. */
 const INTERRUPTED = { role: "assistant", content: [{ type: "text", text: INTERRUPTED_NOTE }] };
 
 /** A registry read that fails as it does while Redis is unreachable. */
@@ -317,6 +315,24 @@ describe("assistant chat API", () => {
     await response.text();
 
     expect(logger.error).toHaveBeenCalledWith("The assistant run failed", { error: failure });
+  });
+
+  it("warns when an answer is cut off at its output token limit", async () => {
+    const logger = createSilentLogger();
+
+    const app = buildApp(
+      createScriptedAgent([{ text: "Your playbooks are", truncated: true }]),
+      logger,
+    );
+
+    const cookie = await signIn(app, "truncated@example.com");
+    const response = await send(app, chatPath(randomUUID()), userMessage("Hi"), cookie);
+
+    await response.text();
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      "An answer of the assistant was cut off at its output token limit",
+    );
   });
 
   it("answers a message and keeps the conversation as history", async () => {

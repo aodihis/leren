@@ -13,9 +13,7 @@ import { chooseEmailTemplate } from "./email-template";
 /** What the pipeline needs to run for one message. */
 export type PipelineRun = {
   input: PipelineInput;
-  /** The playbooks that the gate named for the message. No other playbook may be used. */
   allowedPlaybookIds: ReadonlySet<string>;
-  /** The token of the MCP session of this run. */
   token: string;
   signal: AbortSignal;
 };
@@ -31,16 +29,11 @@ export type ReplyRunDependencies = {
   publishDeliver: (message: EmailDeliverMessage) => Promise<void>;
 };
 
-/**
- * What the run did. `processed` means that the decision is saved and the message has left
- * `processing`. `ignored` means that the record was gone or had already left the pipeline.
- */
+/** What the run did. */
 export type ReplyRunOutcome = "processed" | "ignored";
 
-/** The reason that is stored when an email that needed a mention check does not address the user. */
 export const NOT_ADDRESSED = "not_addressed";
 
-/** The longest reason, in characters, that is copied to the status of a message. */
 const STATUS_REASON_LENGTH = 200;
 
 type Destination = { status: MessageStatus; reason: string | null };

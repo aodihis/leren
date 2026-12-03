@@ -13,11 +13,6 @@ import type { MailDeliverer, MailReader, RedirectProvider } from "./types";
 
 const AUTHORITY_URL = "https://login.microsoftonline.com/common/oauth2/v2.0";
 
-/**
- * The scopes of the Microsoft provider. The first three identify the account, `offline_access`
- * makes Microsoft return a refresh token, and the mail scopes let the product read mail, create
- * drafts and send replies (decision 0060).
- */
 export const MICROSOFT_SCOPES = [
   "openid",
   "email",
@@ -29,16 +24,11 @@ export const MICROSOFT_SCOPES = [
 
 const idTokenClaimsSchema = z.object({ tid: z.string().min(1), oid: z.string().min(1) });
 
-/**
- * The token errors that mean the user must connect the account again: the grant is no longer
- * valid, or Microsoft requires the user to sign in or consent again, which a refresh cannot do.
- */
 const REVOKED_GRANT_ERRORS = ["invalid_grant", "interaction_required", "consent_required"];
 
 export type MicrosoftProviderOptions = {
   clientId: string;
   clientSecret: string;
-  /** Replaces the global `fetch`, so tests can run without the network. */
   fetch?: typeof fetch;
 };
 

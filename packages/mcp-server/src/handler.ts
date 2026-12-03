@@ -6,11 +6,7 @@ import type { McpSession, SessionDependencies } from "./sessions";
 import { createMcpServer } from "./tools";
 import type { McpToolDependencies } from "./tools";
 
-/**
- * Decides whether a verified session may make a call. `tool` is the name of the tool for a
- * `tools/call` request and `null` for any other request. A refusal answers `429`, or `503` when
- * `unavailable` is set because the limit could not be checked.
- */
+/** Decides whether a verified session may make a call. */
 export type McpRateLimit = (call: {
   session: McpSession;
   tool: string | null;
@@ -20,7 +16,6 @@ export type McpRateLimit = (call: {
 
 export type McpEndpointDependencies = SessionDependencies &
   Omit<McpToolDependencies, "db" | "onToolAudited"> & {
-    /** Limits the calls of a session. A request that it refuses receives `429`. */
     rateLimit?: McpRateLimit;
   };
 
@@ -47,10 +42,7 @@ function readBearerToken(request: Request): string | null {
   return scheme?.toLowerCase() === "bearer" && token ? token : null;
 }
 
-/**
- * The state of one request to the endpoint. It is created per request, so nothing in it outlives
- * the request.
- */
+/** The state of one request to the endpoint. */
 type RequestContext = { session: McpSession; toolBodyRan: boolean };
 
 function readContext(extra: Record<string, unknown> | undefined): RequestContext | undefined {

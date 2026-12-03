@@ -1,10 +1,6 @@
 import type { Playbook } from "./types";
 
-/**
- * What a playbook is doing for the user. A disabled playbook is shown as disabled. An enabled
- * playbook is shown by its period, so the user sees whether it is replying now, will reply later or
- * has stopped.
- */
+/** What a playbook is doing for the user. */
 export type PlaybookStatus = "disabled" | "active" | "scheduled" | "expired";
 
 /**

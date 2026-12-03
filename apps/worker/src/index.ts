@@ -18,6 +18,10 @@ import { KNOWLEDGE_DRIFT_QUEUE } from "./modules/knowledge-index/job";
 import { createPipelineRunner } from "./modules/reply-run/pipeline";
 import { Worker } from "./worker";
 
+process.on("uncaughtExceptionMonitor", (error, origin) => {
+  logger.fatal("The process is crashing", { error, origin });
+});
+
 const config = loadConfig();
 const roles = new Set(config.WORKER_ROLES);
 
@@ -31,10 +35,6 @@ const queue = await createRabbitMqQueue({
 
 const db = createDb(config.DATABASE_URL);
 
-/**
- * The one observer of the process. It batches telemetry, so it is flushed after each reply run and
- * closed when the process stops, or the last batch is lost.
- */
 const observer = createObserver();
 
 /**
@@ -133,7 +133,6 @@ logger.info("Worker started", {
   jobs: jobs.map((job) => job.name),
 });
 
-/** The timers of the started roles. Each belongs to one role, so a process runs only its own. */
 const timers: NodeJS.Timeout[] = [];
 
 /** Runs `request` now and every `intervalMs`. A failure is logged, and the next tick asks again. */

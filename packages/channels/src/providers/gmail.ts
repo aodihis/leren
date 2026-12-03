@@ -12,7 +12,6 @@ import type {
 
 const API_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
-/** Labels of mail that the account itself wrote, which the listener never ingests. */
 const OWN_MAIL_LABELS = ["SENT", "DRAFT"];
 
 const profileSchema = z.object({ historyId: z.string().min(1) });

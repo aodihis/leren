@@ -3,12 +3,9 @@ import type { Embedder } from "./types";
 
 /** Settings for the embedding provider. None of them name a vendor. */
 export type EmbedderOptions = {
-  /** The endpoint root of the embedding service. */
   baseUrl: string;
   apiKey: string;
-  /** The identifier of the embedding model, as the service expects it. */
   model: string;
-  /** The length of every vector the model returns. */
   dimensions: number;
   fetch?: typeof fetch;
 };

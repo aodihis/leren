@@ -11,7 +11,6 @@ const PAGE_SIZE = 50;
 
 type Entry = InferResponseType<(typeof api.api.admin)["audit-log"]["$get"], 200>["entries"][number];
 
-/** What each recorded action did. */
 const ACTION_LABELS = {
   "admin.created_by_cli": "Created as admin from the command line",
   "admin.granted_by_cli": "Made admin from the command line",
@@ -21,7 +20,6 @@ const ACTION_LABELS = {
   "user.deleted": "Deleted",
 } satisfies Record<Entry["action"], string>;
 
-/** How the actor of an entry is named when it is not an admin who still exists. */
 const ACTOR_LABELS = {
   command_line: "Command line",
   deleted_admin: "A deleted admin",

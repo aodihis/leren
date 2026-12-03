@@ -1,13 +1,7 @@
 import { z } from "zod";
 
-/** The most sender entries that a list request accepts. */
 export const MAX_SENDER_ENTRIES = 20;
 
-/**
- * One sender filter entry, written like an entry of a sender allowlist: a full address, or
- * `@domain` for every address of a domain. It is lowercased, and a value of any other shape is
- * rejected.
- */
 export const SENDER_ENTRY = z
   .string()
   .trim()

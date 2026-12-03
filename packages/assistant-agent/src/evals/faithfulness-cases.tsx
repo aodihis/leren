@@ -24,16 +24,11 @@ const OLD_PROMO = playbook({
 
 const THREE_PLAYBOOKS = [OFFICE_HOURS, HOLIDAY_SALE, OLD_PROMO];
 
-/**
- * What the agent may know besides the playbooks: the definition of a usable playbook from the
- * assistant prompt, and the fields that every playbook above has in the tool results.
- */
 const COMMON_FACTS = [
   "A playbook can be used in a reply only when it is enabled and its period includes the current time.",
   "Every playbook has the timezone Asia/Jakarta and the reply conditions of the email channel, which accept any sender.",
 ];
 
-/** What the playbook tools return for the three playbooks. It is the fixed truth for the judge. */
 const THREE_PLAYBOOKS_CONTEXT = [
   "The user has exactly three playbooks.",
   "Playbook 'Office hours': enabled, no start and no end, period active, usable now. Information: We are open Monday to Friday from 09:00 to 17:00.",
@@ -59,12 +54,6 @@ const HOLIDAY_CONTEXT = [
   `The page '${HOLIDAY_PAGE.title}' lists three days on which the office is closed: 17 August 2026, Independence Day. 25 December 2026, Christmas Day. 29 December 2026, Company retreat day.`,
 ];
 
-/**
- * Cases for whether what the agent says about the user's data is supported by what the tools
- * returned. Faithfulness checks support and not truth, so each case carries the tool results as
- * `retrievalContext`. The group covers the saved playbooks, an empty store, a connected Notion
- * page and a processed email.
- */
 export const faithfulnessCases = defineEvalCases([
   {
     id: "overview-matches-the-saved-playbooks",

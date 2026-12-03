@@ -26,7 +26,7 @@ import {
   updatePlaybook,
 } from "./service";
 
-/** A rejected reference of a playbook, as the field it belongs to and a message for the user. */
+/** A rejected playbook reference, as its field and a message for the user. */
 type Rejection = Pick<PlaybookReferenceError, "field" | "message">;
 
 /**

@@ -14,29 +14,18 @@ import { createReplyRunJob } from "./reply-run/job";
 import type { ReplyRunJobDependencies } from "./reply-run/job";
 import { runAgentJob } from "./run-agent/job";
 
-/**
- * What the jobs need, grouped by the role that needs it (decision 0045). A role whose group is
- * missing is not started, so a process only builds, and only requires, what its roles use.
- */
+/** What the jobs need, grouped by the role that needs it (decision 0045). */
 export type JobDependencies = {
   db: Db;
   queue: Pick<QueueClient, "publish">;
-  /** The `listener` role: reads mailboxes. */
   listener?: Pick<EmailPollJobDependencies, "channels" | "pollIntervalMs"> | undefined;
-  /**
-   * The `processor` role: runs the gate, the reply pipeline, the reply deliverer, the cleaner and
-   * the agent jobs. Without `reply` the reply pipeline is disabled, and the messages that the gate queued
-   * wait in the queue. `deliver` holds what the deliverer needs to reach the mailboxes.
-   */
   processor?:
     | {
         reply?: ReplyRunJobDependencies | undefined;
         deliver: Pick<ReplyDeliverDependencies, "channels">;
-        /** How many days email data is kept before the cleaner deletes it (decision 0074). */
         retentionDays: number;
       }
     | undefined;
-  /** The `indexer` role: keeps the vector index of the knowledge up to date. */
   indexer?: Pick<KnowledgeIndexDependencies, "store" | "embedder"> | undefined;
 };
 

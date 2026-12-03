@@ -1,6 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
+import type { ESTree } from "@oxlint/plugins";
+
+import { leadingJsdoc } from "../shared/jsdoc.ts";
 
 const DEFAULT_MAX = 50;
+const DEFAULT_MAX_TYPE = 15;
 const BLOCK_TAG = /^@\w/;
 const WORD = /[\p{L}\p{N}]/u;
 
@@ -25,7 +29,6 @@ function countDescriptionWords(value: string): number {
     .filter((word) => WORD.test(word)).length;
 }
 
-/** Reject JSDoc blocks whose description is longer than the configured number of words. */
 export const maxJsdocWordsRule = defineRule({
   meta: {
     type: "suggestion",
@@ -35,7 +38,10 @@ export const maxJsdocWordsRule = defineRule({
     schema: [
       {
         type: "object",
-        properties: { max: { type: "integer", minimum: 1 } },
+        properties: {
+          max: { type: "integer", minimum: 1 },
+          maxType: { type: "integer", minimum: 1 },
+        },
         additionalProperties: false,
       },
     ],
@@ -45,20 +51,36 @@ export const maxJsdocWordsRule = defineRule({
     },
   },
   createOnce(context) {
+    let typeComments = new Set<number>();
+
+    function collectType(node: ESTree.Node) {
+      const comment = leadingJsdoc(context.sourceCode, node);
+
+      if (comment) typeComments.add(comment.range[0]);
+    }
+
     return {
       Program() {
-        const max: number = context.options[0]?.max ?? DEFAULT_MAX;
+        typeComments = new Set();
+      },
+      TSTypeAliasDeclaration: collectType,
+      TSInterfaceDeclaration: collectType,
+      "Program:exit"() {
+        const options = (context.options[0] ?? {}) as { max?: number; maxType?: number };
+        const max = options.max ?? DEFAULT_MAX;
+        const maxType = options.maxType ?? DEFAULT_MAX_TYPE;
 
         for (const comment of context.sourceCode.getAllComments()) {
           if (comment.type !== "Block" || !comment.value.startsWith("*")) continue;
 
+          const limit = typeComments.has(comment.range[0]) ? maxType : max;
           const count = countDescriptionWords(comment.value.slice(1));
 
-          if (count > max) {
+          if (count > limit) {
             context.report({
               node: comment,
               messageId: "tooLong",
-              data: { count: String(count), max: String(max) },
+              data: { count: String(count), max: String(limit) },
             });
           }
         }

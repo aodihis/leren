@@ -69,7 +69,7 @@ const SIGN_IN_FIELDS: readonly SignInField[] = [
   "smtpPort",
 ];
 
-/** The body of a refused request: an error code, or the messages of the invalid fields. */
+/** A refused request's body: an error code, or the invalid fields' messages. */
 type RefusalBody = { error?: string; fieldErrors?: Record<string, string[] | undefined> };
 
 const GENERIC_ERROR = "Could not connect the account. Try again.";

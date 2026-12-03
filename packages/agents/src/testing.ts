@@ -6,9 +6,9 @@ import type {
   CompletionResponse,
 } from "@anvia/core";
 
-/** One scripted model turn: plain text, or tool calls the agent must execute. */
+/** One scripted model turn: text, optionally cut off at the token limit, or tool calls. */
 export type FakeStep =
-  | { readonly text: string }
+  | { readonly text: string; readonly truncated?: boolean }
   | { readonly toolCalls: readonly { readonly name: string; readonly input: unknown }[] };
 
 /** A fake model that supports streaming and records the requests it received. */
@@ -30,7 +30,7 @@ function toResponse(step: FakeStep, turn: number): CompletionResponse {
     return {
       choice: [{ type: "text", text: step.text }],
       usage: EMPTY_USAGE,
-      finishReason: "stop",
+      finishReason: step.truncated ? "length" : "stop",
       rawResponse: null,
     };
   }

@@ -28,20 +28,10 @@ const REFUND_PAGE = {
     "Customers can ask for a refund within 14 days of delivery. The item must be unused. Refunds are paid to the original payment method within 5 working days. Contact finance@example.com for refunds above 500 USD.",
 };
 
-/**
- * Notes of a shop owner that cover four subjects in no order, with one fact for each subject that
- * is easy to drop or to change: the Saturday hours, the refund limit, the free shipping minimum
- * and the person to contact about parking.
- */
 const LONG_NOTES = `Please turn these notes into playbooks. Timezone Asia/Jakarta for all of them.
 
 We ship from Jakarta every Tuesday and Thursday, and orders above 300000 rupiah get free shipping. Parking is only in the basement, 20 spots, and the guard Pak Budi (0812-555-0101) opens the gate. Refunds are possible within 14 days if the item is unused, and the money goes back to the same payment method. We are open Monday to Friday 09:00 to 17:00 and on Saturday 09:00 to 13:00, closed on Sunday. Oh, and shipping to other islands takes 5 to 7 days. For refunds over 500000 rupiah ask Ibu Sari first (sari@example.com).`;
 
-/**
- * Cases for whether the agent gets the content and the arguments right. A judge compares the answer
- * with a known correct reference, and deterministic checks cover the tool calls, the loaded skills
- * and the arguments of the one write.
- */
 export const correctnessCases = defineEvalCases([
   {
     id: "notion-page-becomes-a-one-day-draft",

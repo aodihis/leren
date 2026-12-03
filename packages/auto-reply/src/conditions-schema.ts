@@ -3,12 +3,6 @@ import { z } from "zod";
 const MAX_LIST_ITEMS = 100;
 const SENDER_ENTRY_PATTERN = /^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$/;
 
-/**
- * The conditions of the `email` channel. The sender allowlist holds full addresses and `@domain`
- * entries. `channelAccountId` is the account the playbook listens on, and the service enforces its
- * ownership and activity (decisions 0038 and 0044). A message to the user in To is always considered
- * (product decision 0011).
- */
 export const emailConditionsSchema = z.object({
   channel: z.literal("email").describe("The channel that these conditions are for."),
   channelAccountId: z.uuid().nullable().optional(),

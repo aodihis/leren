@@ -7,13 +7,9 @@ import { decryptCredentials, encryptCredentials } from "./crypto";
 import { InvalidGrantError } from "./providers/types";
 import type { ChannelProvider, ProviderTokens } from "./providers/types";
 
-/** An access token that expires within this many milliseconds is refreshed before it is used. */
 const REFRESH_MARGIN_MS = 60_000;
 
-/**
- * What the account functions need from the process: the enabled providers, and the key that
- * encrypts credentials. The key is undefined when no enabled provider stores tokens.
- */
+/** What the account functions need: the enabled providers and the credential encryption key. */
 export type ChannelAccountsDependencies = {
   providers: ReadonlyMap<string, ChannelProvider>;
   encryptionKey: Buffer | undefined;

@@ -29,10 +29,8 @@ type Endpoints = {
 };
 
 export type OAuthClientOptions = {
-  /** The client of the product. Used by connectors whose registration is `static`. */
   clientId?: string | undefined;
   clientSecret?: string | undefined;
-  /** Replaces the global `fetch`, so tests can run without the network. */
   fetch?: typeof fetch;
 };
 

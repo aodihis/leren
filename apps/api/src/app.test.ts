@@ -5,10 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import type { Auth } from "./modules/auth/service";
 
-/**
- * The routes under test never touch the auth service or the database, so inert stand-ins are enough.
- * The request logger is a spy because logging each completed request is part of the app's contract.
- */
 const MCP_SECRET = "an-mcp-test-secret-of-at-least-32-chars";
 
 function createTestApp() {
@@ -100,7 +96,7 @@ describe("createApp", () => {
     expect(response.headers.get("content-type")).toContain("text/html");
   });
 
-  it("logs each completed request with the request id, method, path and status", async () => {
+  it("logs each completed request with the request id, method, path, status and duration", async () => {
     const { app, logger, requestLogger } = createTestApp();
 
     await app.request("/health", { headers: { "x-request-id": "req-1" } });
@@ -110,6 +106,7 @@ describe("createApp", () => {
       method: "GET",
       path: "/health",
       status: 200,
+      durationMs: expect.any(Number),
     });
   });
 });

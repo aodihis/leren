@@ -14,18 +14,13 @@ import type { MessageListQuery, SimulateEmailInput } from "./schema";
 
 const PREVIEW_LENGTH = 300;
 
-/** The provider whose accounts may receive simulated messages (decision 0039). */
 export const SIMULATION_PROVIDER = "mailpit";
 
 type MessageRow = typeof messages.$inferSelect;
 
 type DecisionRow = typeof replyDecisions.$inferSelect;
 
-/**
- * A message as the list returns it, with `preview` instead of the full body. `outcome` and
- * `deliveryState` come from the decision and are null without one or without a reply. `mailboxUrl`
- * opens the email in its web mailbox, or is null when the provider has no link (decision 0073).
- */
+/** A message as the list returns it, with `preview` instead of the full body. */
 export type MessageSummary = ReturnType<typeof toSummary>;
 
 export type MessageDetail = MessageSummary & {
@@ -93,14 +88,12 @@ function toSummary(row: MessageRow, decision: DecisionRow | null, accountAddress
   };
 }
 
-/** The columns that a message is read with: the record, its decision and its account's address. */
 const MESSAGE_COLUMNS = {
   message: messages,
   decision: replyDecisions,
   accountAddress: channelAccounts.label,
 };
 
-/** The sender address as `isSenderAllowed` compares it: trimmed and in lower case. */
 const NORMALIZED_SENDER = sql<string>`lower(trim(${messages.fromAddress}))`;
 
 /**
@@ -183,7 +176,6 @@ export async function listMessages(
   };
 }
 
-/** The most suggestions that one list of sender suggestions holds. */
 const SUGGESTION_LIMIT = 10;
 
 export type SenderSuggestions = {

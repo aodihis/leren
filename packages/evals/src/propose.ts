@@ -14,30 +14,22 @@ export interface ProposalInput<Output = unknown> {
   }[];
 }
 
-/** A metric that did not pass for a case, with the reason that the metric gave. */
+/** A metric that failed for a case, with the reason the metric gave. */
 export interface FailedMetric {
   readonly metric: string;
   readonly outcome: string;
   readonly comment?: string | undefined;
 }
 
-/**
- * A draft of a new eval case. `input` and `expected` are copied from the case that produced it, and
- * a person must review `expected` before the draft becomes a case, because a failure can show a
- * wrong expectation as well as a wrong behavior.
- */
+/** A draft of a new eval case. */
 export interface CaseProposal<Output = unknown> {
-  /** The id of the suite that produced the draft. */
   readonly suite: string;
-  /** The id of the case that produced the draft. */
   readonly sourceCaseId: string;
-  /** The id that the new case would get. A case that only had a rejected draft ends in `-revised`. */
   readonly id: string;
   readonly input: unknown;
   readonly expected: unknown;
   readonly output: Output | undefined;
   readonly failedMetrics: readonly FailedMetric[];
-  /** What the evaluator found wrong in each draft of the reply that it rejected. */
   readonly rejectedDrafts: readonly string[];
 }
 
@@ -87,7 +79,6 @@ export function proposeCases<Output>(
   });
 }
 
-/** The environment variable that names the directory to which `saveProposals` writes. */
 export const PROPOSALS_DIR_ENV = "EVAL_PROPOSALS_DIR";
 
 /**

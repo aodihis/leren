@@ -1,9 +1,8 @@
-/** The roles that a worker process can run (decision 0045). */
 export const WORKER_ROLES = ["listener", "processor", "indexer"] as const;
 
 export type WorkerRole = (typeof WORKER_ROLES)[number];
 
-/** The result of reading the roles of a process: the roles, or what is wrong with the value. */
+/** The roles of a process, or what is wrong with the value. */
 export type ParsedRoles = { roles: WorkerRole[] } | { error: string };
 
 function isWorkerRole(name: string): name is WorkerRole {

@@ -2,10 +2,8 @@ import { z } from "zod";
 
 export const mcpSessionParamsSchema = z.object({ id: z.uuid() });
 
-/** The lifetimes that a user can choose for an access token, in days. */
 export const ACCESS_TOKEN_LIFETIMES_DAYS = [30, 90, 365] as const;
 
-/** `read` grants the read scopes of the assistant role, and `write` grants all of them. */
 export const ACCESS_TOKEN_ACCESS_LEVELS = ["read", "write"] as const;
 
 export const createAccessTokenSchema = z.object({

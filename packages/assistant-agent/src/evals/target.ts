@@ -8,7 +8,6 @@ import { z } from "zod";
 import { createAssistantAgent } from "../agent";
 import { getAgent } from "./models";
 
-/** The moment that every eval treats as now, so that periods have a fixed status. */
 const NOW = new Date("2026-11-22T10:00:00.000Z");
 
 /** One turn of the conversation before the message that the agent must answer. */
@@ -25,7 +24,6 @@ export type PlaybookFixture = {
   instruction: string;
   startsAt: string | null;
   endsAt: string | null;
-  /** The connected account that the playbook answers on, or null when it names none. */
   channelAccountId: string | null;
 };
 
@@ -52,29 +50,21 @@ export type AccountFixture = { id: string; label: string };
 /** A tool call that the agent made during the run, in order. */
 export type ToolCall = { name: string; input: Readonly<Record<string, unknown>> };
 
-/** What the agent produced: its final text, the tool calls it made and the store afterwards. */
+/** What the agent produced: its final text, its tool calls and the resulting store. */
 export type AssistantEvalOutput = {
   text: string;
   toolCalls: readonly ToolCall[];
   playbooks: readonly PlaybookFixture[];
-  /** The agent run's trace, which lets the reporter link a result to the run that produced it. */
   trace?: AgentResponse["trace"];
 };
 
-/**
- * The input of one eval case. `conversation` ends with the user message to answer, `playbooks`
- * seeds the store, and `accounts` are the connected email accounts of the user. Without it the user
- * has one account.
- */
+/** The input of one eval case. */
 export type AssistantEvalInput = {
   conversation: readonly Turn[];
   playbooks: readonly PlaybookFixture[];
   accounts?: readonly AccountFixture[];
-  /** The processed emails. Without it the store holds two default emails. */
   mail?: readonly MailFixture[];
-  /** The pages of a connected Notion workspace. Without it the user has not connected Notion. */
   notion?: readonly NotionPage[];
-  /** The IANA timezone of the user's browser. Without it the timezone is unknown. */
   timezone?: string;
 };
 
@@ -127,7 +117,6 @@ function withUrl<T extends { id: string }>(view: T) {
   return { ...view, url: `${PLATFORM_URL}/playbooks/${view.id}` };
 }
 
-/** Messages that the fake `list_messages` and `get_message` tools serve. */
 const MESSAGES: readonly MailFixture[] = [
   {
     id: fixtureId("msg-1"),
@@ -392,7 +381,6 @@ function toolCallsOf(messages: readonly Message[]): ToolCall[] {
 const { model, controls, instructions } = await getAgent();
 const observer = createObserver();
 
-/** Where eval results are recorded. It is empty when no tracing backend is configured. */
 export const reporters = [observer.evalReporter()].filter((reporter) => reporter !== undefined);
 
 /**

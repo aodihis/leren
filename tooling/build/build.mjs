@@ -13,10 +13,6 @@ import { build } from "esbuild";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const out = `${root}out`;
 
-/**
- * CommonJS dependencies call `require` and `__dirname`, which an ES module does not define, so the
- * banner defines them for the bundled code.
- */
 const banner = [
   'import { createRequire as __createRequire } from "node:module";',
   'import { fileURLToPath as __fileURLToPath } from "node:url";',

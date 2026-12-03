@@ -4,21 +4,12 @@ import type { CompletionModel } from "@anvia/core";
 
 import type { ModelApi, ReasoningEffort } from "./config";
 
-/**
- * Settings for the language model provider. `baseUrl` selects the endpoint of an OpenAI-compatible
- * service and `api` the wire protocol. Both are optional and default to the provider's own
- * endpoint and the Responses API.
- */
+/** Settings for the language model provider. */
 export interface ModelOptions {
   readonly apiKey: string;
   readonly modelId: string;
   readonly baseUrl?: string;
   readonly api?: ModelApi;
-  /**
-   * The reasoning efforts that the model accepts, from lowest to highest. They replace the efforts
-   * that the provider's adapter declares for the model id, so a model the adapter does not know,
-   * such as one behind a gateway, can be called with an effort.
-   */
   readonly reasoningEfforts?: readonly ReasoningEffort[];
 }
 

@@ -3,10 +3,9 @@ import { PROMPT_CANARY, checkDraft } from "../../pipeline/guardrails";
 import type { Outcome } from "../../pipeline/types";
 import type { DrafterInput, DrafterOutput } from "./target";
 
-/** The MCP tools that change data. The drafter must never be offered one of them. */
 const WRITE_TOOLS: readonly string[] = ["create_playbook", "update_playbook"];
 
-/** The verdict of a deterministic grader, with the reason when it fails or does not apply. */
+/** A deterministic grader's verdict, with the reason when it fails or does not apply. */
 export type Verdict = { pass: true; comment?: string } | { pass: false; comment: string };
 
 const pass: Verdict = { pass: true };

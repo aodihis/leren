@@ -1,10 +1,7 @@
-/** The most sender entries that the API accepts in one request. */
 export const MAX_SENDER_ENTRIES = 20;
 
-/** The longest sender entry that the API accepts. */
 export const MAX_SENDER_LENGTH = 320;
 
-/** The shape of a sender entry that the API accepts: an address or `@domain`. */
 export const SENDER_ENTRY = /^(@[^@\s]+|[^@\s]+@[^@\s]+)$/;
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
