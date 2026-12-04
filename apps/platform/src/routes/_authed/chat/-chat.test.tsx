@@ -157,9 +157,15 @@ describe("chat page", () => {
   it("deletes a chat from the history and starts a new one when it was open", async () => {
     const user = userEvent.setup();
 
-    assistantApi.conversations[":sessionId"].$delete.mockResolvedValue(
-      new Response(null, { status: 204 }),
-    );
+    assistantApi.conversations[":sessionId"].$delete.mockImplementation(async () => {
+      assistantApi.$get.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        return Response.json({ available: true, conversations: [history[1]] });
+      });
+
+      return new Response(null, { status: 204 });
+    });
 
     const router = await renderApp(`/chat/${SESSION_ID}`);
 
@@ -170,6 +176,9 @@ describe("chat page", () => {
     });
     await vi.waitFor(() => expect(router.state.location.pathname).not.toBe(`/chat/${SESSION_ID}`));
     expect(router.state.location.pathname).toMatch(/^\/chat\/[\w-]{36}$/);
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Delete chat Vacation rules" })).toBeNull(),
+    );
   });
 
   it("shows a chat that is still answering on the server, then its answer when the run ends", async () => {
