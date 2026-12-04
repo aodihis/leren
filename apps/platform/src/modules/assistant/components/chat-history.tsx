@@ -21,25 +21,29 @@ export function ChatHistory({ conversations, activeId, onNavigate }: ChatHistory
   const router = useRouter();
   const navigate = useNavigate();
 
+  /**
+   * Deletes a conversation and reloads the history. The router reloads loaded routes in the
+   * background and a later navigation discards that reload, so any navigation happens before it.
+   */
   async function remove(id: string) {
     const response = await api.api.assistant.conversations[":sessionId"]
       .$delete({ param: { sessionId: id } })
       .catch(() => null);
 
-    await router.invalidate();
+    if (response?.ok) {
+      clearResumeCursors(id);
+
+      if (id === activeId) {
+        await navigate({ to: "/chat" });
+      }
+    }
+
+    await router.invalidate({ filter: (match) => match.routeId === "/_authed" });
 
     if (!response?.ok) {
       const body = (await response?.json().catch(() => null)) as { error?: string } | null;
 
       toast.error(body?.error ?? "Could not delete the chat");
-
-      return;
-    }
-
-    clearResumeCursors(id);
-
-    if (id === activeId) {
-      await navigate({ to: "/chat" });
     }
   }
 
