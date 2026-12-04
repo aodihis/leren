@@ -33,12 +33,13 @@ const GOOGLE_OAUTH = {
 
 const NOTION_MCP_URL = "https://mcp.notion.com/mcp";
 
-const GOOGLE_SHEETS_MCP_URL = "https://sheetsmcp.googleapis.com/mcp/v1";
-const GOOGLE_DOCS_MCP_URL = "https://docsmcp.googleapis.com/mcp/v1";
+const GOOGLE_SHEETS_MCP_URL = "https://sheetsmcp.googleapis.com/mcp/v1self";
+const GOOGLE_DOCS_MCP_URL = "https://docsmcp.googleapis.com/mcp/v1self";
 
 /**
  * Builds the definition of a connector. Every tool in `allowedTools` only reads. The MCP addresses
- * are fixed, because they are the hosted servers of the providers.
+ * are fixed, because they are the hosted servers of the providers. Google's addresses are the
+ * endpoints for clients without form elicitation, which the assistant does not support.
  */
 export function defineConnector(id: ConnectorId): ConnectorDefinition {
   switch (id) {
