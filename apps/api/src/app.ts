@@ -178,7 +178,7 @@ export function createApp({
       openapi: "3.1.0",
       info: {
         title: "Leren API",
-        version: "0.0.0",
+        version: "0.0.1",
         description:
           "The Leren API. Routes under `/api` need a session cookie from the sign-in flow.",
       },

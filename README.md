@@ -51,3 +51,7 @@ pnpm --filter @leren/worker dev
 - Walkthrough of the success criteria with simulated emails: `pnpm demo`.
 - Checks: `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm test:e2e`.
 - To keep `.env` encrypted, run `pnpm env:encrypt` and use the `*:secure` scripts.
+
+## License
+
+[MIT](LICENSE)

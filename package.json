@@ -1,8 +1,9 @@
 {
   "name": "leren",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Leren monorepo",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
