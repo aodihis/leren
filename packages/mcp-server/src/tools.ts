@@ -235,7 +235,7 @@ function registerReadTool(
 export function createMcpServer(session: McpSession, deps: McpToolDependencies): McpServer {
   const { db } = deps;
   const clock = deps.now ?? (() => new Date());
-  const server = new McpServer({ name: "leren", version: "0.0.0" });
+  const server = new McpServer({ name: "leren", version: "0.0.1" });
 
   const holds = (scope: Scope) => session.scopes.includes(scope);
 
