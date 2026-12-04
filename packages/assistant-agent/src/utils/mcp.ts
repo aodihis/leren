@@ -57,7 +57,6 @@ export async function connectExternalMcpServers(
           token: server.token,
           allowedTools: server.allowedTools,
           toolPrefix: server.id,
-          negotiateVersion: true,
           ssrfProtection: "strict",
           abortSignal,
         });

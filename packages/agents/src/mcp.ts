@@ -16,7 +16,6 @@ export interface McpConnectionOptions {
   readonly ssrfProtection?: "strict" | "disabled" | undefined;
   readonly name?: string | undefined;
   readonly toolPrefix?: string | undefined;
-  readonly negotiateVersion?: boolean | undefined;
 }
 
 /** The part of the connection that identifies the server and the user's session. */
@@ -65,7 +64,6 @@ export async function connectMcp(options: McpConnectionOptions): Promise<McpConn
       ssrfProtection: options.ssrfProtection ?? "strict",
       headers: { Authorization: `Bearer ${options.token}` },
     },
-    versionNegotiation: options.negotiateVersion ? { mode: "auto" } : undefined,
     tools: options.toolPrefix ? { prefix: options.toolPrefix } : undefined,
   };
 
