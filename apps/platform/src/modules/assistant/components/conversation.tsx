@@ -466,14 +466,14 @@ function Message({ message }: { message: UIMessage }) {
 
   if (message.role === "user") {
     return (
-      <div className="ml-auto w-fit max-w-[70%] rounded-2xl bg-subtle px-4 py-2.5 text-title-sm whitespace-pre-wrap">
+      <div className="ml-auto w-fit max-w-[70%] rounded-2xl bg-subtle px-4 py-2.5 text-title-sm wrap-break-word whitespace-pre-wrap">
         {text}
       </div>
     );
   }
 
   return (
-    <div className="min-w-0 space-y-3 text-title-sm">
+    <div className="min-w-0 space-y-3 text-title-sm wrap-break-word">
       <Markdown components={MARKDOWN_COMPONENTS}>{text}</Markdown>
     </div>
   );
