@@ -38,8 +38,8 @@ const GOOGLE_DOCS_MCP_URL = "https://docsmcp.googleapis.com/mcp/v1self";
 
 /**
  * Builds the definition of a connector. Every tool in `allowedTools` only reads. The MCP addresses
- * are fixed, because they are the hosted servers of the providers. Google's addresses are the
- * endpoints for clients without form elicitation, which the assistant does not support.
+ * are the fixed, hosted servers of the providers. Google's are the endpoints for clients without
+ * form elicitation, and Google's Docs server reads a document only with a Drive scope.
  */
 export function defineConnector(id: ConnectorId): ConnectorDefinition {
   switch (id) {
@@ -72,7 +72,12 @@ export function defineConnector(id: ConnectorId): ConnectorDefinition {
         allowedTools: ["read_doc"],
         oauth: {
           ...GOOGLE_OAUTH,
-          scopes: ["openid", "email", "https://www.googleapis.com/auth/documents.readonly"],
+          scopes: [
+            "openid",
+            "email",
+            "https://www.googleapis.com/auth/documents.readonly",
+            "https://www.googleapis.com/auth/drive.readonly",
+          ],
         },
         identify: readGoogleIdentity,
       };
