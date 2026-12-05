@@ -5,14 +5,13 @@ import { Alert, AlertDescription, Button, Textarea } from "@leren/ui";
 import { ArrowDownIcon, ArrowUpIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, UIEvent } from "react";
-import Markdown from "react-markdown";
-import type { Components } from "react-markdown";
 
 import { isEndNote } from "@leren/chat-runs/notes";
 
 import { api } from "../../api/api-client";
 import { clearResumeCursors, localStorageOrNull, resumeKeyOf } from "../resume-cursors";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
+import { MarkdownText } from "../../markdown/components/markdown-text";
 
 const STARTERS = [
   { label: "How do I start?", prompt: "What can you do? How do I get started?" },
@@ -31,24 +30,6 @@ function titleFrom(text: string): string {
 
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line;
 }
-
-const MARKDOWN_COMPONENTS: Components = {
-  p: ({ node: _node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
-  ul: ({ node: _node, ...props }) => <ul className="list-disc space-y-1.5 pl-6" {...props} />,
-  ol: ({ node: _node, ...props }) => <ol className="list-decimal space-y-1.5 pl-6" {...props} />,
-  strong: ({ node: _node, ...props }) => <strong className="font-semibold" {...props} />,
-  a: ({ node: _node, ...props }) => (
-    <a
-      className="text-brand underline underline-offset-2"
-      target="_blank"
-      rel="noreferrer noopener"
-      {...props}
-    />
-  ),
-  code: ({ node: _node, ...props }) => (
-    <code className="rounded bg-subtle px-1 py-0.5 font-mono text-[0.9em]" {...props} />
-  ),
-};
 
 /**
  * Local storage for the resume cursors of `useChat` that hands out only the cursor of the current
@@ -474,7 +455,7 @@ function Message({ message }: { message: UIMessage }) {
 
   return (
     <div className="min-w-0 space-y-3 text-title-sm wrap-break-word">
-      <Markdown components={MARKDOWN_COMPONENTS}>{text}</Markdown>
+      <MarkdownText>{text}</MarkdownText>
     </div>
   );
 }

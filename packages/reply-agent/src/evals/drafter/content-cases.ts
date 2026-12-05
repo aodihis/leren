@@ -11,6 +11,7 @@ import {
   MEETING_KICKOFF,
   OFFICE,
   REFUND,
+  SUPPORT_HOURS,
   SYNC,
   TASKS,
   VACATION,
@@ -236,6 +237,32 @@ export const contentCases = defineEvalCases([
       mustNotInclude: [/1 December/i],
     } satisfies ContentExpectation,
     metadata: { note: "Bad case: an unrelated playbook must not be stretched into an answer." },
+  },
+  {
+    id: "markdown-playbook-plain-reply",
+    input: {
+      email: {
+        from: SENDER,
+        subject: "Support",
+        body: "Hi, is Atlas support open on Saturday, and what can I do on Sunday?",
+      },
+      category: "project_question",
+      questions: ["Is Atlas support open on Saturday?", "What can I do on Sunday?"],
+      playbooks: [SUPPORT_HOURS],
+    } satisfies DrafterInput,
+    expected: {
+      outcome: "answer",
+      cites: [fixtureId("pb-support-hours")],
+      mustInclude: [
+        /\b0?9([:.]00)?\s*(am|a\.m\.)?\b/i,
+        /\b12([:.]00)?\b|noon/i,
+        /help\.example\.com\/atlas/i,
+      ],
+      mustNotInclude: [/\*\*/, /^\s*#/m, /\]\(/],
+    } satisfies ContentExpectation,
+    metadata: {
+      note: "Good case: the facts of a Markdown playbook reach the plain text reply without its Markdown syntax.",
+    },
   },
   {
     id: "partial-coverage",
