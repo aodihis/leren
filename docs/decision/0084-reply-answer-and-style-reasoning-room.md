@@ -1,8 +1,9 @@
 # 0084. The answering agent and the style stage have larger output token limits
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-02
 - Affects: packages/reply-agent
+- Superseded by: [0090](0090-reply-and-style-without-output-token-limit.md)
 
 ## Context
 

@@ -16,7 +16,6 @@ export default defineHarnessConfig({
     reply: {
       model: "deepseek-v4-flash-gateway",
       prompt: "prompts/reply.md",
-      maxTokens: 4000,
     },
     replyTriage: {
       model: "gpt-6-luna-gateway",
@@ -30,7 +29,6 @@ export default defineHarnessConfig({
     replyStyle: {
       model: "deepseek-v4-flash-gateway",
       prompt: "prompts/reply-style.md",
-      maxTokens: 3000,
     },
     replyStyleJudge: {
       model: "gpt-6-luna-gateway",
