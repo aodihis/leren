@@ -12,7 +12,7 @@ Each playbook is saved with a topic and information. This skill turns the user's
 Produce one draft playbook per subject. Each draft has:
 
 - **Topic:** A short label of the subject, up to 200 characters. A reader should know from the topic alone what the playbook is about. Write a noun phrase, not a question.
-- **Information:** What the assistant knows about that subject, up to 5,000 characters. Write it as plain facts in the user's language, so that an answer can be written from it.
+- **Information:** What the assistant knows about that subject, up to 5,000 characters. Write it as plain facts in the user's language, so that an answer can be written from it. The information is Markdown: write several facts of the same kind, such as opening hours per day, as a list.
 
 Add an instruction only when the user's text clearly contains one, such as a tone or something that must not be said. Keep any person to contact in the information. Do not ask for an instruction and do not invent one.
 

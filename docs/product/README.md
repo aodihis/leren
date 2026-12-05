@@ -14,3 +14,4 @@ The `Affects` field lists the product areas and the apps or packages involved.
 - [0011 A message to the user in To is always considered](0011-messages-to-the-user-in-to-are-always-answered.md)
 - [0012 Admins see usage and pipeline health, never the content of mail](0012-admin-backoffice.md) (superseded)
 - [0013 Admins see usage and pipeline health, never the content of mail, and failures without traces](0013-admin-backoffice-without-trace-links.md)
+- [0014 The information and instruction of a playbook are Markdown](0014-playbook-text-is-markdown.md)

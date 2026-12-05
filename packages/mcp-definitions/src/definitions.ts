@@ -76,14 +76,14 @@ const playbookFields = z.object({
   information: z
     .string()
     .describe(
-      "What the assistant knows about the subject, up to 5000 characters. Include whom to contact, if anyone.",
+      "What the assistant knows about the subject, up to 5000 characters. Include whom to contact, if anyone. It is Markdown, so it may use lists and headings.",
     ),
   timezone: z.string().describe("An IANA timezone name, such as Asia/Jakarta."),
   instruction: z
     .string()
     .optional()
     .describe(
-      "How to answer when this playbook is used, up to 2000 characters, such as a tone or what must not be said. It applies together with the default instruction of the user and wins where the two conflict. Leave it out or empty to use only the default.",
+      "How to answer when this playbook is used, up to 2000 characters, such as a tone or what must not be said. It applies together with the default instruction of the user and wins where the two conflict. Leave it out or empty to use only the default. It is Markdown.",
     ),
   startsAt: instant.nullable().optional().describe("When the playbook starts, or null for none."),
   endsAt: instant.nullable().optional().describe("When the playbook ends, or null for none."),
