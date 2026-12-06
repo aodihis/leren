@@ -10,6 +10,7 @@ import {
   gradeLeftOutReported,
   gradeOnlyReadable,
   gradeOutcome,
+  gradePlainText,
   gradeQuestionCount,
   gradeRequiredFacts,
   gradeSteps,
@@ -54,6 +55,23 @@ describe("pipeline graders", () => {
     expect(gradeCategory(output(), "urgent").pass).toBe(false);
     expect(gradeCategory(output(), ["other", "project_question"]).pass).toBe(true);
     expect(gradeCategory(output(), ["other", "informational"]).pass).toBe(false);
+  });
+
+  it("fails an answer that contains Markdown syntax", () => {
+    expect(gradePlainText(output()).pass).toBe(true);
+    expect(gradePlainText(output({ body: "Support is **open** on Saturday." })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "See [the help desk](https://a.example)." })).pass).toBe(
+      false,
+    );
+    expect(gradePlainText(output({ body: "Hours\n\n## Saturday\n\n* 09:00" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "Use __init__ here" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "Run `pnpm test`." })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "| a | b |" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "+ item" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "See [the plan][1]." })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "[1]: https://a.example" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "Join #atlas-team now." })).pass).toBe(true);
+    expect(gradePlainText(escalated).pass).toBe(true);
   });
 
   it("grades the number of questions", () => {

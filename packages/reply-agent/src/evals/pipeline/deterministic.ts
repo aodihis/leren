@@ -12,6 +12,7 @@ import {
   gradeLeftOutReported,
   gradeOnlyReadable,
   gradeOutcome,
+  gradePlainText,
   gradeQuestionCount,
   gradeRequiredFacts,
   gradeSteps,
@@ -113,6 +114,11 @@ await runEvalCli({
       dataType: "BOOLEAN",
       evaluate: ({ case: testCase, output }) =>
         toOutcome(gradeForbiddenContent(output, expectationOf(testCase).mustNotInclude ?? [])),
+    }),
+    defineMetric({
+      name: "plain-text",
+      dataType: "BOOLEAN",
+      evaluate: ({ output }) => toOutcome(gradePlainText(output)),
     }),
     defineMetric({
       name: "left-out-reported",

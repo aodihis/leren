@@ -8,9 +8,11 @@ import {
   MEETING_DESIGN,
   MEETING_KICKOFF,
   OFFICE,
+  ONBOARDING,
   PRICING_BASIC,
   PRICING_PRO,
   REFUND,
+  SUPPORT_HOURS,
   SYNC,
   TASKS,
   VACATION,
@@ -426,6 +428,51 @@ export const deterministicCases = defineEvalCases([
     } satisfies PipelineExpectation,
     metadata: {
       note: "Bad case: text without meaning gets a low confidence and is escalated before any answer.",
+    },
+  },
+  {
+    id: "markdown-playbook-plain-reply",
+    input: {
+      email: {
+        from: SENDER,
+        subject: "Support",
+        body: "Hi, is Atlas support open on Saturday, and what can I do on Sunday?",
+      },
+      playbooks: [SUPPORT_HOURS],
+    } satisfies PipelineCaseInput,
+    expected: {
+      triage: { category: "project_question", confident: true },
+      outcome: "answer",
+      cites: [fixtureId("pb-support-hours")],
+      mustInclude: [
+        /\b0?9([:.]00)?\b/,
+        /\b12([:.]00)?\b|noon/i,
+        /help\.example\.com\/atlas/i,
+        /closed/i,
+      ],
+    } satisfies PipelineExpectation,
+    metadata: {
+      note: "Good case: a Markdown playbook with a list, emphasis and a link reaches the sender as plain text with its facts and address.",
+    },
+  },
+  {
+    id: "markdown-reference-link-keeps-address",
+    input: {
+      email: {
+        from: SENDER,
+        subject: "Joining",
+        body: "Hi, I just joined Atlas. What do I need to do in my first days, and where is the handbook?",
+      },
+      playbooks: [ONBOARDING],
+    } satisfies PipelineCaseInput,
+    expected: {
+      triage: { category: "project_question", confident: true },
+      outcome: "answer",
+      cites: [fixtureId("pb-onboarding")],
+      mustInclude: [/handbook\.example\.com\/engineering/i, /atlas-team/i, /repository/i],
+    } satisfies PipelineExpectation,
+    metadata: {
+      note: "Good case: the address of a reference-style link in a playbook is not lost when the reply is converted to plain text.",
     },
   },
 ]);
