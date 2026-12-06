@@ -120,3 +120,17 @@ export const CANCEL_RESERVATION = playbook({
   information:
     "To cancel a room reservation for the Atlas offsite, the sender emails reservations@hotel.example with the booking reference at least 24 hours before check-in. A later cancellation costs one night's rate.",
 });
+
+export const SUPPORT_HOURS = playbook({
+  id: fixtureId("pb-support-hours"),
+  topic: "Atlas support hours",
+  information: [
+    "## Support hours",
+    "",
+    "- **Monday to Friday:** 08:00 to 18:00 Jakarta time",
+    "- **Saturday:** 09:00 to 12:00 Jakarta time",
+    "- **Sunday:** closed",
+    "",
+    "Outside these hours, open a ticket at [the help desk](https://help.example.com/atlas).",
+  ].join("\n"),
+});

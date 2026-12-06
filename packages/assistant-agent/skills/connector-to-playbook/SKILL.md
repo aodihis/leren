@@ -17,7 +17,7 @@ The user keeps facts in a connected tool, such as a holiday list in Notion. This
 ## Build the draft
 
 - **Topic:** Use the topic the user gave. If the user gave none, write a short noun phrase of up to 200 characters, such as "Public holiday on 29 December 2026", and tell the user it is generated.
-- **Information:** Write plain facts from the source, up to 5,000 characters, in the user's language. Add no fact, number, date or name that the source does not contain. For a holiday, state that the office is closed or the person is on leave on that date only when the source says so or the user said so.
+- **Information:** Write plain facts from the source, up to 5,000 characters, in the user's language. Keep a list or a table of the source as a Markdown list. Add no fact, number, date or name that the source does not contain. For a holiday, state that the office is closed or the person is on leave on that date only when the source says so or the user said so.
 - **Period:** A date in the source becomes the start and the end of the playbook in the user's timezone.
   - A single date is a period of one day. Set the start to the beginning of that day and the end to the end of that same day. For "29 Dec 2026" that is 2026-12-29 00:00 to 2026-12-29 23:59:59 in the timezone. Tell the user that it is a one-day period.
   - A range of dates uses the first date as the start and the last date as the end, both inclusive.

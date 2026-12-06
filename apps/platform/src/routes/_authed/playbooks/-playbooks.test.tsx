@@ -497,6 +497,47 @@ describe("playbooks routes", () => {
       expect(screen.getByText("Enter the information")).toBeTruthy();
     });
 
+    it("previews the information as formatted markdown and keeps the text for editing", async () => {
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks/new");
+      await user.type(await screen.findByLabelText("Information"), "## Opening hours{Enter}- Mon");
+      const view = screen.getByRole("tablist", { name: "Information view" });
+      await user.click(within(view).getByRole("tab", { name: "Preview" }));
+
+      expect(screen.getByRole("heading", { name: "Opening hours" })).toBeTruthy();
+      expect(screen.getByText("Mon").tagName).toBe("LI");
+
+      await user.click(within(view).getByRole("tab", { name: "Write" }));
+
+      expect((screen.getByLabelText("Information") as HTMLTextAreaElement).value).toBe(
+        "## Opening hours\n- Mon",
+      );
+    });
+
+    it("switches back to the text of a previewed field that the API rejects", async () => {
+      playbooksApi.$post.mockResolvedValue(
+        jsonResponse({ fieldErrors: { information: ["Enter the information"] } }, 400),
+      );
+      const user = userEvent.setup();
+
+      await renderApp("/playbooks/new");
+      await screen.findByLabelText("Topic");
+      await chooseAccount(user);
+      await user.click(screen.getByRole("tab", { name: "Knowledge" }));
+      const view = screen.getByRole("tablist", { name: "Information view" });
+      await user.click(within(view).getByRole("tab", { name: "Preview" }));
+      await user.click(screen.getByRole("button", { name: "Create playbook" }));
+
+      expect(await screen.findByText("Enter the information")).toBeTruthy();
+      expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
+
+      await user.type(screen.getByLabelText("Information"), "O");
+
+      expect(screen.queryByText("Enter the information")).toBeNull();
+      expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
+    });
+
     it("shows a general error when the save fails for another reason", async () => {
       playbooksApi.$post.mockResolvedValue(jsonResponse({ error: "boom" }, 500));
       const user = userEvent.setup();
