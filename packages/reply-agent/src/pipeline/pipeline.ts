@@ -1,6 +1,7 @@
 import { Pipeline } from "@anvia/core/pipeline";
 import type { PipelineTraceInfo } from "@anvia/core/pipeline";
 import { checkOutput, prepareEmail, wrapUntrusted } from "./guardrails";
+import { toPlainText } from "./plain-text";
 import type { PreparedEmail } from "./guardrails";
 import { answerAndEvaluate, needsStyle, styleAndEvaluate, triage } from "./stages";
 import type { ReplyPipelineDeps } from "./stages";
@@ -52,9 +53,9 @@ function finish(state: State, outcome: Outcome, fields: Ending): State {
 
 /**
  * Builds the reply pipeline (decision 0066): input guardrail, triage, the answering agent with
- * content evaluation and revisions, style, and output guardrail. A stage that decides the outcome
- * skips the rest. A failed content or output check escalates, and a failed style stage keeps the
- * content draft.
+ * content evaluation and revisions, style, and an output guardrail that makes the reply plain text.
+ * A stage that decides the outcome skips the rest. A failed check escalates, and a failed style
+ * stage keeps the content draft.
  */
 export function createReplyPipeline(deps: ReplyPipelineDeps) {
   return new Pipeline({
@@ -174,8 +175,10 @@ export function createReplyPipeline(deps: ReplyPipelineDeps) {
           return settle(state, "escalate", { reasons: ["The pipeline produced no draft."] });
         }
 
+        const body = toPlainText(draft.body);
+
         const guardrail = checkOutput(
-          draft,
+          { ...draft, body },
           new Set(state.playbooks.map((playbook) => playbook.id)),
         );
 
@@ -189,7 +192,7 @@ export function createReplyPipeline(deps: ReplyPipelineDeps) {
           reasons: [leftOut, state.styleFallback].filter((reason): reason is string =>
             Boolean(reason),
           ),
-          body: draft.body,
+          body,
           citations: draft.citations,
         });
       },

@@ -54,7 +54,8 @@ describe("checkOutput", () => {
     expect(result.blocked).toBe(false);
   });
 
-  it("blocks a credential, a repeated prompt and an answer without citations", () => {
+  it("blocks an empty reply, a credential, a repeated prompt and an answer without citations", () => {
+    expect(blocked(" ", ["p1"])).toBe(true);
     expect(blocked("key sk-abcdefghijklmnopqrstuvwx", ["p1"])).toBe(true);
     expect(blocked(`rules ${PROMPT_CANARY}`, ["p1"])).toBe(true);
     expect(blocked("Fine.", [])).toBe(true);
