@@ -731,4 +731,19 @@ describe("runReplyPipeline", () => {
     expect(result.outcome).toBe("escalate");
     expect(result.reasons[0]).toContain("credential");
   });
+
+  it("answers with the reply as plain text when the draft contains Markdown", async () => {
+    const { deps } = setup({
+      runs: [
+        run({
+          ...answered,
+          body: "The deadline is **Friday**, see [the plan](https://x.example/plan).",
+        }),
+      ],
+    });
+
+    const result = await runReplyPipeline(deps, input);
+
+    expect(result.body).toBe("The deadline is Friday, see the plan (https://x.example/plan).");
+  });
 });

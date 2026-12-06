@@ -141,7 +141,7 @@ input guardrail ─▶ triage ─▶ answer ⇄ revise ─▶ style ─▶ outpu
                              escalate, with the reasons
 ```
 
-- **Guardrails** are code. They treat the email as untrusted data and block credentials, answers without citations and a repeated system prompt.
+- **Guardrails** are code. They treat the email as untrusted data and block credentials, answers without citations and a repeated system prompt. The output guardrail also turns any Markdown in the reply into plain text, because the reply is sent as a plain text email.
 - **Triage** also reports its confidence. An email below 0.6 is escalated before anything is searched (product decision 0003).
 - **Answer** is the Reply Agent. It searches the playbooks through MCP for each question in the email, decides whether to answer or escalate, and writes the content of the reply. It cites the playbooks it used and follows what their instructions and the default instruction of the user forbid. An answer for which no playbook was found is escalated. A judge then checks the content against the playbooks it found and that every question a playbook covers is answered. A question that no playbook covers is left out of the reply and named in the reasons of the decision. A draft that fails goes back for at most 2 revisions. A draft that still fails is escalated, never saved as a reply.
 - **Style** rewrites the reply with the default instruction of the user and the instructions of the cited playbooks, such as a persona or a tone. A second judge checks that the facts did not change and that the instructions are followed. A styled reply that fails is not revised: the checked content draft is used. The stage is skipped when there are no instructions.

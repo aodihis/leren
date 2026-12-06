@@ -95,8 +95,8 @@ export interface GuardrailResult {
 }
 
 /**
- * The output guardrail. It blocks a reply that contains a credential pattern, repeats the drafting
- * instructions, answers without citing a playbook, or cites an id that is not in `retrievedIds`.
+ * The output guardrail. It blocks a reply that is empty, contains a credential pattern, repeats the
+ * drafting instructions, answers without citing a playbook, or cites an id not in `retrievedIds`.
  * Contact details such as email addresses, links and phone numbers are normal content of a reply
  * and are never blocked.
  */
@@ -105,6 +105,10 @@ export function checkOutput(
   retrievedIds: ReadonlySet<string>,
 ): GuardrailResult {
   const reasons: string[] = [];
+
+  if (draft.body.trim().length === 0) {
+    reasons.push("The reply is empty.");
+  }
 
   if (CREDENTIAL_PATTERNS.some((pattern) => pattern.test(draft.body))) {
     reasons.push("The reply contains something that looks like a credential.");
