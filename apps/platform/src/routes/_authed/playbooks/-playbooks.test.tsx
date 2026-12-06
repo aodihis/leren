@@ -523,12 +523,18 @@ describe("playbooks routes", () => {
 
       await renderApp("/playbooks/new");
       await screen.findByLabelText("Topic");
+      await chooseAccount(user);
+      await user.click(screen.getByRole("tab", { name: "Knowledge" }));
       const view = screen.getByRole("tablist", { name: "Information view" });
       await user.click(within(view).getByRole("tab", { name: "Preview" }));
-      await chooseAccount(user);
       await user.click(screen.getByRole("button", { name: "Create playbook" }));
 
       expect(await screen.findByText("Enter the information")).toBeTruthy();
+      expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
+
+      await user.type(screen.getByLabelText("Information"), "O");
+
+      expect(screen.queryByText("Enter the information")).toBeNull();
       expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
     });
 

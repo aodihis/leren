@@ -115,12 +115,16 @@ interface MarkdownFieldProps {
 
 /**
  * A text field whose value is markdown. The user writes it in a textarea and can switch to a
- * preview of it. The value stays in the form while the preview is shown. A field with an error
- * shows the textarea, so the user can correct it.
+ * preview of it. The value stays in the form while the preview is shown. An error switches the
+ * field to the textarea, which stays until the user picks the preview again.
  */
 function MarkdownField({ control, name, label, description, className }: MarkdownFieldProps) {
   const [view, setView] = useState("write");
   const error = useFormState({ control, name }).errors[name];
+
+  if (error && view !== "write") {
+    setView("write");
+  }
 
   return (
     <FormField
@@ -128,7 +132,7 @@ function MarkdownField({ control, name, label, description, className }: Markdow
       name={name}
       render={({ field }) => (
         <FormItem>
-          <Tabs value={error ? "write" : view} onValueChange={setView} className="gap-2">
+          <Tabs value={view} onValueChange={setView} className="gap-2">
             <div className="flex items-end justify-between gap-4">
               <FormLabel>{label}</FormLabel>
               <TabsList className="h-8" aria-label={`${label} view`}>
