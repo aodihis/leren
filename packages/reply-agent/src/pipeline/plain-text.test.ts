@@ -17,6 +17,15 @@ describe("toPlainText", () => {
     );
   });
 
+  it("writes a link with a separate definition as its text and address", () => {
+    const body =
+      "See [the plan][1] and [plan].\n\n[1]: https://x.example/plan\n[plan]: https://x.example/p";
+
+    expect(toPlainText(body)).toBe(
+      "See the plan (https://x.example/plan) and plan (https://x.example/p).",
+    );
+  });
+
   it("writes an image as its alt text", () => {
     expect(toPlainText("Our logo: ![Atlas](https://cdn.example.com/a.png)")).toBe(
       "Our logo: Atlas",

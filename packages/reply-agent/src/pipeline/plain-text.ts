@@ -1,6 +1,8 @@
 import type { Nodes, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
+type Urls = ReadonlyMap<string, string>;
+
 function bareLink(value: string): string {
   return value
     .trim()
@@ -9,10 +11,29 @@ function bareLink(value: string): string {
     .toLowerCase();
 }
 
-function blocks(nodes: readonly RootContent[]): string {
+function writeLink(text: string, url: string): string {
+  return bareLink(text) === bareLink(url) ? text : `${text} (${url})`;
+}
+
+/** Collects the address of every link definition, such as `[1]: https://example.com`, by identifier. */
+function collectUrls(node: Nodes, urls: Map<string, string>): Map<string, string> {
+  if (node.type === "definition") {
+    urls.set(node.identifier, node.url);
+  }
+
+  if ("children" in node) {
+    for (const child of node.children) {
+      collectUrls(child, urls);
+    }
+  }
+
+  return urls;
+}
+
+function blocks(nodes: readonly RootContent[], urls: Urls): string {
   return nodes
     .flatMap((node) => {
-      const text = textOf(node);
+      const text = textOf(node, urls);
 
       return text ? [text] : [];
     })
@@ -20,7 +41,7 @@ function blocks(nodes: readonly RootContent[]): string {
 }
 
 /** The text of a node and its children without Markdown syntax. Code keeps its exact content. */
-function textOf(node: Nodes): string {
+function textOf(node: Nodes, urls: Urls): string {
   switch (node.type) {
     case "text":
     case "inlineCode":
@@ -32,10 +53,13 @@ function textOf(node: Nodes): string {
     case "image":
     case "imageReference":
       return node.alt ?? "";
-    case "link": {
-      const text = node.children.map(textOf).join("");
+    case "link":
+      return writeLink(node.children.map((child) => textOf(child, urls)).join(""), node.url);
+    case "linkReference": {
+      const text = node.children.map((child) => textOf(child, urls)).join("");
+      const url = urls.get(node.identifier);
 
-      return bareLink(text) === bareLink(node.url) ? text : `${text} (${node.url})`;
+      return url === undefined ? text : writeLink(text, url);
     }
 
     case "list":
@@ -43,14 +67,14 @@ function textOf(node: Nodes): string {
         .map((item, index) => {
           const marker = node.ordered ? `${(node.start ?? 1) + index}.` : "-";
 
-          return `${marker} ${blocks(item.children).replaceAll("\n", "\n  ")}`;
+          return `${marker} ${blocks(item.children, urls).replaceAll("\n", "\n  ")}`;
         })
         .join("\n");
     case "root":
     case "blockquote":
-      return blocks(node.children);
+      return blocks(node.children, urls);
     default:
-      return "children" in node ? node.children.map(textOf).join("") : "";
+      return "children" in node ? node.children.map((child) => textOf(child, urls)).join("") : "";
   }
 }
 
@@ -60,5 +84,7 @@ function textOf(node: Nodes): string {
  * content of code stay as written. A link keeps its text and address.
  */
 export function toPlainText(body: string): string {
-  return textOf(fromMarkdown(body)).trim();
+  const tree = fromMarkdown(body);
+
+  return textOf(tree, collectUrls(tree, new Map())).trim();
 }
