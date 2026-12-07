@@ -22,6 +22,32 @@ describe("MarkdownEditor", () => {
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("1. First step"));
   });
 
+  it("keeps the text of Markdown that the toolbar cannot write", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MarkdownEditor
+        defaultValue={"## Prices\n\nUse `ABC123` at [our site](https://example.com/plans)."}
+        onChange={onChange}
+      />,
+    );
+
+    expect((await screen.findByRole("heading", { name: "Prices" })).tagName).toBe("H2");
+    expect(screen.getByText("ABC123").tagName).toBe("CODE");
+    expect(screen.getByRole("link", { name: "our site" }).getAttribute("href")).toBe(
+      "https://example.com/plans",
+    );
+
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("x");
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toContain("## xPrices");
+    expect(onChange.mock.lastCall?.[0]).toContain("`ABC123`");
+    expect(onChange.mock.lastCall?.[0]).toContain("[our site](https://example.com/plans)");
+  });
+
   it("offers only bold and the two list types", async () => {
     render(<MarkdownEditor defaultValue="" onChange={vi.fn()} />);
 

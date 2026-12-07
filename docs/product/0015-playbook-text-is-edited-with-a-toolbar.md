@@ -19,5 +19,5 @@ The information and the instruction of a playbook are Markdown, but many users w
 ## Consequences
 
 - A user can structure long information without knowing Markdown.
-- Existing playbooks need no migration. Formatting that the toolbar cannot produce, such as a heading, is not offered in the editor.
+- Existing playbooks need no migration. Formatting that the toolbar cannot produce, such as a heading or a link, is kept when the editor loads and saves the text, but the toolbar does not offer it.
 - The text that search embeds contains the Markdown syntax of the information.

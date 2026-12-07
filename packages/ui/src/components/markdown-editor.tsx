@@ -8,20 +8,7 @@ import { useMemo } from "react";
 
 import { Toggle } from "./ui/toggle";
 
-const EXTENSIONS = [
-  StarterKit.configure({
-    blockquote: false,
-    code: false,
-    codeBlock: false,
-    heading: false,
-    horizontalRule: false,
-    italic: false,
-    link: false,
-    strike: false,
-    underline: false,
-  }),
-  Markdown,
-];
+const EXTENSIONS = [StarterKit.configure({ link: { openOnClick: false } }), Markdown];
 
 /** A toolbar toggle: the node or mark it controls and its command. */
 interface Format {
@@ -48,7 +35,7 @@ const FORMATS: Format[] = [
 ];
 
 const CONTENT_CLASS =
-  "min-h-16 px-3 py-2 text-body outline-none [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-6";
+  "min-h-16 px-3 py-2 text-body outline-none [&_a]:text-brand [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-subtle [&_code]:px-1 [&_h1]:text-title [&_h1]:font-semibold [&_h2]:text-title-sm [&_h2]:font-semibold [&_h3]:text-title-sm [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-6";
 
 function Toolbar({ editor }: { editor: Editor }) {
   const active = useEditorState({
@@ -86,10 +73,9 @@ interface MarkdownEditorProps {
 }
 
 /**
- * A rich text editor that reads and writes Markdown, built on Tiptap. It offers only bold text,
- * bulleted lists and numbered lists, so every other node and mark of the starter kit is switched
- * off. It reports every change as Markdown through `onChange` and reads `defaultValue` once, when
- * it mounts.
+ * A rich text editor that reads and writes Markdown, built on Tiptap. Its toolbar offers bold
+ * text, bulleted lists and numbered lists, and the schema keeps every other node and mark of the
+ * starter kit, so stored Markdown loads without losing text. It reads `defaultValue` once.
  */
 export function MarkdownEditor({
   defaultValue,
