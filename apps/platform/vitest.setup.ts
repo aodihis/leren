@@ -44,6 +44,23 @@ window.matchMedia = (query: string) => ({
 });
 
 /**
+ * ProseMirror measures the selection with `getClientRects` when it scrolls the cursor into view,
+ * and jsdom does not implement it. Reporting no rectangles is what a browser reports for a node
+ * that has no layout.
+ */
+function stubLayoutMeasurements() {
+  const noRectangles = { length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] };
+
+  Range.prototype.getClientRects = () => noRectangles;
+
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+  Element.prototype.getClientRects = () => noRectangles;
+}
+
+stubLayoutMeasurements();
+
+/**
  * Unmounts the rendered components after each test, because Testing Library registers this only
  * when the runner exposes global hooks. It also dismisses the toasts, which live in a store outside
  * React, so that the next toaster does not show them again.

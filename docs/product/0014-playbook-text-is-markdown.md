@@ -1,8 +1,9 @@
 # 0014. The information and instruction of a playbook are Markdown
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-05
 - Affects: playbooks, assistant, replies, apps/platform, packages/mcp-definitions, packages/assistant-agent, packages/reply-agent, prompts
+- Superseded by: [0015](0015-playbook-text-is-edited-with-a-toolbar.md)
 
 ## Context
 

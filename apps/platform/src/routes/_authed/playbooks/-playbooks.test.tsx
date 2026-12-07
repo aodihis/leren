@@ -440,7 +440,7 @@ describe("playbooks routes", () => {
       const router = await renderApp("/playbooks/new");
 
       await user.type(await screen.findByLabelText("Topic"), "Project status");
-      await user.type(screen.getByLabelText("Information"), "On track.");
+      await user.type(screen.getByRole("textbox", { name: "Information" }), "On track.");
       await chooseAccount(user);
       await user.selectOptions(screen.getByLabelText("Email template"), TEMPLATE_ID);
       await user.click(await screen.findByRole("combobox", { name: "Senders" }));
@@ -497,25 +497,27 @@ describe("playbooks routes", () => {
       expect(screen.getByText("Enter the information")).toBeTruthy();
     });
 
-    it("previews the information as formatted markdown and keeps the text for editing", async () => {
+    it("sends the information formatted with the toolbar as markdown", async () => {
+      playbooksApi.$post.mockImplementation(() => jsonResponse({ playbook: scheduled }, 201));
       const user = userEvent.setup();
 
       await renderApp("/playbooks/new");
-      await user.type(await screen.findByLabelText("Information"), "## Opening hours{Enter}- Mon");
-      const view = screen.getByRole("tablist", { name: "Information view" });
-      await user.click(within(view).getByRole("tab", { name: "Preview" }));
+      await user.type(await screen.findByLabelText("Topic"), "Opening hours");
+      await user.type(screen.getByRole("textbox", { name: "Information" }), "Monday");
+      const [bulleted] = screen.getAllByRole("button", { name: "Bulleted list" });
+      await user.click(bulleted as HTMLElement);
+      await chooseAccount(user);
+      await user.click(await screen.findByRole("combobox", { name: "Senders" }));
+      await user.click(screen.getByRole("button", { name: "Create playbook" }));
 
-      expect(screen.getByRole("heading", { name: "Opening hours" })).toBeTruthy();
-      expect(screen.getByText("Mon").tagName).toBe("LI");
-
-      await user.click(within(view).getByRole("tab", { name: "Write" }));
-
-      expect((screen.getByLabelText("Information") as HTMLTextAreaElement).value).toBe(
-        "## Opening hours\n- Mon",
+      await vi.waitFor(() =>
+        expect(playbooksApi.$post).toHaveBeenCalledWith({
+          json: expect.objectContaining({ information: "- Monday" }),
+        }),
       );
     });
 
-    it("switches back to the text of a previewed field that the API rejects", async () => {
+    it("clears the error of the API on the information when the user types into it", async () => {
       playbooksApi.$post.mockResolvedValue(
         jsonResponse({ fieldErrors: { information: ["Enter the information"] } }, 400),
       );
@@ -525,17 +527,13 @@ describe("playbooks routes", () => {
       await screen.findByLabelText("Topic");
       await chooseAccount(user);
       await user.click(screen.getByRole("tab", { name: "Knowledge" }));
-      const view = screen.getByRole("tablist", { name: "Information view" });
-      await user.click(within(view).getByRole("tab", { name: "Preview" }));
       await user.click(screen.getByRole("button", { name: "Create playbook" }));
 
       expect(await screen.findByText("Enter the information")).toBeTruthy();
-      expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
 
-      await user.type(screen.getByLabelText("Information"), "O");
+      await user.type(screen.getByRole("textbox", { name: "Information" }), "O");
 
-      expect(screen.queryByText("Enter the information")).toBeNull();
-      expect(screen.getByLabelText("Information").tagName).toBe("TEXTAREA");
+      await vi.waitFor(() => expect(screen.queryByText("Enter the information")).toBeNull());
     });
 
     it("shows a general error when the save fails for another reason", async () => {

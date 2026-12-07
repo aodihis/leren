@@ -6,7 +6,7 @@ Leren answers the work email you choose to hand over, and tells you about the re
 
 1. Sign in with your email address. Leren sends a six-digit code.
 2. Connect a mailbox on the Profile page. Leren reads only mail that arrives after you connect it.
-3. Write a playbook for each topic you want answered. Give it a topic, the information the assistant knows about it, and optionally an instruction on how to answer, such as a tone or what must never be said. Both can be formatted with Markdown, and the form shows a preview. You can set a default instruction in your profile, and a playbook instruction applies together with it and wins where the two conflict.
+3. Write a playbook for each topic you want answered. Give it a topic, the information the assistant knows about it, and optionally an instruction on how to answer, such as a tone or what must never be said. Both can be formatted with bold text, bulleted lists and numbered lists. You can set a default instruction in your profile, and a playbook instruction applies together with it and wins where the two conflict.
 4. On the Rules tab, choose the period, which senders and recipient roles are answered, and the reply mode. A playbook can also choose an email template there, which you write in your profile with `{reply}` where the reply goes.
 5. Turn the playbook on. It must name the mailbox it answers on.
 
