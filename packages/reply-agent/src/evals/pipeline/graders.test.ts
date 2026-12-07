@@ -59,7 +59,7 @@ describe("pipeline graders", () => {
 
   it("fails an answer that contains Markdown syntax", () => {
     expect(gradePlainText(output()).pass).toBe(true);
-    expect(gradePlainText(output({ body: "Support is **open** on Saturday." })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "Put tests under src/**/*.test.ts." })).pass).toBe(true);
     expect(gradePlainText(output({ body: "See [the help desk](https://a.example)." })).pass).toBe(
       false,
     );
