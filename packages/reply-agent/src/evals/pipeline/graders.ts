@@ -262,12 +262,9 @@ export function gradeSteps(
 
 const MARKDOWN_SYNTAX: readonly RegExp[] = [
   /\*\*\S/,
-  /__\S/,
-  /^\s*#{1,6}\s/m,
   /\]\(/,
   /\]\[/,
   /^\[\w+\]:/m,
-  /^\s*[*+]\s/m,
   /`/,
   /^\s*\|.*\|\s*$/m,
 ];

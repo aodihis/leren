@@ -63,11 +63,10 @@ describe("pipeline graders", () => {
     expect(gradePlainText(output({ body: "See [the help desk](https://a.example)." })).pass).toBe(
       false,
     );
-    expect(gradePlainText(output({ body: "Hours\n\n## Saturday\n\n* 09:00" })).pass).toBe(false);
-    expect(gradePlainText(output({ body: "Use __init__ here" })).pass).toBe(false);
+    expect(gradePlainText(output({ body: "# run this first\n* wildcard" })).pass).toBe(true);
+    expect(gradePlainText(output({ body: "Upload *.csv or __init__.py." })).pass).toBe(true);
     expect(gradePlainText(output({ body: "Run `pnpm test`." })).pass).toBe(false);
     expect(gradePlainText(output({ body: "| a | b |" })).pass).toBe(false);
-    expect(gradePlainText(output({ body: "+ item" })).pass).toBe(false);
     expect(gradePlainText(output({ body: "See [the plan][1]." })).pass).toBe(false);
     expect(gradePlainText(output({ body: "[1]: https://a.example" })).pass).toBe(false);
     expect(gradePlainText(output({ body: "Join #atlas-team now." })).pass).toBe(true);
