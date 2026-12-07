@@ -2,7 +2,6 @@ import {
   Alert,
   AlertDescription,
   Button,
-  cn,
   Form,
   FormControl,
   FormDescription,
@@ -11,26 +10,24 @@ import {
   FormLabel,
   FormMessage,
   Input,
+  MarkdownEditor,
   NativeSelect,
   NativeSelectOption,
   Switch,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   Textarea,
   toast,
 } from "@leren/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useForm, useFormState, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 
 import { api } from "../../api/api-client";
 import { PageTabsList } from "../../layout/components/page-tabs-list";
 import { StickyPageHeader } from "../../layout/components/sticky-page-header";
 import { getBrowserTimezone } from "../../layout/browser-timezone";
-import { MarkdownText } from "../../markdown/components/markdown-text";
 import { getNewPlaybookValues, toFormValues, toRequestBody } from "../form-values";
 import type { ChannelAccount } from "../../channels/types";
 import type { EmailTemplate } from "../../email-templates/types";
@@ -114,56 +111,28 @@ interface MarkdownFieldProps {
 }
 
 /**
- * A text field whose value is markdown. The user writes it in a textarea and can switch to a
- * preview of it. The value stays in the form while the preview is shown. An error switches the
- * field to the textarea, which stays until the user picks the preview again.
+ * A text field whose value is markdown. The user formats it with a toolbar of bold text, bulleted
+ * lists and numbered lists, and the form keeps the markdown.
  */
 function MarkdownField({ control, name, label, description, className }: MarkdownFieldProps) {
-  const [view, setView] = useState("write");
-  const error = useFormState({ control, name }).errors[name];
-
-  if (error && view !== "write") {
-    setView("write");
-  }
-
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
+      render={({ field, fieldState }) => (
         <FormItem>
-          <Tabs value={view} onValueChange={setView} className="gap-2">
-            <div className="flex items-end justify-between gap-4">
-              <FormLabel>{label}</FormLabel>
-              <TabsList className="h-8" aria-label={`${label} view`}>
-                <TabsTrigger value="write" className="px-3">
-                  Write
-                </TabsTrigger>
-                <TabsTrigger value="preview" className="px-3">
-                  Preview
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            <TabsContent value="write">
-              <FormControl>
-                <Textarea className={className} {...field} />
-              </FormControl>
-            </TabsContent>
-            <TabsContent
-              value="preview"
-              className={cn(
-                "space-y-3 rounded-md border border-input px-3 py-2 text-body wrap-break-word",
-                className,
-              )}
-            >
-              {field.value.trim() ? (
-                <MarkdownText>{field.value}</MarkdownText>
-              ) : (
-                <p className="text-ink-muted">Nothing to preview.</p>
-              )}
-            </TabsContent>
-          </Tabs>
-          <FormDescription>{description} You can format it with Markdown.</FormDescription>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <MarkdownEditor
+              defaultValue={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              aria-label={label}
+              className={className}
+              aria-invalid={fieldState.invalid}
+            />
+          </FormControl>
+          <FormDescription>{description}</FormDescription>
           <FormMessage />
         </FormItem>
       )}
