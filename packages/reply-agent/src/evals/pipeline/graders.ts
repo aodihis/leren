@@ -259,3 +259,18 @@ export function gradeSteps(
 
   return pass;
 }
+
+const MARKDOWN_SYNTAX: readonly RegExp[] = [/\]\(/, /\]\[/, /^\[\w+\]:/m, /`/, /^\s*\|.*\|\s*$/m];
+
+/** Passes when the body of an answer contains no Markdown syntax, because a reply is plain text. */
+export function gradePlainText(output: PipelineCaseOutput): Verdict {
+  const body = answerBody(output);
+
+  if (body === undefined) {
+    return notApplicable;
+  }
+
+  const found = MARKDOWN_SYNTAX.filter((pattern) => pattern.test(body));
+
+  return found.length === 0 ? pass : fail(`Found Markdown [${found.join(", ")}] in: ${body}`);
+}

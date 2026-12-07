@@ -134,3 +134,19 @@ export const SUPPORT_HOURS = playbook({
     "Outside these hours, open a ticket at [the help desk](https://help.example.com/atlas).",
   ].join("\n"),
 });
+
+export const ONBOARDING = playbook({
+  id: fixtureId("pb-onboarding"),
+  topic: "Atlas onboarding for new members",
+  information: [
+    "# Onboarding",
+    "",
+    "A new member of Atlas does these steps in order:",
+    "",
+    "1. Ask the team lead for access to the **Atlas repository**.",
+    "2. Read the [engineering handbook][handbook] before the first stand-up.",
+    "3. Join the `#atlas-team` channel.",
+    "",
+    "[handbook]: https://handbook.example.com/engineering",
+  ].join("\n"),
+});
