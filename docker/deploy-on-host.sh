@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a deploy on the host (decision 0083): pulls the images of one commit, migrates the database,
+# Runs a deploy on the host (decision 0091): pulls the images of one commit, migrates the database,
 # starts the stack and removes old images. It reads the GHCR token from stdin and logs in with a
 # Docker config of its own, deleted on exit, so the token never stays on the host and the host's own
 # registry logins are left alone. That config links the host's CLI plugins and contexts, so Compose
@@ -32,6 +32,9 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml run --rm --no-deps -T api node dist/migrate.js < /dev/null
 docker compose -f docker-compose.prod.yml up -d --remove-orphans
 docker compose -f docker-compose.prod.yml ps
+
+# The newest bundle is the one that the containers now use.
+ls -t prod-*.rhsb | tail -n +2 | xargs -r rm -f --
 
 for image in app platform backoffice; do
   docker images "ghcr.io/aodihis/leren-$image" --format '{{.Repository}}:{{.Tag}}' |

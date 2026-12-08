@@ -12,6 +12,7 @@ playwright-report
 !.env.example
 *.xlsx
 *.log
+*.rhsb
 out
 docs
 README.md

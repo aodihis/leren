@@ -75,25 +75,7 @@ jobs:
       ANVIA_LENS_SERVICE_NAME: ${{ vars.ANVIA_LENS_SERVICE_NAME }}
       ANVIA_LENS_ENVIRONMENT: ${{ vars.ANVIA_LENS_ENVIRONMENT }}
       ANVIA_LENS_MEDIA_UPLOAD_ENABLED: ${{ vars.ANVIA_LENS_MEDIA_UPLOAD_ENABLED }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      RABBITMQ_URL: ${{ secrets.RABBITMQ_URL }}
-      REDIS_URL: ${{ secrets.REDIS_URL }}
-      SMTP_URL: ${{ secrets.SMTP_URL }}
-      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-      MCP_SESSION_SECRET: ${{ secrets.MCP_SESSION_SECRET }}
-      CHANNEL_TOKEN_ENCRYPTION_KEY: ${{ secrets.CHANNEL_TOKEN_ENCRYPTION_KEY }}
-      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
-      ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
       ZOHO_REGION: ${{ vars.ZOHO_REGION }}
-      EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
-      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-      DEVSCALE_GATEWAY_API_KEY: ${{ secrets.DEVSCALE_GATEWAY_API_KEY }}
-      VECTOR_STORE_API_KEY: ${{ secrets.VECTOR_STORE_API_KEY }}
-      ANVIA_LENS_BASE_URL: ${{ secrets.ANVIA_LENS_BASE_URL }}
-      ANVIA_LENS_PUBLIC_KEY: ${{ secrets.ANVIA_LENS_PUBLIC_KEY }}
-      ANVIA_LENS_SECRET_KEY: ${{ secrets.ANVIA_LENS_SECRET_KEY }}
       IMAGE_TAG: ${{ github.sha }}
       SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
       SSH_TARGET: ${{ vars.VPS_USER }}@${{ vars.VPS_HOST }}
@@ -111,16 +93,60 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "${SSH_TARGET#*@}" >> ~/.ssh/known_hosts
 
+      # The secrets reach only this step. It encrypts them for the key of the server, in the bundle
+      # format of rhs: a JSON object encrypted with age (decision 0091).
+      - name: Encrypt the secrets
+        env:
+          RHS_PUBLIC_KEY: ${{ vars.RHS_PUBLIC_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RABBITMQ_URL: ${{ secrets.RABBITMQ_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          MCP_SESSION_SECRET: ${{ secrets.MCP_SESSION_SECRET }}
+          CHANNEL_TOKEN_ENCRYPTION_KEY: ${{ secrets.CHANNEL_TOKEN_ENCRYPTION_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+          ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEVSCALE_GATEWAY_API_KEY: ${{ secrets.DEVSCALE_GATEWAY_API_KEY }}
+          VECTOR_STORE_API_KEY: ${{ secrets.VECTOR_STORE_API_KEY }}
+          ANVIA_LENS_BASE_URL: ${{ secrets.ANVIA_LENS_BASE_URL }}
+          ANVIA_LENS_PUBLIC_KEY: ${{ secrets.ANVIA_LENS_PUBLIC_KEY }}
+          ANVIA_LENS_SECRET_KEY: ${{ secrets.ANVIA_LENS_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$RHS_PUBLIC_KEY" ]; then
+            echo "The RHS_PUBLIC_KEY variable is not set" >&2
+            exit 1
+          fi
+
+          curl -fsSLo age.tar.gz https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tar.gz" | sha256sum --check
+          tar -xzf age.tar.gz
+
+          names=(DATABASE_URL RABBITMQ_URL REDIS_URL SMTP_URL BETTER_AUTH_SECRET
+            MCP_SESSION_SECRET CHANNEL_TOKEN_ENCRYPTION_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
+            ZOHO_CLIENT_ID ZOHO_CLIENT_SECRET EMBEDDING_API_KEY DEEPSEEK_API_KEY
+            DEVSCALE_GATEWAY_API_KEY VECTOR_STORE_API_KEY ANVIA_LENS_BASE_URL
+            ANVIA_LENS_PUBLIC_KEY ANVIA_LENS_SECRET_KEY)
+
+          jq --null-input '[$ARGS.positional[] | {(.): env[.]}] | add | with_entries(select(.value != null and .value != ""))' \
+            --args "${names[@]}" |
+            ./age/age --recipient "$(printf '%s' "$RHS_PUBLIC_KEY" | tr -d '[:space:]')" --output prod.rhsb
+
+          echo "RHS_BUNDLE_HASH=$(sha256sum prod.rhsb | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+
       - name: Write the environment file
         run: |
           for name in APP_DOMAIN API_URL PLATFORM_URL MCP_URL VECTOR_STORE_URL CHANNEL_PROVIDERS \
             CONNECTORS EMBEDDING_MODEL KNOWLEDGE_DRIFT_INTERVAL_MINUTES \
             EMAIL_POLL_INTERVAL_SECONDS EMAIL_FROM ANVIA_LENS_SERVICE_NAME ANVIA_LENS_ENVIRONMENT \
-            ANVIA_LENS_MEDIA_UPLOAD_ENABLED DATABASE_URL RABBITMQ_URL REDIS_URL SMTP_URL \
-            BETTER_AUTH_SECRET MCP_SESSION_SECRET CHANNEL_TOKEN_ENCRYPTION_KEY GOOGLE_CLIENT_ID \
-            GOOGLE_CLIENT_SECRET ZOHO_CLIENT_ID ZOHO_CLIENT_SECRET ZOHO_REGION EMBEDDING_API_KEY DEEPSEEK_API_KEY DEVSCALE_GATEWAY_API_KEY \
-            VECTOR_STORE_API_KEY ANVIA_LENS_BASE_URL ANVIA_LENS_PUBLIC_KEY ANVIA_LENS_SECRET_KEY \
-            WORKER_ROLES LOG_LEVEL IMAGE_TAG; do
+            ANVIA_LENS_MEDIA_UPLOAD_ENABLED ZOHO_REGION WORKER_ROLES LOG_LEVEL IMAGE_TAG \
+            RHS_BUNDLE_HASH; do
             if [ -n "${!name}" ]; then
               printf "%s='%s'\n" "$name" "${!name}"
             fi
@@ -131,6 +157,11 @@ jobs:
           ssh -i ~/.ssh/deploy_key "$SSH_TARGET" "mkdir -p '$APP_DIR'"
           scp -i ~/.ssh/deploy_key docker-compose.prod.yml "$SSH_TARGET:$APP_DIR/docker-compose.prod.yml"
           scp -i ~/.ssh/deploy_key deploy.env "$SSH_TARGET:$APP_DIR/.env"
+          # Each bundle has its own name, so a failed deploy leaves the running containers their
+          # secrets. The container user must be able to read it, and its content is encrypted.
+          bundle="$APP_DIR/prod-$RHS_BUNDLE_HASH.rhsb"
+          scp -i ~/.ssh/deploy_key prod.rhsb "$SSH_TARGET:$bundle"
+          ssh -i ~/.ssh/deploy_key "$SSH_TARGET" "chmod 644 '$bundle'"
           scp -i ~/.ssh/deploy_key docker/deploy-on-host.sh "$SSH_TARGET:$APP_DIR/deploy-on-host.sh"
           printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key "$SSH_TARGET" \
             "bash '$APP_DIR/deploy-on-host.sh' '$APP_DIR' '$GHCR_USER' '$IMAGE_TAG'"
