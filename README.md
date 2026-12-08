@@ -50,7 +50,6 @@ pnpm --filter @leren/worker dev
 - API reference (Scalar): http://localhost:3000/scalar. The raw OpenAPI document is at `/openapi.json`.
 - Walkthrough of the success criteria with simulated emails: `pnpm demo`.
 - Checks: `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm test:e2e`.
-- To keep `.env` encrypted, run `pnpm env:encrypt` and use the `*:secure` scripts.
 
 ## License
 

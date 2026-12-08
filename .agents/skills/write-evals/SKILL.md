@@ -116,7 +116,7 @@ pnpm run evals relevancy     # one eval
 
 In a monorepo, define `evals` in the package that owns the evals and a root script that forwards to
 it. Extra arguments reach the script, so no `--` is needed. Follow the repo's existing convention
-for loading environment files and secrets, such as a `:secure` variant. When you add a metric, add
+for loading environment files and secrets. When you add a metric, add
 it to the registry in `index.tsx`, and nowhere else.
 
 ## Choose metrics from several perspectives

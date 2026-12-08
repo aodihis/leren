@@ -17,3 +17,6 @@ playwright-report/
 
 .mcp.json
 out/
+.rhs
+*.rhsb
+.claude/rules/rhs.md
