@@ -1,4 +1,4 @@
-# The image of the backoffice: the Vite build served by nginx under /_backoffice/ (decision 0083).
+# The image of the backoffice: the Vite build served by nginx under /_backoffice/ (decision 0091).
 # The build bakes that path into its asset URLs, and the reverse proxy sends the path here. The
 # image sets the path itself, so a BACKOFFICE_BASE_PATH in the build environment cannot change it.
 FROM node:24-slim AS build

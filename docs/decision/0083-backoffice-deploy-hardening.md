@@ -1,8 +1,9 @@
 # 0083. Backoffice deploy hardening
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-02
 - Supersedes: [0078](0078-backoffice-image-and-route.md)
+- Superseded by: [0091](0091-production-secrets-with-rhs.md)
 - Affects: docker/, docker-compose.prod.yml, .github/workflows/deploy.yml, .env.example, packages/knowledge, packages/vector-db, apps/api, apps/worker, apps/backoffice, docs/overview/README.md, README.md
 
 ## Context
